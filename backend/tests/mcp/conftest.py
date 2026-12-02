@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from booklib.services import tokens
 from tests.conftest import running_app
+from tests.helpers import create_library
 from tests.providers.conftest import (  # noqa: F401
     builtin_providers,
     install_fakes,
@@ -46,3 +47,9 @@ async def new_token(app: FastAPI, name: str = "extra") -> tuple[str, str]:
     async with app.state.session_factory() as session:
         row, plaintext = await tokens.create_token(session, name)
     return str(row.id), plaintext
+
+
+@pytest.fixture
+async def library(auth) -> dict[str, dict]:
+    """The sample library (9 books), created through REST as the owner; keyed by title."""
+    return await create_library(auth)

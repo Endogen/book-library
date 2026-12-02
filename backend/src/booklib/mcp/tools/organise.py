@@ -29,8 +29,11 @@ TagList = Annotated[
 def merge_tags(current: list[str], additions: list[str]) -> list[str]:
     """Add ``additions`` (case-insensitively new ones only), keeping the existing order."""
     known = {tag.casefold() for tag in current}
-    fresh = [tag for tag in additions if tag.casefold() not in known]
-    return [*current, *dict.fromkeys(fresh)]
+    fresh: dict[str, str] = {}
+    for tag in additions:
+        if tag.casefold() not in known:
+            fresh.setdefault(tag.casefold(), tag)
+    return [*current, *fresh.values()]
 
 
 def drop_tags(current: list[str], removals: list[str]) -> list[str]:
