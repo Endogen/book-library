@@ -91,3 +91,31 @@ Short entry per work unit: what, why, how proven. Newest last.
   ChartCard, mock analytics engine); Playwright smoke on Desktop Chrome 1280 / iPad gen 7 (WebKit) / Pixel 7 (38 pass, 4 device-specific
   skips); `live-contract.test.ts` parses a real backend's books, facets, providers, settings and auth with the app's schemas
   (6 pass against `run_dev.py`, 64 seeded books); `next build` passes; screenshots reviewed at 360/768/1280 in light and dark.
+
+## Analytics platform (backend)
+
+### Semantic layer, query engine, drill-down (backend)
+- **What**: `services/analytics/` with one catalog entry per measure (25), dimension (30) and filter-only field; `POST /analytics/query`
+  (nested AND/OR filters, time grains with gap filling, date presets, comparison windows, auto/custom buckets, multi-value fan-out with
+  distinct totals, per-row drill filters, result cache, 5 s statement timeout), `POST /analytics/books`, `GET /analytics/catalog`.
+- **Why**: every chart, dashboard, insight and agent tool must run on one engine so a new measure or dimension is added in one place;
+  unknown keys answer with the valid ones (did-you-mean) so an agent can self-correct.
+- **Proof**: `tests/analytics/` on a four-book library whose every aggregate is computed by hand (fan-out totals, bucket edges, week/month
+  boundaries, previous period/year windows, cache invalidation on create/update/delete/upload, timeout mapping, drill filters for every
+  dimension); full documentation of the language in ARCHITECTURE.md section 10.
+
+### Insights, health, goals, legacy stats (backend)
+- **What**: ranked insights (14 pure rule functions with min-sample guards), data-quality health report with completeness score,
+  yearly goals with pace projection (`PUT` needs auth), `/stats/overview|top|distribution` as thin engine wrappers.
+- **Why**: users should see what is interesting and what is broken without composing queries; simple clients keep their routes.
+- **Proof**: rule unit tests (boundaries, thresholds, wording), HTTP tests with hand-computed libraries (score 41 for the four-book
+  fixture, finished-year goal statuses), `GET /stats/*` totals; each insight's drill filter is replayed through `/analytics/books`.
+
+### Dashboards (backend)
+- **What**: `dashboards` table + CRUD/reorder/restore-defaults, 17 widget types validated against the catalog and per-type shape rules,
+  five seeded built-ins (Overview, Reading, Collecting & Value, Authors & Series, Library Health; 12-15 widgets, comparison KPIs).
+- **Proof**: every seeded widget query (and KPI sparkline) executes on an empty library, on the small test library and on the 64-book demo
+  seed (`test_demo_dashboards.py -s` prints the numbers; e.g. 64 books, 54 Fiction, live value 3406.82, 7 books read in 12 months).
+  The eyeballing found one AD-180 book turning the decade chart into 184 columns: integer series are now only gap-filled up to 120 points.
+- **Smoke**: `run_dev.py --port 8021` (8000 and 8011 were taken by other processes): catalog, three queries, insights, health, dashboards,
+  goals PUT/GET, stats routes all answered as documented; insights about 60 ms, health about 10 ms on the demo library.
