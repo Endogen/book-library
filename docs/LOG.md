@@ -261,3 +261,39 @@ Short entry per work unit: what, why, how proven. Newest last.
   (`next/dynamic`, the builder and gallery are shared with the Explorer chunk); for comparison the collection route adds 88 kB. Charts are not in the root layout.
 - **Open**: Insights show the engine's raw `value` without a unit (the contract has none); drag and resize were exercised with a mouse, touch editing uses the layout menu
   (steps), not finger drags; the in-page edit flow was verified signed in against the mock, not against the real backend's auth (needs a password the demo library does not share).
+
+### `/add`, `/add/barcode`, `/add/photo`, `/add/manual`, `/books/[id]/edit`: adding and editing books
+- **What**: (1) **Chooser and wizard**: three angular cards; a shared `WizardShell` (animated steps, progress, Back, focus moves to the step heading, URL holds
+  the step, so reload and the browser Back button work); the mobile + sheet and the FAB reach the same routes; all owner-only (visitors go to `/login?next=`).
+  (2) **Barcode**: live ZXing scanner (rear camera, torch, tap to focus, scan line, vibrate/beep, rotation retry), typed/pasted ISBN with live check digit,
+  keyboard-wedge scanners, batch mode with a tray, and a warm camera for "Scan the next one". Fallbacks for denied permission, insecure context, no camera
+  (says HTTPS/localhost is required). Result: default provider first, chips for `provider=all`, side-by-side compare with differing fields marked, take-all or
+  cherry-pick with provenance badges (`merged` and `field_sources`), failed providers shown calmly, duplicate warning with an explicit "add anyway".
+  (3) **Photo**: capture by `<input capture>`, live camera with a framing guide, or upload; tesseract.js 7 in a Web Worker (eng+deu, lazy, progress, cancel;
+  downscale, grayscale, contrast); a tested heuristic guesses title (biggest type) and author (name-like line), lines can be tapped into either field;
+  `GET /lookup/text` candidates with covers and a strength label; "none of these" continues by hand; the photo is offered as the cover.
+  (4) **Shared form** (`features/book-form`): react-hook-form + zod; General, Collector, Live (read only), Cover and media, Digital copy, Dimensions; sticky action
+  bar; unsaved-changes guard (links, Back, reload); 422 errors under their fields; localStorage draft for new books; edit sends a PATCH of only the changed
+  fields; cover and file management; delete behind a confirm. (5) **Uploads**: progress, size pre-check, retry and cancel.
+- **Why**: the quickest add is a barcode in a shop with one hand, so the camera path has to feel instant and never dead-end: every failure (no camera, no hit,
+  provider quota, wrong OCR) leaves a next step, and everything typed or picked survives a step change because it lives above the animated step.
+- **Contract notes** (real backend, checked on port 8630 with the Open Library, Google Books and DNB providers): `merged` and `field_sources` drive the compare
+  view; a failed provider (Open Library timeout, Google quota 429) is data, never an error, and a lookup where nothing answered says "No answer yet" with Try
+  again, not "No provider knows"; a duplicate barcode answers `duplicate_book_id` on lookup and 409 `barcode_exists` on save (handled with a link to the copy);
+  422 uses `details.errors`; `/lookup/text` without a provider falls back until one hits; lookups need the owner session and a 401 opens the login dialog.
+- **Deviations**: (1) The live price cannot be set by hand: `BookCreate` forbids `live_*`, so the Live section is read only. (2) A camera Playwright project
+  (`e2e-camera`, Chromium fake-device flags and a generated Y4M of an EAN-13) was added to the shared `playwright.config.ts`. (3) My commit of `package.json`
+  carried two other agents' uncommitted script lines (shared file, unavoidable). (4) The wizard Back button on the review step does not trigger the unsaved guard
+  (links, browser Back and reload do). (5) OCR assets are copied into `public/ocr` by `scripts/prepare-ocr.mjs`; the language data is fetched from jsdelivr on
+  install (best effort) and tesseract falls back to its CDN when missing.
+- **Proof**: Vitest for the pure layers (title/author heuristic, match ranking, image prep, batch store, wizard routes, ISBN, form model and diff, upload) and real
+  ZXing on generated EAN-13 PNGs. Playwright on desktop, Pixel 7 and iPad (WebKit): barcode (compare, cherry-pick, duplicate, bad checksum, failed providers,
+  batch, no camera), photo through real OCR of a generated cover with tap-assign and "none of these", manual with a cover upload, 422 under the field, draft restore,
+  edit sending one field, cover replace, delete, unsaved guard, five auth redirects and the mobile sheet; `e2e-camera` reads a barcode from Chromium's fake
+  camera, keeps batch scanning without queueing a repeat, keeps the scanner warm on Back, and takes a live photo. Real backend (8630): DNB hit, save, duplicate
+  warning and PATCH edit verified by hand in the browser; visually checked at 360/390/768/1280/1920, light and dark, no console errors or warnings.
+  `typecheck`, `lint`, `test`, `build` green.
+- **Not verified**: a physical phone (real rear-camera autofocus, torch, haptics, iOS Safari getUserMedia, barcodes under shop lighting); the fake camera proves the
+  getUserMedia to ZXing chain, not optics. A cover imported from a provider URL was only exercised against the mock (the DNB hit had no cover).
+- **Open**: no component-level tests for the scanner view and compare panel (covered by e2e instead); Open Library timed out at 8 s from this machine, so a
+  slow provider makes the first result wait for it.
