@@ -169,6 +169,8 @@ export function createMockApi(options: MockApiOptions = {}) {
     const input = (req.body ?? {}) as Partial<Book>
     const invalid = validateBookInput(input as Record<string, unknown>, fail)
     if (invalid) return invalid
+    const taken = typeof input.barcode === "string" && input.barcode ? books.find((b) => b.barcode === input.barcode) : undefined
+    if (taken) return fail(409, "barcode_exists", `A book with barcode ${input.barcode} already exists`, { book_id: taken.id })
     const base = FIXTURE_BOOKS[0]
     const book: FixtureBook = { ...base, ...input, id: `b${Date.now()}`, title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
     books = [book, ...books]
@@ -269,6 +271,14 @@ export function createMockApi(options: MockApiOptions = {}) {
     providers: () => providers,
     findByBarcode: (code) => books.find((b) => b.barcode === code),
     createBook: (req) => createBook(req),
+    setCover: (req, id, imageId) => {
+      const denied = needAuth(req)
+      if (denied) return denied
+      const book = find(id)
+      if (!book) return notFound()
+      Object.assign(book, { cover_image_id: imageId, coverDataUrl: null, updated_at: new Date().toISOString() })
+      return json(toApiBook(book))
+    },
   })
 
   const routes: Route[] = [

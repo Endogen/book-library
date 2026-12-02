@@ -5,6 +5,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { BookForm } from "@/features/book-form/book-form"
 import type { CoverState } from "@/features/book-form/cover"
+import type { CoverChoice } from "@/features/book-form/cover-field"
 import { createBookFromForm } from "@/features/book-form/save"
 import type { BookFormValues } from "@/features/book-form/model"
 import { useSettings } from "@/lib/api/hooks"
@@ -14,6 +15,7 @@ import { pluralize } from "@/lib/format"
 interface AddBookFormProps {
   initialValues: BookFormValues
   initialCover: CoverState
+  coverChoices?: CoverChoice[]
   provenance?: Partial<Record<keyof BookFormValues, string>>
   metadataSource?: string | null
   draftKey?: string
@@ -30,7 +32,7 @@ function describeProgress(step: string, detail?: { fraction?: number | null; nam
 }
 
 /** The BookForm wired to "create a book": cover route, digital copies, toast, hand-off to the success step. */
-export function AddBookForm({ initialValues, initialCover, provenance, metadataSource, draftKey, onSaved, onCancel, onLookupBarcode }: AddBookFormProps) {
+export function AddBookForm({ initialValues, initialCover, coverChoices, provenance, metadataSource, draftKey, onSaved, onCancel, onLookupBarcode }: AddBookFormProps) {
   const qc = useQueryClient()
   const settings = useSettings()
   const [saving, setSaving] = useState<string | null>(null)
@@ -42,6 +44,7 @@ export function AddBookForm({ initialValues, initialCover, provenance, metadataS
       mode="create"
       initialValues={values}
       initialCover={initialCover}
+      coverChoices={coverChoices}
       provenance={provenance}
       draftKey={draftKey}
       defaultOpen={["general", "cover"]}

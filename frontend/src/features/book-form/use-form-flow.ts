@@ -11,11 +11,17 @@ export interface Failure {
   message: string
   /** The session ended: offer to sign in again instead of "try again". */
   unauthorized: boolean
+  /** The book that already has this barcode (409), so the banner can link to it. */
+  existingId?: string
 }
 
 const NEEDS_ATTENTION: Failure = { message: "Some fields need attention. The problems are marked below.", unauthorized: false }
 
 export function failureOf(error: unknown): Failure {
+  if (isApiError(error) && error.code === "barcode_exists") {
+    const id = String(error.details?.book_id ?? "")
+    return { message: "You already own a book with this barcode. Remove the barcode to save a second copy.", unauthorized: false, existingId: id || undefined }
+  }
   if (isApiError(error)) return { message: error.message, unauthorized: error.status === 401 }
   return { message: "The book could not be saved. Try again.", unauthorized: false }
 }

@@ -190,6 +190,8 @@ export interface LookupContext {
   providers: () => MockProvider[]
   findByBarcode: (code: string) => { id: string } | undefined
   createBook: (req: MockRequest) => MockResponse
+  /** Points an existing book at another image (cover upload / cover from URL on the edit page). */
+  setCover: (req: MockRequest, id: string, imageId: string) => MockResponse
 }
 
 /** Validation the real backend does that the e2e suite relies on (422 envelope with `details.errors`). */

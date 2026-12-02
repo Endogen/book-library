@@ -1,12 +1,17 @@
-import { PlannedPage } from "@/components/shell/planned-page"
-import { RequireAuth } from "@/features/auth/require-auth"
+import { AddRoute } from "@/features/add/add-route"
+import { EditBook } from "@/features/book-form/edit-book"
 
 export const metadata = { title: "Edit book" }
 
-export default function Page() {
+async function Editor({ params }: { params: PageProps<"/books/[id]/edit">["params"] }) {
+  const { id } = await params
+  return <EditBook id={id} />
+}
+
+export default function Page({ params }: PageProps<"/books/[id]/edit">) {
   return (
-    <RequireAuth>
-      <PlannedPage eyebrow="Owner" title="Edit book" note="The full edit form arrives with the book-detail wave." />
-    </RequireAuth>
+    <AddRoute width="prose">
+      <Editor params={params} />
+    </AddRoute>
   )
 }

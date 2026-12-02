@@ -46,6 +46,11 @@ export function SubmitFailure({ failure }: { failure: Failure }) {
     <div role="alert" className="flex flex-wrap items-start gap-3 border border-destructive/50 bg-destructive/5 px-4 py-3 text-sm text-destructive">
       <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">{failure.message}</span>
+      {failure.existingId && (
+        <a href={`/books/${failure.existingId}`} className="min-h-8 underline underline-offset-4">
+          View the existing copy
+        </a>
+      )}
       {failure.unauthorized && (
         <Button type="button" size="sm" onClick={openLogin}>
           Sign in

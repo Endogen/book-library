@@ -1,12 +1,12 @@
-import { PlannedPage } from "@/components/shell/planned-page"
-import { RequireAuth } from "@/features/auth/require-auth"
+import { AddRoute } from "@/features/add/add-route"
+import { PhotoFlow } from "@/features/add/photo/photo-flow"
 
 export const metadata = { title: "Photograph a cover" }
 
 export default function Page() {
   return (
-    <RequireAuth>
-      <PlannedPage eyebrow="Add" title="Photograph the cover" note="Cover photo, in-browser OCR and text lookup arrive with the add-wizard wave." />
-    </RequireAuth>
+    <AddRoute>
+      <PhotoFlow />
+    </AddRoute>
   )
 }
