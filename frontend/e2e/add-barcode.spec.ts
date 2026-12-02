@@ -77,6 +77,9 @@ test.describe("add by barcode (typed ISBN, mock providers)", () => {
     await openAdd(page, "/add/barcode")
     await page.getByRole("tab", { name: "Type or paste" }).click()
     await page.getByRole("switch", { name: "Batch mode" }).click()
+    // The mode lives in the URL: wait for it to settle before typing.
+    await expect(page).toHaveURL(/mode=batch/)
+    await expect(page.getByRole("switch", { name: "Batch mode" })).toBeChecked()
     for (const code of [MOCK_CODES.batchA, MOCK_CODES.batchB]) {
       await page.getByLabel("ISBN or barcode number").fill(code)
       await page.getByRole("button", { name: "Look it up" }).click()

@@ -86,18 +86,21 @@ export function WizardShell({ title, stepTitle, stepKey, progress, onBack, backL
         {stepTitle}
       </h1>
       {persistent}
-      <AnimatePresence mode="wait" initial={false} custom={direction}>
-        <motion.div
-          key={stepKey}
-          custom={direction}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, x: 28 * direction }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, x: -28 * direction }}
-          transition={{ duration: 0.26, ease: ease.paper }}
-        >
-          {children}
-        </motion.div>
-      </AnimatePresence>
+      {/* The slide must never widen the page while it runs: clip sideways only, with room left for focus rings. */}
+      <div className="-mx-2 overflow-x-clip px-2">
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.div
+            key={stepKey}
+            custom={direction}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 28 * direction }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -28 * direction }}
+            transition={{ duration: 0.26, ease: ease.paper }}
+          >
+            {children}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   )
 }
