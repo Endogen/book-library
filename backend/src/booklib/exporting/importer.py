@@ -257,23 +257,29 @@ async def _load_file(run: Run, line: int, ref: fmt.FileRecord) -> bytes | None:
         return None
 
 
+async def _store_file(run: Run, line: int, book_id: uuid.UUID, ref: fmt.FileRecord, taken: set):
+    """Insert one digital copy right away so only one file's bytes are in memory at a time."""
+    data = await _load_file(run, line, ref)
+    if data is None:
+        return 0
+    try:
+        row = _file_row(book_id, ref, data, taken)
+    except ValidationFailed as error:
+        _warn(run, line, f"file {ref.filename!r} not imported: {error.message}")
+        return 0
+    run.session.add(row)
+    await run.session.flush()
+    run.session.expunge(row)
+    return len(data)
+
+
 async def _add_children(run: Run, line: int, book_id: uuid.UUID, children: Children) -> int:
-    """Add points and files to the session; returns the bytes of file content added."""
+    """Add points and files to the book; returns the bytes of file content added."""
     taken_points = await _taken_ids(run.session, PriceHistory.id, [p.id for p in children.points])
     run.session.add_all(_point_row(book_id, p, taken_points) for p in children.points)
     taken_files = await _taken_ids(run.session, BookFile.id, [f.id for f in children.files])
-    total = 0
-    for ref in children.files:
-        data = await _load_file(run, line, ref)
-        if data is None:
-            continue
-        try:
-            run.session.add(_file_row(book_id, ref, data, taken_files))
-        except ValidationFailed as error:
-            _warn(run, line, f"file {ref.filename!r} not imported: {error.message}")
-            continue
-        total += len(data)
-    return total
+    sizes = [await _store_file(run, line, book_id, ref, taken_files) for ref in children.files]
+    return sum(sizes)
 
 
 # --- create ---------------------------------------------------------------------------------
