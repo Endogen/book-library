@@ -53,7 +53,7 @@ function FilterSheet({ catalog, filter, onFilter }: Pick<FilterBarProps, "catalo
         Filters
         {active > 0 && <span className="numeric ml-0.5 grid min-w-5 place-items-center bg-brass px-1 text-xs font-semibold text-[#1b1612]">{active}</span>}
       </SheetTrigger>
-      <SheetContent side="right" className="w-full gap-3 overflow-y-auto sm:max-w-xl">
+      <SheetContent side="right" className="gap-3 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
         <SheetHeader>
           <SheetTitle className="font-display">Filter the whole dashboard</SheetTitle>
           <SheetDescription>Rules apply to every widget. Nest groups to mix “all” and “any”.</SheetDescription>

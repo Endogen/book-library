@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Dashboard, Widget } from "@/lib/api/schemas/analytics"
-import { appendWidget, duplicateName, duplicateWidget, growWidget, moveWidget, nudgeWidget, patchWidget, removeWidget, reorderWidget, resizeWidget, sameContent, stepWidth } from "./dashboard-edit"
+import { appendWidget, duplicateName, duplicateWidget, growWidget, moveWidget, nudgeWidget, patchWidget, removeWidget, reorderWidget, resizeWidget, sameContent, shiftIn, stepWidth, uniqueName } from "./dashboard-edit"
 
 const w = (id: string, x: number, y: number, ww = 4, h = 3, type: Widget["type"] = "bar"): Widget => ({ id, type, title: id, viz: {}, layout: { x, y, w: ww, h } })
 const pos = (ws: Widget[]) => Object.fromEntries(ws.map((x) => [x.id, [x.layout.x, x.layout.y, x.layout.w, x.layout.h]]))
@@ -88,5 +88,22 @@ describe("sameContent / duplicateName", () => {
   it("numbers repeated copies", () => {
     expect(duplicateName("Reading", ["Reading"])).toBe("Reading (copy)")
     expect(duplicateName("Reading", ["Reading", "Reading (copy)"])).toBe("Reading (copy 2)")
+  })
+})
+
+describe("shiftIn", () => {
+  it("swaps neighbours and leaves the ends alone", () => {
+    expect(shiftIn(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"])
+    expect(shiftIn(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"])
+    expect(shiftIn(["a", "b"], 0, -1)).toEqual(["a", "b"])
+    expect(shiftIn(["a", "b"], 1, 1)).toEqual(["a", "b"])
+  })
+})
+
+describe("uniqueName", () => {
+  it("only numbers a name that is taken", () => {
+    expect(uniqueName("Reading habits", [])).toBe("Reading habits")
+    expect(uniqueName("Reading habits", ["Reading habits"])).toBe("Reading habits 2")
+    expect(uniqueName("Reading habits", ["Reading habits", "Reading habits 2"])).toBe("Reading habits 3")
   })
 })

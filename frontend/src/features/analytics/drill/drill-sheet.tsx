@@ -116,7 +116,7 @@ function Books({ request }: { request: BookListRequest }) {
 export function DrillSheet({ request, onClose }: { request: BookListRequest | null; onClose: () => void }) {
   return (
     <Sheet open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full gap-3 sm:max-w-md" aria-label="Books behind this number">
+      <SheetContent side="right" className="gap-3 data-[side=right]:w-full data-[side=right]:sm:max-w-md" aria-label="Books behind this number">
         {request && <Books key={JSON.stringify(request.scope)} request={request} />}
       </SheetContent>
     </Sheet>

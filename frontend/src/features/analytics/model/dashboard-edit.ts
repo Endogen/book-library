@@ -99,3 +99,20 @@ export function duplicateName(name: string, existing: readonly string[]): string
   while (existing.includes(`${name} (copy ${n})`)) n++
   return `${name} (copy ${n})`
 }
+
+/** The list with the item at `index` moved one place up (-1) or down (1); unchanged at the ends. */
+export function shiftIn<T>(list: readonly T[], index: number, direction: -1 | 1): T[] {
+  const j = index + direction
+  const next = [...list]
+  if (index < 0 || index >= list.length || j < 0 || j >= list.length) return next
+  ;[next[index], next[j]] = [next[j], next[index]]
+  return next
+}
+
+/** `base`, or `base 2`, `base 3`... when taken. */
+export function uniqueName(base: string, existing: readonly string[]): string {
+  if (!existing.includes(base)) return base
+  let n = 2
+  while (existing.includes(`${base} ${n}`)) n++
+  return `${base} ${n}`
+}

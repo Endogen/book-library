@@ -158,3 +158,16 @@
 .a-cell[data-dragging="true"] {
   opacity: 0.55;
 }
+
+/* Edit mode: every widget shows a dashed brass edge; the lifted one floats above the others. */
+.a-edit-cell {
+  outline: 1px dashed color-mix(in oklab, var(--brass) 60%, transparent);
+  outline-offset: -1px;
+}
+.a-edit-cell:focus-within {
+  outline-style: solid;
+}
+.a-edit-cell[data-dragging="true"] {
+  box-shadow: 0 10px 28px -10px color-mix(in oklab, var(--ink, #000) 45%, transparent);
+  cursor: grabbing;
+}

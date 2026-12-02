@@ -100,7 +100,7 @@ function ResultView(props: ResultViewProps) {
       actions={
         <>
           {chrome}
-          <WidgetMenu title={widget.title} result={result} view={view} onView={setView} chartRoot={() => bodyRef.current} exploreHref={exploreHrefFor(widget.query, type)} onFocus={host.onFocus ? () => host.onFocus?.(widget.id) : undefined} canTable={!kpi} />
+          {!chrome && <WidgetMenu title={widget.title} result={result} view={view} onView={setView} chartRoot={() => bodyRef.current} exploreHref={exploreHrefFor(widget.query, type)} onFocus={host.onFocus ? () => host.onFocus?.(widget.id) : undefined} canTable={!kpi} />}
         </>
       }
     >

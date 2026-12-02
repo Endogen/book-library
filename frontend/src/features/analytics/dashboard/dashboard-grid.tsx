@@ -12,7 +12,7 @@ export const readingOrder = (widgets: Widget[]): Widget[] => [...widgets].sort((
 /** Columns a widget spans on the 6-column tablet layout. */
 const span6 = (w: number) => (w <= 6 ? 3 : 6)
 
-export const cellStyle = (widget: Widget): CSSProperties =>
+export const cellStyle = (widget: Pick<Widget, "layout">): CSSProperties =>
   ({
     "--x": widget.layout.x + 1,
     "--y": widget.layout.y + 1,
@@ -22,7 +22,7 @@ export const cellStyle = (widget: Widget): CSSProperties =>
   }) as CSSProperties
 
 /** KPI-sized widgets pair up on phones. */
-const compact = (widget: Widget) => widget.layout.w <= 4 && widget.layout.h <= 3
+export const compact = (widget: Pick<Widget, "layout">) => widget.layout.w <= 4 && widget.layout.h <= 3
 
 export interface DashboardGridProps {
   widgets: Widget[]
@@ -32,13 +32,20 @@ export interface DashboardGridProps {
   /** Wraps each cell (edit mode adds drag / resize handles). */
   cell?: (widget: Widget, content: ReactNode) => ReactNode
   editing?: boolean
+  /** Fixed DOM order (widget ids). Edit mode keeps it while dragging so nodes never move under the pointer. */
+  domOrder?: readonly string[]
+  /** Extra grid children (the drop ghost in edit mode). */
+  extra?: ReactNode
   className?: string
 }
 
-export function DashboardGrid({ widgets, host, chrome, cell, editing, className }: DashboardGridProps) {
+const inOrder = (widgets: Widget[], domOrder: readonly string[] | undefined): Widget[] =>
+  domOrder ? [...widgets].sort((a, b) => domOrder.indexOf(a.id) - domOrder.indexOf(b.id)) : readingOrder(widgets)
+
+export function DashboardGrid({ widgets, host, chrome, cell, editing, domOrder, extra, className }: DashboardGridProps) {
   return (
     <div className={cn("a-grid", className)} data-editing={editing ? "true" : undefined}>
-      {readingOrder(widgets).map((widget, i) => {
+      {inOrder(widgets, domOrder).map((widget, i) => {
         const content = <WidgetView widget={widget} host={host} order={i} chrome={chrome?.(widget)} />
         return cell ? (
           cell(widget, content)
@@ -48,6 +55,7 @@ export function DashboardGrid({ widgets, host, chrome, cell, editing, className 
           </div>
         )
       })}
+      {extra}
     </div>
   )
 }

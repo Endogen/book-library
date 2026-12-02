@@ -76,7 +76,7 @@ function Explorer({ catalog }: { catalog: NonNullable<ReturnType<typeof useAnaly
         <ResultPanel catalog={catalog} state={state} onChart={(chart) => change((s) => ({ ...s, chart }))} interaction={interaction} />
       </div>
       <Sheet open={panel} onOpenChange={setPanel}>
-        <SheetContent side="left" className="w-full gap-3 overflow-y-auto sm:max-w-sm">
+        <SheetContent side="left" className="gap-3 overflow-y-auto data-[side=left]:w-full">
           <SheetHeader>
             <SheetTitle className="font-display">Query builder</SheetTitle>
           </SheetHeader>

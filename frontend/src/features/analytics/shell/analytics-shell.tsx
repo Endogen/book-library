@@ -35,7 +35,7 @@ function MobileTabs() {
             <SheetDescription>Dashboards and tools</SheetDescription>
           </SheetHeader>
           <div className="px-1">
-            <AnalyticsNav onNavigate={() => setOpen(false)} footer={<ManageDashboards />} />
+            <AnalyticsNav onNavigate={() => setOpen(false)} footer={<ManageDashboards onNavigate={() => setOpen(false)} />} />
           </div>
         </SheetContent>
       </Sheet>

@@ -7,6 +7,7 @@ import { useHydrated } from "@/hooks/use-hydrated"
 import { buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useAnalyticsCatalog, useDashboards } from "@/lib/api/analytics"
+import { useAuth } from "@/lib/api/hooks"
 import type { Dashboard } from "@/lib/api/schemas/analytics"
 import { andGroups } from "@/lib/filters/group"
 import { DrillSheet } from "../drill/drill-sheet"
@@ -22,6 +23,9 @@ import { ChartSkeleton } from "../widgets/frame"
 import { WidgetView } from "../widgets/widget-view"
 import { DashboardGrid } from "./dashboard-grid"
 import { DashboardToolbar } from "./dashboard-toolbar"
+import { EditCanvas } from "../edit/edit-canvas"
+import { useDashboardEditor } from "../edit/use-dashboard-editor"
+import { prune } from "../model/filter-model"
 
 function GridSkeleton() {
   return (
@@ -44,14 +48,18 @@ function exploreFor(event: WidgetMarkEvent): string | null {
 }
 
 /** One dashboard in view mode: filter bar, widgets, cross-filtering, drill-down sheet and the focused-widget dialog. */
-export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
+export function DashboardView({ dashboard: server }: { dashboard: Dashboard }) {
+  const editor = useDashboardEditor(server)
+  const dashboard = editor.dashboard
+  const { authenticated } = useAuth()
+  const [gallery, setGallery] = useState(false)
   const catalog = useAnalyticsCatalog()
   const index = useMemo(() => indexCatalog(catalog.data), [catalog.data])
   const [view, actions] = useViewState()
   const [drill, setDrill] = useState<BookListRequest | null>(null)
   const [menu, setMenu] = useState<MarkMenuState | null>(null)
   const ctx = useMemo<QueryContext>(
-    () => ({ filter: andGroups(dashboard.global_filter, view.filter), range: view.range, defaultRange: dashboard.date_range ?? null, compare: view.compare, cross: view.cross }),
+    () => ({ filter: andGroups(prune(dashboard.global_filter), view.filter), range: view.range, defaultRange: dashboard.date_range ?? null, compare: view.compare, cross: view.cross }),
     [dashboard.global_filter, dashboard.date_range, view],
   )
   const { toggleCross, focusWidget } = actions
@@ -67,7 +75,7 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const focused = dashboard.widgets.find((w) => w.id === view.widget)
   return (
     <div className="space-y-4">
-      <DashboardToolbar dashboard={dashboard} />
+      <DashboardToolbar editor={editor} catalog={catalog.data ?? null} canEdit={authenticated} onAdd={() => setGallery(true)} />
       <FilterBar
         catalog={catalog.data ?? null}
         filter={view.filter}
@@ -82,8 +90,10 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
         onClear={actions.clearFilters}
         stored={dashboard.global_filter}
       />
-      {dashboard.widgets.length === 0 ? (
-        <EmptyState title="This dashboard is empty" description="Add widgets in edit mode, or start from a template." />
+      {editor.active ? (
+        <EditCanvas editor={editor} catalog={catalog.data ?? null} host={host} galleryOpen={gallery} onGalleryOpen={setGallery} />
+      ) : dashboard.widgets.length === 0 ? (
+        <EmptyState title="This dashboard is empty" description={authenticated ? "Choose “Edit dashboard” to add widgets." : "Sign in as the owner to add widgets."} />
       ) : (
         <DashboardGrid widgets={dashboard.widgets} host={host} />
       )}

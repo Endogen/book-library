@@ -200,7 +200,7 @@ function Rule({ condition, path, group, fields, onChange }: RuleProps) {
   const field = fields.get(condition.field)
   const name = field?.label ?? (condition.field || "rule")
   return (
-    <li className="grid gap-1.5 border border-border bg-card p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,1.4fr)_auto] sm:items-start">
+    <li className="grid gap-1.5 border border-border bg-card p-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,1.4fr)_auto] @md:items-start">
       <FieldPicker fields={fields} value={condition.field} label={`Rule ${path.join(".")} field`} onChange={(key) => fields.get(key) && onChange(setFieldAt(group, path, fields.get(key) as FieldMeta))} />
       <NativeSelect className={SELECT} aria-label={`${name}: operator`} value={condition.op} onChange={(e) => onChange(setOpAt(group, path, e.target.value as FilterOp))}>
         {(field ? opsFor(field) : [condition.op]).map((op) => (
@@ -286,5 +286,9 @@ function Group({ node, path, group, fields, onChange }: GroupProps) {
 
 /** Nested AND/OR rule builder over the catalog's fields. The tree it edits is the wire `FilterGroup`. */
 export function RuleBuilder({ group, fields, onChange }: BuilderProps) {
-  return <Group node={group} path={[]} group={group} fields={fields} onChange={onChange} />
+  return (
+    <div className="@container">
+      <Group node={group} path={[]} group={group} fields={fields} onChange={onChange} />
+    </div>
+  )
 }
