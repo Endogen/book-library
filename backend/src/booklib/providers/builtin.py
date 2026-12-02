@@ -1,6 +1,7 @@
 """The built-in providers and how they are wired to one shared ``ProviderHttp``."""
 
 from booklib.providers.abstract import HttpProvider
+from booklib.providers.amazon import AmazonProvider
 from booklib.providers.dnb import DnbProvider
 from booklib.providers.googlebooks import GoogleBooksProvider
 from booklib.providers.hardcover import HardcoverProvider
@@ -15,6 +16,7 @@ BUILTIN_PROVIDERS: tuple[type[HttpProvider], ...] = (
     HardcoverProvider,
     DnbProvider,
     IsbndbProvider,
+    AmazonProvider,
 )
 
 

@@ -35,6 +35,12 @@ class RawResponse:
     def text(self) -> str:
         return self.body.decode("utf-8", errors="replace")
 
+    def json(self) -> Any:
+        try:
+            return json.loads(self.body)
+        except ValueError as error:
+            raise ProviderError("The provider answered with invalid JSON") from error
+
 
 def redact(text: str, secrets: Iterable[str]) -> str:
     for secret in secrets:
@@ -125,7 +131,7 @@ class ProviderHttp:
 
     async def get_json(self, url: str, **options: Any) -> Any:
         raw = await self.request("GET", url, **options)
-        return None if raw is None else self._parse_json(raw)
+        return None if raw is None else raw.json()
 
     async def get_text(self, url: str, **options: Any) -> str | None:
         raw = await self.request("GET", url, **options)
@@ -133,14 +139,7 @@ class ProviderHttp:
 
     async def post_json(self, url: str, *, json_body: Any, **options: Any) -> Any:
         raw = await self.request("POST", url, json_body=json_body, **options)
-        return None if raw is None else self._parse_json(raw)
-
-    @staticmethod
-    def _parse_json(raw: RawResponse) -> Any:
-        try:
-            return json.loads(raw.body)
-        except ValueError as error:
-            raise ProviderError("The provider answered with invalid JSON") from error
+        return None if raw is None else raw.json()
 
     async def request(
         self,

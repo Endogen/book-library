@@ -1,0 +1,9 @@
+{
+ "__type": "com.amazon.paapi5#AccessDeniedException",
+ "Errors": [
+  {
+   "Code": "AccessDenied",
+   "Message": "PA-API 5 has been deprecated and is being replaced by the Creators API. Please migrate."
+  }
+ ]
+}

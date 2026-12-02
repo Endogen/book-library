@@ -1,0 +1,190 @@
+{
+ "SearchResult": {
+  "TotalResultCount": 2,
+  "SearchURL": "https://www.amazon.de/s?k=crime",
+  "Items": [
+   {
+    "ASIN": "0140449132",
+    "DetailPageURL": "https://www.amazon.de/dp/0140449132?tag=codex-21&linkCode=ogi&th=1&psc=1",
+    "Images": {
+     "Primary": {
+      "Large": {
+       "URL": "https://m.media-amazon.com/images/I/81Xk1Gm4mQL._SL500_.jpg",
+       "Height": 500,
+       "Width": 326
+      }
+     }
+    },
+    "ItemInfo": {
+     "Title": {
+      "DisplayValue": "Crime and Punishment (Penguin Classics)",
+      "Label": "Title",
+      "Locale": "en_US"
+     },
+     "ByLineInfo": {
+      "Contributors": [
+       {
+        "Locale": "en_US",
+        "Name": "Fyodor Dostoyevsky",
+        "Role": "Author",
+        "RoleType": "author"
+       },
+       {
+        "Locale": "en_US",
+        "Name": "David McDuff",
+        "Role": "Translator",
+        "RoleType": "translator"
+       }
+      ],
+      "Manufacturer": {
+       "DisplayValue": "Penguin Classics",
+       "Label": "Manufacturer",
+       "Locale": "en_US"
+      }
+     },
+     "ContentInfo": {
+      "Languages": {
+       "DisplayValues": [
+        {
+         "DisplayValue": "English",
+         "Type": "Published"
+        },
+        {
+         "DisplayValue": "English",
+         "Type": "Original Language"
+        }
+       ],
+       "Label": "Language",
+       "Locale": "en_US"
+      },
+      "PagesCount": {
+       "DisplayValue": 720,
+       "Label": "NumberOfPages",
+       "Locale": "en_US"
+      },
+      "PublicationDate": {
+       "DisplayValue": "2003-02-27T00:00:01Z",
+       "Label": "PublicationDate",
+       "Locale": "en_US"
+      }
+     },
+     "Classifications": {
+      "Binding": {
+       "DisplayValue": "Paperback",
+       "Label": "Binding",
+       "Locale": "en_US"
+      },
+      "ProductGroup": {
+       "DisplayValue": "Book",
+       "Label": "ProductGroup",
+       "Locale": "en_US"
+      }
+     }
+    },
+    "Offers": {
+     "Listings": [
+      {
+       "Availability": {
+        "Message": "Auf Lager",
+        "MaxOrderQuantity": 10,
+        "MinOrderQuantity": 1,
+        "Type": "Now"
+       },
+       "Condition": {
+        "Value": "New"
+       },
+       "Id": "abc",
+       "Price": {
+        "Amount": 9.99,
+        "Currency": "EUR",
+        "DisplayAmount": "EUR 9,99"
+       },
+       "SavingBasis": {
+        "Amount": 12.0,
+        "Currency": "EUR",
+        "DisplayAmount": "EUR 12,00"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "ASIN": "0679734503",
+    "DetailPageURL": "https://www.amazon.de/dp/0140449132?tag=codex-21&linkCode=ogi&th=1&psc=1",
+    "Images": {
+     "Primary": {
+      "Large": {
+       "URL": "https://m.media-amazon.com/images/I/81Xk1Gm4mQL._SL500_.jpg",
+       "Height": 500,
+       "Width": 326
+      }
+     }
+    },
+    "ItemInfo": {
+     "Title": {
+      "DisplayValue": "Crime and Punishment"
+     },
+     "ByLineInfo": {
+      "Contributors": [
+       {
+        "Locale": "en_US",
+        "Name": "Fyodor Dostoyevsky",
+        "Role": "Author",
+        "RoleType": "author"
+       },
+       {
+        "Locale": "en_US",
+        "Name": "David McDuff",
+        "Role": "Translator",
+        "RoleType": "translator"
+       }
+      ],
+      "Manufacturer": {
+       "DisplayValue": "Penguin Classics",
+       "Label": "Manufacturer",
+       "Locale": "en_US"
+      }
+     },
+     "ContentInfo": {
+      "Languages": {
+       "DisplayValues": [
+        {
+         "DisplayValue": "English",
+         "Type": "Published"
+        },
+        {
+         "DisplayValue": "English",
+         "Type": "Original Language"
+        }
+       ],
+       "Label": "Language",
+       "Locale": "en_US"
+      },
+      "PagesCount": {
+       "DisplayValue": 720,
+       "Label": "NumberOfPages",
+       "Locale": "en_US"
+      },
+      "PublicationDate": {
+       "DisplayValue": "2003-02-27T00:00:01Z",
+       "Label": "PublicationDate",
+       "Locale": "en_US"
+      }
+     },
+     "Classifications": {
+      "Binding": {
+       "DisplayValue": "Paperback",
+       "Label": "Binding",
+       "Locale": "en_US"
+      },
+      "ProductGroup": {
+       "DisplayValue": "Book",
+       "Label": "ProductGroup",
+       "Locale": "en_US"
+      }
+     }
+    }
+   }
+  ]
+ }
+}
