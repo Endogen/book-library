@@ -24,7 +24,7 @@ export interface ColumnSpec {
 const text = (width: number, extra: Partial<ColumnSpec> = {}): ColumnSpec => ({ width, min: 72, ...extra })
 
 export const COLUMN_SPECS: Record<string, ColumnSpec> = {
-  cover: { width: 64, min: 64, fixed: true },
+  cover: { width: 72, min: 72, fixed: true },
   title: text(280, { min: 140, sort: "title" }),
   subtitle: text(220),
   authors: text(200, { sort: "author" }),

@@ -1,96 +1,56 @@
 "use client"
 
-import { BookCover } from "@/components/codex/BookCover"
-import { RarityBadge } from "@/components/codex/RarityBadge"
-import { RatingStars } from "@/components/codex/RatingStars"
 import { Skeleton } from "@/components/ui/skeleton"
-import { humanize } from "@/lib/filters/codec"
-import { cn } from "@/lib/utils"
+import { useHydrated } from "@/hooks/use-hydrated"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { useSettings } from "@/lib/api"
+import type { Sort } from "@/lib/filters/codec"
+import { DEFAULT_SORT } from "@/lib/filters/codec"
+import { useCollectionFilters } from "../use-collection-url"
+import { ListCards } from "./list/ListCards"
+import { ListTable } from "./list/ListTable"
+import { ListToolbar } from "./list/ListToolbar"
+import { useColumnConfig } from "./list/use-column-config"
 import type { CollectionViewProps } from "./types"
-import { SelectMark, activateBook, authorLine, publishedYear } from "./shared"
 
 /**
- * PLACEHOLDER (wave 1): a simple ledger table. The List wave replaces it with the
- * TanStack Table version (configurable/reorderable/resizable columns, virtualised).
+ * The ledger. At 768px and up a configurable, sortable, virtualised table (columns persisted per
+ * owner/device); below it, one card per book. Sorting is the server's: headers set the `sort` URL param.
  */
 export function ListView({ books, onOpen, selection, loading }: CollectionViewProps) {
-  if (loading && books.length === 0) return <ListSkeleton />
+  const hydrated = useHydrated()
+  const cards = useMediaQuery("(max-width: 767px)")
+  const { config, dispatch } = useColumnConfig()
+  const { filters, update } = useCollectionFilters()
+  const settings = useSettings()
+  const locale = settings.data?.locale ?? "en"
+  const sort: Sort = filters.sort ?? DEFAULT_SORT
+
+  if (!hydrated || (loading && books.length === 0)) return <ListSkeleton />
+  if (books.length === 0) return null
   return (
-    <div className="overflow-x-auto border border-border bg-card shadow-paper">
-      <table className="ledger w-full text-sm">
-        <caption className="sr-only">Books in the collection</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="w-10 px-3 py-2.5">
-              <span className="sr-only">Select</span>
-            </th>
-            <th scope="col" className="w-14 py-2.5" aria-label="Cover" />
-            <th scope="col" className="px-3 py-2.5">Title</th>
-            <th scope="col" className="hidden px-3 py-2.5 md:table-cell">Author</th>
-            <th scope="col" className="hidden px-3 py-2.5 text-right lg:table-cell">Year</th>
-            <th scope="col" className="hidden px-3 py-2.5 text-right lg:table-cell">Pages</th>
-            <th scope="col" className="hidden px-3 py-2.5 sm:table-cell">Rating</th>
-            <th scope="col" className="hidden px-3 py-2.5 xl:table-cell">Status</th>
-            <th scope="col" className="hidden px-3 py-2.5 xl:table-cell">Rarity</th>
-          </tr>
-        </thead>
-        <tbody>
-          {books.map((book) => {
-            const selected = selection.isSelected(book.id)
-            return (
-              <tr
-                key={book.id}
-                aria-selected={selection.active ? selected : undefined}
-                onClick={(e) => activateBook(book, e, selection, onOpen)}
-                className={cn("cursor-pointer", selected && "bg-accent!")}
-              >
-                <td className="px-3 py-2">
-                  <SelectMark selected={selected} className={cn(!selection.active && !selected && "opacity-0")} />
-                </td>
-                <td className="py-2">
-                  <BookCover book={book} alt="" elevation="none" className="w-9" sizes="36px" />
-                </td>
-                <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      activateBook(book, e, selection, onOpen)
-                    }}
-                    className="text-left font-display text-[0.9375rem] font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {book.title}
-                  </button>
-                  {book.subtitle && <p className="line-clamp-1 text-xs text-muted-foreground">{book.subtitle}</p>}
-                  <p className="text-xs text-muted-foreground md:hidden">{authorLine(book)}</p>
-                </td>
-                <td className="hidden px-3 py-2 md:table-cell">{authorLine(book) || "—"}</td>
-                <td className="numeric hidden px-3 py-2 text-right lg:table-cell">{publishedYear(book.published_date)}</td>
-                <td className="numeric hidden px-3 py-2 text-right lg:table-cell">{book.page_count ?? "—"}</td>
-                <td className="hidden px-3 py-2 sm:table-cell">
-                  <RatingStars value={book.rating} size={13} />
-                </td>
-                <td className="hidden px-3 py-2 capitalize xl:table-cell">{book.read_status ? humanize(book.read_status) : "—"}</td>
-                <td className="hidden px-3 py-2 xl:table-cell">{book.rarity ? <RarityBadge rarity={book.rarity} /> : "—"}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+    <div>
+      <ListToolbar books={books} config={config} dispatch={dispatch} locale={locale} cards={cards} />
+      {cards ? (
+        <ListCards books={books} columns={config.columns} onOpen={onOpen} selection={selection} locale={locale} />
+      ) : (
+        <ListTable books={books} onOpen={onOpen} selection={selection} config={config} dispatch={dispatch} sort={sort} onSort={(next) => update((f) => ({ ...f, sort: next }))} locale={locale} />
+      )}
     </div>
   )
 }
 
+/** Ghost ledger rows. Also the static shell while the dynamic part streams. */
 export function ListSkeleton({ rows = 10 }: { rows?: number }) {
   return (
     <div className="border border-border bg-card" aria-hidden="true">
+      <div className="h-11 border-b-[3px] border-double border-rule-strong" />
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-border p-3 last:border-0">
-          <Skeleton className="h-14 w-9" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
+        <div key={i} className="flex h-16 items-center gap-4 border-b border-border px-4 last:border-0">
+          <Skeleton className="h-11 w-8" />
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="hidden h-4 w-1/5 sm:block" />
+          <Skeleton className="ml-auto hidden h-4 w-16 md:block" />
         </div>
       ))}
     </div>

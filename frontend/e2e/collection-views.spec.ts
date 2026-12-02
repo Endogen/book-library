@@ -1,0 +1,247 @@
+import type { Page } from "@playwright/test"
+import { expect, expectNoHorizontalScroll, test } from "./support/test"
+
+const VIEWS = ["List", "Shelf", "Library"] as const
+type View = (typeof VIEWS)[number]
+
+/** Server HTML is visible before React attaches; wait for the flag set by <Providers> before interacting. */
+const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
+
+/** Below md the list is a stack of cards, not a table. */
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
+
+const switcher = (page: Page) => page.getByRole("group", { name: "Collection view" })
+const chooseView = (page: Page, view: View) => switcher(page).getByRole("button", { name: `${view} view` }).click()
+
+/** The first thing each view renders for a book: a table row, a card, a spine, a poster. */
+function bookTargets(page: Page, view: View) {
+  if (view === "Shelf") return page.locator("[data-shelf-book]")
+  if (view === "Library") return page.locator("[data-poster]")
+  return isPhone(page) ? page.getByRole("list", { name: "Books" }).getByRole("listitem") : page.locator("[data-list-row]")
+}
+
+/** Heading labels as written (innerText would apply the CSS uppercase). */
+const headerTexts = async (page: Page) => (await page.getByRole("columnheader").evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ""))).filter(Boolean)
+const rowTitles = async (page: Page) => (await page.locator("[data-list-row] button.font-display").allInnerTexts()).map((t) => t.trim())
+
+async function openColumns(page: Page) {
+  await page.getByRole("button", { name: /^Columns/ }).click()
+  await expect(page.getByRole("heading", { name: "Columns", level: 2 })).toBeVisible()
+}
+
+test.describe("switching views", () => {
+  test("the switcher changes the view, the URL and what is rendered, with no console errors", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    for (const view of VIEWS) {
+      await chooseView(page, view)
+      await expect(page).toHaveURL(new RegExp(`[?&]view=${view.toLowerCase()}`))
+      await expect(switcher(page).getByRole("button", { name: `${view} view` })).toHaveAttribute("aria-pressed", "true")
+      await expect(bookTargets(page, view).first()).toBeVisible()
+      await expectNoHorizontalScroll(page)
+    }
+    expect(problems).toEqual([])
+  })
+
+  test("keys 1, 2 and 3 pick a view, unless you are typing", async ({ page, mock }) => {
+    void mock
+    await page.goto("/?view=library")
+    await hydrated(page)
+    // The page's handler attaches when the collection hydrates, a moment after the app-wide flag: retry the first press.
+    await expect(async () => {
+      await page.keyboard.press("1")
+      await expect(page).toHaveURL(/[?&]view=list/, { timeout: 1000 })
+    }).toPass()
+    await page.keyboard.press("2")
+    await expect(page).toHaveURL(/[?&]view=shelf/)
+    await page.keyboard.press("3")
+    await expect(page).toHaveURL(/[?&]view=library/)
+    await page.getByRole("searchbox", { name: "Search the collection" }).focus()
+    await page.keyboard.type("1")
+    await expect(page).not.toHaveURL(/[?&]view=list/)
+  })
+})
+
+test.describe("opening a book", () => {
+  for (const view of VIEWS) {
+    test(`from the ${view} view`, async ({ page, mock }) => {
+      void mock
+      await page.goto(`/?view=${view.toLowerCase()}`)
+      await hydrated(page)
+      const first = bookTargets(page, view).first()
+      await expect(first).toBeVisible()
+      // Spines and posters are themselves the button; a table row's title is one; a phone card has one inside.
+      const target = view !== "List" ? first : isPhone(page) ? first.getByRole("button").first() : first.locator("button.font-display")
+      await target.click()
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible()
+      await expect(page).toHaveURL(/[?&]book=/)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+    })
+  }
+})
+
+test.describe("the list", () => {
+  test("is a real table with sortable, resizable headings", async ({ page, mock, problems }) => {
+    test.skip(isPhone(page), "phones get cards")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    await expect(page.getByRole("table", { name: "Books" })).toBeVisible()
+    expect(await headerTexts(page)).toEqual(["Cover", "Title", "Authors", "Published", "Pages", "Rating", "Reading status", "Tags"])
+
+    const title = page.getByRole("columnheader", { name: /Title/ })
+    await title.getByRole("button").click()
+    await expect(page).toHaveURL(/[?&]sort=title(&|$)/)
+    await expect(title).toHaveAttribute("aria-sort", "ascending")
+    const ascending = await rowTitles(page)
+    expect(ascending).toEqual([...ascending].sort((a, b) => a.localeCompare(b)))
+
+    await title.getByRole("button").click()
+    await expect(page).toHaveURL(/[?&]sort=-title/)
+    await expect(title).toHaveAttribute("aria-sort", "descending")
+    await expect(page.locator("[data-list-row] button.font-display").first()).toHaveText(ascending[ascending.length - 1])
+    expect(problems).toEqual([])
+  })
+
+  test("widths can be changed from the keyboard and are remembered", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones get cards")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const handle = page.getByRole("separator", { name: "Resize Title" })
+    const before = Number(await handle.getAttribute("aria-valuenow"))
+    await handle.focus()
+    await page.keyboard.press("Shift+ArrowRight")
+    await expect(handle).toHaveAttribute("aria-valuenow", String(before + 40))
+    await page.reload()
+    await expect(page.getByRole("separator", { name: "Resize Title" })).toHaveAttribute("aria-valuenow", String(before + 40))
+  })
+
+  test("columns can be shown, hidden and reordered, and the choice survives a reload", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones get cards (covered below)")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+
+    await openColumns(page)
+    await page.getByRole("checkbox", { name: "Show Publisher" }).click()
+    await page.getByRole("button", { name: "Hide Rating" }).click()
+    await page.getByRole("button", { name: "Move Authors up" }).click()
+    await page.keyboard.press("Escape")
+
+    const expected = ["Cover", "Authors", "Title", "Published", "Pages", "Reading status", "Tags", "Publisher"]
+    const names = () => headerTexts(page)
+    await expect.poll(names).toEqual(expected)
+
+    await page.reload()
+    await expect.poll(names).toEqual(expected)
+
+    await openColumns(page)
+    await page.getByRole("button", { name: "Reset" }).click()
+    await expect.poll(names).toEqual(["Cover", "Title", "Authors", "Published", "Pages", "Rating", "Reading status", "Tags"])
+  })
+
+  test("a column that is not in the list payload is fetched for the rows on screen", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones get cards")
+    await page.goto("/?view=list")
+    await hydrated(page)
+    expect(mock.requests.filter((r) => /GET \/api\/v1\/books\/[^/?]+$/.test(r))).toHaveLength(0)
+    await openColumns(page)
+    await page.getByRole("checkbox", { name: "Show Notes" }).click()
+    await expect.poll(() => mock.requests.filter((r) => /GET \/api\/v1\/books\/[^/?]+$/.test(r)).length).toBeGreaterThan(0)
+  })
+
+  test("signed in, the column list is saved to the account and wins over this device", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones get cards")
+    mock.session.authed = true
+    await page.goto("/?view=list")
+    await hydrated(page)
+    await openColumns(page)
+    await page.getByRole("checkbox", { name: "Show Publisher" }).click()
+    await expect.poll(() => mock.requests.filter((r) => r === "PUT /api/v1/settings").length).toBe(1)
+    await page.evaluate(() => window.localStorage.removeItem("codex.list.config"))
+    await page.reload()
+    await expect.poll(() => headerTexts(page)).toContain("Publisher")
+  })
+
+  test("exports the visible columns as CSV", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones get cards")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const download = page.waitForEvent("download")
+    await page.getByRole("button", { name: /Export .* as CSV/ }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/^codex-books-\d{4}-\d{2}-\d{2}\.csv$/)
+    const path = await file.path()
+    const text = (await import("node:fs")).readFileSync(path, "utf8").replace(/^﻿/, "")
+    const [head, ...lines] = text.split("\r\n")
+    expect(head).toBe("Title,Authors,Published,Pages,Rating,Reading status,Tags")
+    expect(lines.length).toBeGreaterThan(0)
+  })
+
+  test("phones show a card per book with the first columns the owner chose", async ({ page, mock }) => {
+    test.skip(!isPhone(page), "tables on wider screens")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const card = page.getByRole("list", { name: "Books" }).getByRole("listitem").first()
+    await expect(card).toBeVisible()
+    await expect(card.locator("dt")).toHaveText(["Published", "Pages", "Rating"])
+    await openColumns(page)
+    await page.getByRole("button", { name: "Hide Published" }).click()
+    await expect(card.locator("dt")).toHaveText(["Pages", "Rating", "Reading status"])
+    await expectNoHorizontalScroll(page)
+  })
+})
+
+test.describe("selection in the list", () => {
+  test("checkboxes, shift-range and select-all work, and keyboard rows toggle with Space", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones select through the toolbar (covered in the library view)")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const rows = page.locator("[data-list-row]")
+    const checkbox = (i: number) => rows.nth(i).getByRole("checkbox")
+
+    await checkbox(0).click()
+    await expect(page.getByText("1 selected")).toBeVisible()
+    await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true")
+
+    await checkbox(3).click({ modifiers: ["Shift"] })
+    await expect(page.getByText("4 selected")).toBeVisible()
+    await expect(rows.nth(2)).toHaveAttribute("aria-selected", "true")
+
+    await rows.nth(5).focus()
+    await page.keyboard.press("Space")
+    await expect(page.getByText("5 selected")).toBeVisible()
+    await page.keyboard.press("Space")
+    await expect(page.getByText("4 selected")).toBeVisible()
+
+    const all = page.getByRole("checkbox", { name: "Select all loaded books" })
+    await all.click()
+    await expect(page.getByText(/^12 selected$/)).toBeVisible()
+    await all.click()
+    await expect(page.getByRole("region", { name: "Bulk actions" })).toBeHidden()
+  })
+
+  test("arrow keys move between rows and Enter opens the book", async ({ page, mock }) => {
+    test.skip(isPhone(page), "needs a keyboard")
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const rows = page.locator("[data-list-row]")
+    await rows.first().focus()
+    await page.keyboard.press("ArrowDown")
+    await expect(rows.nth(1)).toBeFocused()
+    await page.keyboard.press("End")
+    await expect(rows.last()).toBeFocused()
+    await page.keyboard.press("Home")
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("dialog")).toBeVisible()
+  })
+})

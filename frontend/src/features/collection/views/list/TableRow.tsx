@@ -1,0 +1,100 @@
+"use client"
+
+import type { MouseEvent } from "react"
+import type { BookSummary } from "@/lib/api/schemas"
+import { cn } from "@/lib/utils"
+import { renderCell, type CellEnv } from "./cells"
+import { specFor, type ListRow } from "./columns"
+import { SELECT_WIDTH } from "./layout"
+
+export const pinClass = (last: boolean) => cn("sticky z-[2] bg-inherit", last && "group-data-[scrolled=true]/table:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.3)]")
+
+export interface RowCell {
+  id: string
+  width: number
+}
+
+interface TableRowProps {
+  row: ListRow
+  index: number
+  offset: number
+  height: number
+  cells: RowCell[]
+  /** Left offsets of the leading cells that stay put under horizontal scroll. */
+  pinned: number[]
+  selected: boolean
+  selecting: boolean
+  tabbable: boolean
+  env: Omit<CellEnv, "activate">
+  onActivate: (book: BookSummary, event: MouseEvent) => void
+  onToggle: (book: BookSummary, range: boolean) => void
+}
+
+function SelectCell({ row, selected, onToggle }: { row: ListRow; selected: boolean; onToggle: TableRowProps["onToggle"] }) {
+  return (
+    <div role="cell" aria-colindex={1} style={{ width: SELECT_WIDTH, flex: `0 0 ${SELECT_WIDTH}px`, left: 0 }} className="sticky z-[2] flex items-center justify-center bg-inherit">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={selected}
+        aria-label={`Select ${row.title}`}
+        tabIndex={-1}
+        onClick={(e) => {
+          e.stopPropagation()
+          onToggle(row, e.shiftKey)
+        }}
+        className={cn(
+          "flex size-6 items-center justify-center border outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring touch:size-8",
+          selected ? "border-primary bg-primary text-primary-foreground" : "border-rule-strong bg-background text-transparent opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-data-[selecting=true]/row:opacity-100 touch:opacity-100",
+        )}
+      >
+        <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+          <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+/** One virtualised ledger row. Zebra rules are opaque so the pinned cells can paint over scrolled content. */
+export function TableRow({ row, index, offset, height, cells, pinned, selected, selecting, tabbable, env, onActivate, onToggle }: TableRowProps) {
+  const activate = (event: MouseEvent) => onActivate(row, event)
+  return (
+    <div
+      role="row"
+      aria-rowindex={index + 2}
+      aria-selected={selecting ? selected : undefined}
+      data-list-row=""
+      data-id={row.id}
+      data-index={index}
+      data-selecting={selecting}
+      tabIndex={tabbable ? 0 : -1}
+      onClick={activate}
+      style={{ position: "absolute", top: 0, left: 0, width: "100%", height, transform: `translateY(${offset}px)` }}
+      className={cn(
+        "group/row flex cursor-pointer border-b border-rule/70 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        selected
+          ? "bg-accent shadow-[inset_3px_0_0_var(--primary)]"
+          : index % 2 === 1
+            ? "bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] hover:bg-accent"
+            : "bg-card hover:bg-accent",
+      )}
+    >
+      <SelectCell row={row} selected={selected} onToggle={onToggle} />
+      {cells.map((cell, i) => {
+        const spec = specFor(cell.id)
+        return (
+          <div
+            key={cell.id}
+            role="cell"
+            aria-colindex={i + 2}
+            style={{ width: cell.width, flex: `0 0 ${cell.width}px`, ...(i < pinned.length ? { left: pinned[i] } : null) }}
+            className={cn("flex items-center text-sm", spec.fixed ? "px-2" : "px-3", i < pinned.length && pinClass(i === pinned.length - 1))}
+          >
+            <div className={cn("min-w-0 max-w-full truncate", spec.right && "ml-auto text-right")}>{renderCell(cell.id, row, { ...env, activate })}</div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

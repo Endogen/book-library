@@ -45,10 +45,14 @@ function move(config: ColumnConfig, key: string, to: number): ColumnConfig {
   return { ...config, columns }
 }
 
+/** A width within the column's limits. */
+export function clampWidth(key: string, width: number): number {
+  return Math.round(clamp(width, specFor(key).min, MAX_WIDTH))
+}
+
 function resize(config: ColumnConfig, key: string, width: number): ColumnConfig {
-  const spec = specFor(key)
-  if (spec.fixed || !config.columns.includes(key)) return config
-  return { ...config, widths: { ...config.widths, [key]: Math.round(clamp(width, spec.min, MAX_WIDTH)) } }
+  if (specFor(key).fixed || !config.columns.includes(key)) return config
+  return { ...config, widths: { ...config.widths, [key]: clampWidth(key, width) } }
 }
 
 export function reduceConfig(config: ColumnConfig, action: ColumnAction): ColumnConfig {

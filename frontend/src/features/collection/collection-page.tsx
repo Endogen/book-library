@@ -19,6 +19,8 @@ import { FilterPanel } from "./filter-panel"
 import { SelectionProvider, useSelection, useSelectionStore } from "./selection"
 import { useCollectionFilters, usePreviewParam } from "./use-collection-url"
 import { useView } from "./view-switcher"
+import { useViewShortcuts } from "./view-shortcuts"
+import { VIEW_ATTR, useViewScroll } from "./use-view-scroll"
 import { viewRegistry } from "./views/registry"
 
 const sameFilters = (a: BookFilters, b: BookFilters) => serializeFilters(a).toString() === serializeFilters(b).toString()
@@ -83,7 +85,9 @@ function Results({ books, loading, filters, onClear }: { books: BookSummary[]; l
 
 function CollectionBody({ initialFilters, initialPage }: { initialFilters: BookFilters; initialPage?: BookPage }) {
   const { filters, setFilters } = useCollectionFilters()
-  const { view } = useView()
+  const { view, setView } = useView()
+  useViewShortcuts(setView)
+  useViewScroll(view)
   const preview = usePreviewParam()
   const selection = useSelection()
   const store = useSelectionStore()
@@ -128,7 +132,7 @@ function CollectionBody({ initialFilters, initialPage }: { initialFilters: BookF
           ) : (
             <>
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={view} variants={fade} initial="hidden" animate="show" exit="exit">
+                <motion.div key={view} {...{ [VIEW_ATTR]: view }} variants={fade} initial="hidden" animate="show" exit="exit">
                   <View books={books} onOpen={(book) => preview.open(book.id)} selection={selection} loading={loading} />
                 </motion.div>
               </AnimatePresence>

@@ -4,9 +4,12 @@ import { LayoutGrid, Rows3, StretchHorizontal, type LucideIcon } from "lucide-re
 import { motion } from "motion/react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback } from "react"
+import { Kbd } from "@/components/ui/kbd"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useHydrated } from "@/hooks/use-hydrated"
 import { spring } from "@/lib/motion"
 import { cn } from "@/lib/utils"
+import { VIEW_KEYS } from "./view-shortcuts"
 import { VIEWS, VIEW_LABELS, readStoredView, resolveView, storeView, withView, type ViewMode } from "./view"
 
 const ICONS: Record<ViewMode, LucideIcon> = { list: Rows3, shelf: StretchHorizontal, library: LayoutGrid }
@@ -45,27 +48,36 @@ export function ViewSwitcher({ className }: { className?: string }) {
         const Icon = ICONS[v]
         const active = v === view
         return (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={active}
-            aria-label={`${VIEW_LABELS[v]} view`}
-            onClick={() => setView(v)}
-            className={cn(
-              "relative inline-flex h-8 min-w-9 items-center justify-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring touch:h-10 touch:min-w-11",
-              active && "text-foreground",
-            )}
-          >
-            {active && (
-              <motion.span
-                layoutId="view-switcher-active"
-                transition={spring.snappy}
-                className="absolute inset-0 border border-border bg-card shadow-paper after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brass"
-              />
-            )}
-            <Icon className="relative size-4" aria-hidden="true" />
-            <span className="relative">{VIEW_LABELS[v]}</span>
-          </button>
+          <Tooltip key={v}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`${VIEW_LABELS[v]} view`}
+                  aria-keyshortcuts={VIEW_KEYS[v]}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "relative inline-flex h-8 min-w-9 items-center justify-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring touch:h-11 touch:min-w-11",
+                    active && "text-foreground",
+                  )}
+                />
+              }
+            >
+              {active && (
+                <motion.span
+                  layoutId="view-switcher-active"
+                  transition={spring.snappy}
+                  className="absolute inset-0 border border-border bg-card shadow-paper after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brass"
+                />
+              )}
+              <Icon className="relative size-4" aria-hidden="true" />
+              <span className="relative">{VIEW_LABELS[v]}</span>
+            </TooltipTrigger>
+            <TooltipContent className="touch:hidden">
+              {VIEW_LABELS[v]} view <Kbd>{VIEW_KEYS[v]}</Kbd>
+            </TooltipContent>
+          </Tooltip>
         )
       })}
     </div>

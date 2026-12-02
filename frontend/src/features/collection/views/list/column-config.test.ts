@@ -71,7 +71,7 @@ describe("columnWidth and totalWidth", () => {
   })
 
   it("adds the visible columns", () => {
-    expect(totalWidth({ ...base, columns: ["cover", "title"] })).toBe(64 + 280)
+    expect(totalWidth({ ...base, columns: ["cover", "title"] })).toBe(72 + 280)
   })
 })
 
