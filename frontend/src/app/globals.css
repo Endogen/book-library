@@ -326,7 +326,10 @@
   html {
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
-    scrollbar-color: var(--rule-strong) transparent;
+    /* The page's own scrollbar never changes the layout width: the gutter is always reserved, so the top bar,
+       sticky rails and every centred column sit in the same place on tall and short pages and while a modal
+       locks the scroll (base-ui locks with the same property, so it has nothing left to compensate). */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -360,18 +363,6 @@
   button:disabled {
     cursor: not-allowed;
   }
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--rule-strong);
-    border: 3px solid transparent;
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
   /* Settings > Appearance: `data-motion` overrides the system preference in both directions. */
   html[data-motion="reduce"] *,
   html[data-motion="reduce"] *::before,
@@ -395,6 +386,66 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   SCROLLBARS
+   Square like everything else here: a brass thumb on a hairline track, stronger on hover and while dragged.
+   Blink and WebKit (desktop, fine pointer) draw it from ::-webkit-scrollbar. Firefox has no such pseudo-element,
+   so it gets the standard properties instead. Gating on @supports matters: Chromium 121+ ignores every
+   ::-webkit-scrollbar rule on an element that sets scrollbar-color or scrollbar-width. Touch devices keep their
+   native overlay bars (nothing is hidden, nothing takes layout space) and only get the brass colour.
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    --scrollbar-size: 12px;
+    --scrollbar-thumb: var(--brass);
+    --scrollbar-thumb-hover: var(--brass-text);
+    --scrollbar-thumb-active: color-mix(in oklab, var(--brass-text) 80%, var(--foreground));
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  @media (pointer: coarse) {
+    * {
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  @media (pointer: fine) {
+    @supports selector(::-webkit-scrollbar) {
+      ::-webkit-scrollbar {
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+        border-left: 1px solid var(--rule);
+      }
+      ::-webkit-scrollbar-track:horizontal {
+        border-left: 0;
+        border-top: 1px solid var(--rule);
+      }
+      ::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        border: 2px solid transparent;
+        background-clip: padding-box;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+      }
+      ::-webkit-scrollbar-thumb:active {
+        background-color: var(--scrollbar-thumb-active);
+      }
+      ::-webkit-scrollbar-button,
+      ::-webkit-scrollbar-corner {
+        display: none;
+        background: transparent;
+      }
     }
   }
 }
