@@ -46,7 +46,7 @@ export function leadPage(spread: number, mode: LayoutMode, pageCount: number): n
 /** Page box that fits the stage: pages keep `aspect` (width / height) and leave room for the book's thickness. */
 export function fitPageBox(stage: { width: number; height: number }, mode: LayoutMode, aspect: number): { width: number; height: number } {
   const perSpread = mode === "spread" ? 2 : 1
-  const availW = Math.max(0, stage.width - (mode === "spread" ? 48 : 16))
+  const availW = Math.max(0, stage.width - (mode === "spread" ? 48 : 32))
   const availH = Math.max(0, stage.height - 24)
   const height = Math.floor(Math.min(availH, availW / perSpread / aspect))
   return { width: Math.floor(height * aspect), height }

@@ -4,7 +4,7 @@ import { memo, type ReactNode } from "react"
 import { pageOfAnchor, paginate, searchBlocks, type Fragment, type Page, type PageMeasurer } from "../engine/paginator"
 import { fragmentHtml, highlightPattern, parseMarkdown, parsePlainText, textHeadings, unitOffsets, type Block } from "../engine/text-model"
 import { atkinson } from "../fonts"
-import { applyVars, layoutKey, typographyVars } from "../engine/typography"
+import { alignFor, applyVars, layoutKey, typographyVars } from "../engine/typography"
 import type { Anchor } from "../storage"
 import { SourceBase, nextFrame, nextTask } from "./base"
 import type { DocumentSource, Layout, SearchHit, SourceStatus, TocEntry } from "./types"
@@ -16,7 +16,7 @@ function createDomMeasurer(blocks: readonly Block[], layout: Layout): { measurer
   box.setAttribute("aria-hidden", "true")
   box.style.width = `${layout.page.width - layout.pad.x * 2}px`
   box.style.height = `${layout.page.height - layout.pad.y * 2}px`
-  applyVars(box, typographyVars(layout.prefs))
+  applyVars(box, { ...typographyVars(layout.prefs), ...alignFor(layout.page.width) })
   document.body.appendChild(box)
   const nodes = (f: Fragment): Node[] => {
     const t = document.createElement("template")

@@ -82,6 +82,27 @@ function useIntroStyle(intro: MotionValue<number>, mode: LayoutMode, pageWidth: 
   return { x, y, rotateX, rotateY, scale, transformStyle: "preserve-3d" as const }
 }
 
+interface Sheets {
+  left: ReactNode
+  right: ReactNode
+  leaf: LeafSpec | null
+}
+
+/** What lies on the desk right now: the two resting pages, plus the leaf in the air while turning. */
+function sheetsOf(ctx: FaceContext, mode: LayoutMode, spread: number, turn: TurnController): Sheets {
+  const spreadMode = mode === "spread"
+  const { state } = turn
+  if (state.phase !== "drag" && state.phase !== "settle") {
+    return { left: spreadMode ? renderFace(ctx, 2 * spread - 1, "left") : null, right: renderFace(ctx, spreadMode ? 2 * spread : spread, "right"), leaf: null }
+  }
+  const t = turnPages(spread, state.dir, mode)
+  return {
+    left: spreadMode ? renderFace(ctx, t.leftStatic, "left") : null,
+    right: renderFace(ctx, t.rightStatic, "right"),
+    leaf: { progress: turn.progress, front: renderFace(ctx, t.leafFront, "right"), back: renderFace(ctx, t.leafBack, "left") },
+  }
+}
+
 export const BookView = memo(function BookView(props: ViewProps) {
   const { source, pageCount, mode, page, pad, spread, readFraction, query, turn, cloth, coverBook, intro, fadeKey } = props
   const ctx: FaceContext = { source, pageCount, page, pad, query, cloth }
@@ -90,27 +111,7 @@ export const BookView = memo(function BookView(props: ViewProps) {
   const introStyle = useIntroStyle(introValue, mode, page.width)
   const coverLeaf = useCoverLeaf({ c: ctx, intro: introValue, coverBook })
 
-  const { phase } = turn.state
-  const turning = phase === "drag" || phase === "settle"
-  const dir = turning ? (turn.state as { dir: 1 | -1 }).dir : 1
-  const t = turnPages(spread, dir, mode)
-
-  let left: ReactNode = null
-  let right: ReactNode
-  let leaf: LeafSpec | null = null
-  if (playing) {
-    right = renderFace(ctx, 0, "right")
-    leaf = coverLeaf
-  } else if (turning) {
-    left = mode === "spread" ? renderFace(ctx, t.leftStatic, "left") : null
-    right = renderFace(ctx, t.rightStatic, "right")
-    leaf = { progress: turn.progress, front: renderFace(ctx, t.leafFront, "right"), back: renderFace(ctx, t.leafBack, "left") }
-  } else {
-    const leftIndex = mode === "spread" ? 2 * spread - 1 : -1
-    const rightIndex = mode === "spread" ? 2 * spread : spread
-    left = mode === "spread" ? renderFace(ctx, leftIndex, "left") : null
-    right = renderFace(ctx, rightIndex, "right")
-  }
+  const { left, right, leaf } = playing ? { left: null, right: renderFace(ctx, 0, "right"), leaf: coverLeaf } : sheetsOf(ctx, mode, spread, turn)
 
   const read = Math.min(1, Math.max(0, readFraction))
   return (

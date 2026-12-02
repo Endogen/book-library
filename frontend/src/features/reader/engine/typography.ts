@@ -34,6 +34,10 @@ export function typographyVars(prefs: ReaderPrefs): Record<string, string> {
   }
 }
 
+/** Justified text on a narrow page opens ugly rivers between words, so small pages stay ragged-right. */
+export const NARROW_PAGE = 440
+export const alignFor = (pageWidth: number): Record<string, string> => (pageWidth < NARROW_PAGE ? { "--rd-align": "left" } : {})
+
 export function applyVars(el: HTMLElement, vars: Record<string, string>): void {
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v)
 }

@@ -52,24 +52,34 @@ const OWNED = new Set([
   "direction",
 ])
 
+interface Scan {
+  depth: number
+  quote: string
+}
+
+/** Feeds one character to the scanner; true when it is a top-level `;`. */
+function isSeparator(scan: Scan, ch: string): boolean {
+  if (scan.quote) {
+    if (ch === scan.quote) scan.quote = ""
+    return false
+  }
+  if (ch === '"' || ch === "'") scan.quote = ch
+  else if (ch === "(") scan.depth++
+  else if (ch === ")") scan.depth = Math.max(0, scan.depth - 1)
+  else return ch === ";" && scan.depth === 0
+  return false
+}
+
 /** Splits `a:b;c:url(x;y)` on top-level semicolons only. */
 export function splitDeclarations(block: string): string[] {
   const out: string[] = []
-  let depth = 0
-  let quote = ""
+  const scan: Scan = { depth: 0, quote: "" }
   let cur = ""
   for (const ch of block) {
-    if (quote) {
-      if (ch === quote) quote = ""
-    } else if (ch === '"' || ch === "'") quote = ch
-    else if (ch === "(") depth++
-    else if (ch === ")") depth = Math.max(0, depth - 1)
-    else if (ch === ";" && depth === 0) {
+    if (isSeparator(scan, ch)) {
       if (cur.trim()) out.push(cur.trim())
       cur = ""
-      continue
-    }
-    cur += ch
+    } else cur += ch
   }
   if (cur.trim()) out.push(cur.trim())
   return out

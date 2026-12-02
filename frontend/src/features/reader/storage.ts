@@ -13,13 +13,21 @@ export type Anchor =
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
 
+const nonNegative = (v: unknown): v is number => isNum(v) && v >= 0
+
 export function parseAnchor(raw: unknown): Anchor | null {
   if (typeof raw !== "object" || raw === null) return null
   const r = raw as Record<string, unknown>
-  if (r.k === "u" && isNum(r.u) && r.u >= 0) return { k: "u", u: Math.floor(r.u) }
-  if (r.k === "p" && isNum(r.p) && r.p >= 0) return { k: "p", p: Math.floor(r.p) }
-  if (r.k === "c" && isNum(r.c) && r.c >= 0 && isNum(r.f)) return { k: "c", c: Math.floor(r.c), f: Math.min(1, Math.max(0, r.f)) }
-  return null
+  switch (r.k) {
+    case "u":
+      return nonNegative(r.u) ? { k: "u", u: Math.floor(r.u) } : null
+    case "p":
+      return nonNegative(r.p) ? { k: "p", p: Math.floor(r.p) } : null
+    case "c":
+      return nonNegative(r.c) && isNum(r.f) ? { k: "c", c: Math.floor(r.c), f: Math.min(1, Math.max(0, r.f)) } : null
+    default:
+      return null
+  }
 }
 
 export interface StoredPosition {

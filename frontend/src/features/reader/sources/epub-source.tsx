@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, type ReactNode } from "react"
 import { columnCount, columnShift, fractionOfColumn, locatePage, measureOrder, pageOfChapterFraction, totalPages } from "../engine/epub-pages"
 import { cleanCss, resolveMarkers, sanitizeChapter } from "../engine/epub-html"
-import { applyVars, layoutKey, typographyVars } from "../engine/typography"
+import { alignFor, applyVars, layoutKey, typographyVars } from "../engine/typography"
 import { atkinson } from "../fonts"
 import type { Anchor } from "../storage"
 import { SourceBase, nextFrame, nextTask } from "./base"
@@ -226,7 +226,7 @@ export class EpubSource extends SourceBase implements DocumentSource {
     host.setAttribute("aria-hidden", "true")
     host.className = atkinson.variable
     host.style.cssText = "position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none"
-    applyVars(host, typographyVars(layout.prefs))
+    applyVars(host, { ...typographyVars(layout.prefs), ...alignFor(layout.page.width) })
     document.body.appendChild(host)
     return { host, root: host.attachShadow({ mode: "open" }) }
   }

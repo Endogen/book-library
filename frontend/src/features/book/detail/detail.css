@@ -1,0 +1,35 @@
+/* Detail page: print stylesheet. A book page prints as a clean catalogue card: no app chrome, no backdrop, every section open. */
+@media print {
+  body:has([data-book-detail]) header.sticky,
+  body:has([data-book-detail]) nav.fixed,
+  body:has([data-book-detail]) [data-sonner-toaster] {
+    display: none !important;
+  }
+
+  [data-book-detail] {
+    color: #1b1612;
+    background: #fff;
+  }
+
+  [data-book-detail] [data-section] {
+    opacity: 1 !important;
+    transform: none !important;
+    break-inside: avoid;
+    margin-bottom: 1.5rem;
+  }
+
+  [data-book-detail] [hidden] {
+    display: block !important;
+  }
+
+  [data-book-detail] a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.75em;
+    word-break: break-all;
+  }
+
+  [data-book-detail] * {
+    box-shadow: none !important;
+    animation: none !important;
+  }
+}

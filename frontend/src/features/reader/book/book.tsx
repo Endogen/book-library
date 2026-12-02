@@ -83,6 +83,31 @@ function CastShadows({ progress, mode, page, hingeX }: { progress: MotionValue<n
   )
 }
 
+function Edges({ spread, width, hingeX, stackLeft, stackRight }: { spread: boolean; width: number; hingeX: number; stackLeft: number; stackRight: number }) {
+  return (
+    <>
+      {spread && <div aria-hidden="true" className="absolute inset-y-0" style={{ left: hingeX - 1, width: 2, background: "linear-gradient(to right, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.1))" }} />}
+      {spread && stackLeft > 0 && <div aria-hidden="true" className="rd-stack-left absolute" style={{ left: -stackLeft, width: stackLeft, top: 3, bottom: -2 }} />}
+      {stackRight > 0 && <div aria-hidden="true" className="rd-stack-right absolute" style={{ left: width, width: stackRight, top: 3, bottom: -2 }} />}
+    </>
+  )
+}
+
+function Resting({ spread, left, right, page, hingeX, fadeKey }: Pick<BookProps, "left" | "right" | "page" | "fadeKey"> & { spread: boolean; hingeX: number }) {
+  const fading = fadeKey !== null && fadeKey !== undefined
+  const slot = (x: number, node: ReactNode) => (
+    <div className="absolute top-0" style={{ left: x, width: page.width, height: page.height }}>
+      {node}
+    </div>
+  )
+  return (
+    <div key={fadeKey ?? "static"} className={cn("absolute inset-0", fading && "rd-crossfade")}>
+      {spread && left !== null && slot(0, left)}
+      {right !== null && slot(hingeX, right)}
+    </div>
+  )
+}
+
 /**
  * The open book: cloth boards, two stacks of page edges (thicker on the side with more pages left),
  * two static pages and, while turning, the hinged leaf with its cast shadows.
@@ -93,28 +118,9 @@ export function Book({ mode, page, left, right, leaf, stackLeft, stackRight, clo
   const hingeX = spread ? page.width : 0
   return (
     <motion.div className="relative" style={{ width, height: page.height, perspective: 2600, perspectiveOrigin: "50% 38%", ...style }}>
-      <div
-        aria-hidden="true"
-        className="rd-board absolute"
-        style={{ left: -BOARD.x, right: -BOARD.x, top: -BOARD.top, bottom: -BOARD.bottom, backgroundColor: cloth.base }}
-      />
-      {spread && (
-        <div aria-hidden="true" className="absolute inset-y-0" style={{ left: hingeX - 1, width: 2, background: "linear-gradient(to right, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.1))" }} />
-      )}
-      {spread && stackLeft > 0 && <div aria-hidden="true" className="rd-stack-left absolute" style={{ left: -stackLeft, width: stackLeft, top: 3, bottom: -2 }} />}
-      {stackRight > 0 && <div aria-hidden="true" className="rd-stack-right absolute" style={{ left: width, width: stackRight, top: 3, bottom: -2 }} />}
-      <div key={fadeKey ?? "static"} className={cn("absolute inset-0", fadeKey !== null && fadeKey !== undefined && "rd-crossfade")}>
-        {spread && left !== null && (
-          <div className="absolute top-0 left-0" style={{ width: page.width, height: page.height }}>
-            {left}
-          </div>
-        )}
-        {right !== null && (
-          <div className="absolute top-0" style={{ left: hingeX, width: page.width, height: page.height }}>
-            {right}
-          </div>
-        )}
-      </div>
+      <div aria-hidden="true" className="rd-board absolute" style={{ left: -BOARD.x, right: -BOARD.x, top: -BOARD.top, bottom: -BOARD.bottom, backgroundColor: cloth.base }} />
+      <Edges spread={spread} width={width} hingeX={hingeX} stackLeft={stackLeft} stackRight={stackRight} />
+      <Resting spread={spread} left={left} right={right} page={page} hingeX={hingeX} fadeKey={fadeKey} />
       {leaf && <CastShadows progress={leaf.progress} mode={mode} page={page} hingeX={hingeX} />}
       {leaf && <Leaf spec={leaf} left={hingeX} page={page} />}
     </motion.div>

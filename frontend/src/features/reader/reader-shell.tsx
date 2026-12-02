@@ -4,8 +4,6 @@ import { animate, useMotionValue, useReducedMotion, type AnimationPlaybackContro
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from "react"
 import type { Book, BookFileMeta } from "@/lib/api/schemas"
 import { clothFor } from "@/lib/book-visuals"
-import { BookView } from "./book/book-view"
-import { BOARD } from "./book/book"
 import { ProgressBar } from "./chrome/progress-bar"
 import { SidePanel, type BookmarkRow, type PanelTab } from "./chrome/side-panel"
 import { Toolbar, type FileOption } from "./chrome/toolbar"
@@ -18,6 +16,7 @@ import { useDocument } from "./use-document"
 import { useElementSize } from "./use-element-size"
 import { currentTocEntry, isBookmarked, useBookmarks, useDocumentSearch, usePrefetch, useReaderView } from "./use-reader-state"
 import { useTurn } from "./use-turn"
+import { ReaderStage } from "./reader-stage"
 import { LoadingBook, ReaderMessage } from "./reader-states"
 
 interface ShellProps {
@@ -86,6 +85,13 @@ function OpenBook({ book, file, files, onFile, source, prefs, dispatch }: OpenPr
   const rootRef = useRef<HTMLDivElement>(null)
   const [stageRef, stage] = useElementSize<HTMLDivElement>()
   const stageNode = useRef<HTMLDivElement | null>(null)
+  const setStage = useCallback(
+    (node: HTMLDivElement | null) => {
+      stageNode.current = node
+      stageRef(node)
+    },
+    [stageRef],
+  )
   const view = useReaderView(source, file.id, stage, prefs)
   usePrefetch(source, view.lead, view.ready)
   const reduced = useReducedMotion()
@@ -100,7 +106,7 @@ function OpenBook({ book, file, files, onFile, source, prefs, dispatch }: OpenPr
 
   useEffect(() => rootRef.current?.focus({ preventScroll: true }), [])
 
-  const { mode, spread, total, box } = view
+  const { mode, spread, total } = view
   const turn = useTurn({
     canTurn: (dir) => (dir === 1 ? spread < total - 1 : spread > 0),
     onCommit: (dir) => {
@@ -147,51 +153,23 @@ function OpenBook({ book, file, files, onFile, source, prefs, dispatch }: OpenPr
     view.goToAnchor(anchor)
     setPanel((p) => ({ ...p, open: false }))
   }
-  const bookWidth = mode === "spread" ? box.width * 2 : box.width
-  const read = view.pageCount > 1 ? view.lead / (view.pageCount - 1) : 0
-  const ribbonOnLeft = mode === "spread" && view.lead % 2 === 1
 
   return (
     <ReaderFrame prefs={prefs} label={`Reading ${book.title}`} rootRef={rootRef} onPointerMove={chrome.show} onFocusCapture={chrome.show}>
-      <div
-        ref={(node) => {
-          stageNode.current = node
-          stageRef(node)
-        }}
-        className="absolute inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(3.25rem+env(safe-area-inset-bottom))] grid touch-pan-y place-items-center overflow-x-clip select-text"
-        onPointerDownCapture={() => playing && skip()}
-        {...turn.bind}
-      >
-        {view.ready ? (
-          <div data-book className="relative" style={{ width: bookWidth, height: box.height }}>
-            <BookView
-              source={source}
-              pageCount={view.pageCount}
-              mode={mode}
-              page={box}
-              pad={view.pad}
-              spread={spread}
-              readFraction={read}
-              query={search.highlight}
-              turn={turn}
-              cloth={cloth}
-              coverBook={book}
-              intro={intro}
-              fadeKey={fadeKey}
-            />
-            {bookmarked && !playing && turn.state.phase === "idle" && (
-              <div aria-hidden="true" className="rd-ribbon pointer-events-none absolute z-20 w-[22px]" style={{ top: -BOARD.top + 2, height: 64, left: ribbonOnLeft ? box.width * 0.84 : mode === "spread" ? box.width * 1.84 : box.width * 0.84 }} />
-            )}
-          </div>
-        ) : (
-          <LoadingBook book={book} caption="Setting the type…" />
-        )}
-        {view.ready && !view.status.settled && (
-          <p className="pointer-events-none absolute bottom-1 text-[0.7rem] tracking-wide text-[var(--rd-muted)]" role="status">
-            Laying out pages…
-          </p>
-        )}
-      </div>
+      <ReaderStage
+        stageRef={setStage}
+        view={view}
+        source={source}
+        search={search}
+        turn={turn}
+        cloth={cloth}
+        book={book}
+        intro={intro}
+        playing={playing}
+        skip={skip}
+        fadeKey={fadeKey}
+        bookmarked={bookmarked}
+      />
 
       <Toolbar
         visible={chrome.visible}

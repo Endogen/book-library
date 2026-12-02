@@ -1,6 +1,7 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
+import { alignFor } from "../engine/typography"
 import { cn } from "@/lib/utils"
 
 interface FaceProps {
@@ -18,7 +19,7 @@ interface FaceProps {
 /** One sheet of paper with grain, a gutter shadow towards the spine and an optional folio. */
 export function PageFace({ width, height, side, className, children, pad, folio }: FaceProps) {
   return (
-    <div className={cn("rd-paper relative overflow-hidden", className)} style={{ width, height }}>
+    <div className={cn("rd-paper relative overflow-hidden", className)} style={{ width, height, ...alignFor(width) } as CSSProperties}>
       <div className="absolute inset-0" style={pad ? { padding: `${pad.y}px ${pad.x}px` } : undefined}>
         {children}
       </div>
