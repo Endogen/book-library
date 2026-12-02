@@ -22,7 +22,6 @@ import type {
   BookPage,
   BookPatch,
   BookSummary,
-  ImportStrategy,
   ProviderUpdate,
 } from "./schemas"
 
@@ -210,10 +209,25 @@ export function useImportCandidate() {
 export function useImportFile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (args: { file: File; dryRun: boolean; strategy: ImportStrategy }) =>
-      dataApi.importFile(args.file, { dryRun: args.dryRun, strategy: args.strategy }),
-    onSuccess: (_result, args) => (args.dryRun ? undefined : invalidateBooks(qc)),
+    mutationFn: (args: Parameters<typeof dataApi.importFile>[1] & { file: File }) => dataApi.importFile(args.file, args),
+    onSuccess: (_result, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
   })
 }
 
-export const useExportBooks = () => useMutation({ mutationFn: (ids?: string[]) => dataApi.exportBooks(ids) })
+export function useImportCsv() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: Parameters<typeof dataApi.importCsv>[1] & { file: File }) => dataApi.importCsv(args.file, args),
+    onSuccess: (_result, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
+  })
+}
+
+/** An import can change books, facets, settings and providers (whole-library archives carry both). */
+function invalidateAfterImport(qc: QueryClient) {
+  return Promise.all([
+    invalidateBooks(qc),
+    qc.invalidateQueries({ queryKey: qk.settings }),
+    qc.invalidateQueries({ queryKey: qk.providers }),
+    qc.invalidateQueries({ queryKey: qk.analytics.all }),
+  ])
+}

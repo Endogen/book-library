@@ -1,6 +1,6 @@
 /** Typed, validated fetchers — one function per endpoint. Hooks (./hooks) wrap these. */
 import { api } from "./client"
-import { errorFromBody } from "./errors"
+import { downloadExport, uploadForm, type UploadProgress } from "./transfer"
 import {
   apiTokensSchema,
   authStateSchema,
@@ -20,6 +20,7 @@ import {
   type BookCandidate,
   type BookInput,
   type BookPatch,
+  type CsvSource,
   type ImportStrategy,
   type ProviderUpdate,
 } from "./schemas"
@@ -95,26 +96,34 @@ export const tokensApi = {
   revoke: (id: string) => api.delete(`/tokens/${encodeURIComponent(id)}`),
 }
 
+export interface ImportOptions {
+  dryRun: boolean
+  strategy: ImportStrategy
+  onProgress?: (progress: UploadProgress) => void
+  signal?: AbortSignal
+}
+
+function importForm(file: File, fields: Record<string, string | boolean>): FormData {
+  const form = new FormData()
+  form.set("file", file)
+  for (const [key, value] of Object.entries(fields)) form.set(key, String(value))
+  return form
+}
+
 export const dataApi = {
-  importFile: (file: File, opts: { dryRun: boolean; strategy: ImportStrategy }) => {
-    const form = new FormData()
-    form.set("file", file)
-    return api.post("/import", form, {
-      query: { dry_run: opts.dryRun, strategy: opts.strategy },
+  /** `.codex` archive. Import options are multipart FORM fields (not query params). */
+  importFile: (file: File, opts: ImportOptions & { includeSettings?: boolean }) =>
+    uploadForm("/import", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, include_settings: opts.includeSettings ?? false }), {
       schema: importResultSchema,
-    })
-  },
-  /** Triggers a `.codex` export; resolves with the file blob + suggested filename. */
-  exportBooks: async (ids?: string[]): Promise<{ blob: Blob; filename: string }> => {
-    const res = await fetch("/api/v1/export", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids, include_files: true, include_images: true }),
-    })
-    if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => undefined))
-    const disposition = res.headers.get("content-disposition") ?? ""
-    const name = /filename="?([^";]+)"?/.exec(disposition)?.[1]
-    return { blob: await res.blob(), filename: name ?? `codex-export-${new Date().toISOString().slice(0, 10)}.codex` }
-  },
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    }),
+  importCsv: (file: File, opts: ImportOptions & { source: CsvSource }) =>
+    uploadForm("/import/csv", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, source: opts.source }), {
+      schema: importResultSchema,
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    }),
+  /** Streams a `.codex` archive (see `downloadExport`). */
+  exportArchive: downloadExport,
 }
