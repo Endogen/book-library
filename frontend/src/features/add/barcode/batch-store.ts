@@ -31,31 +31,24 @@ const blank = (code: string): BatchItem => ({ code, status: "looking", candidate
 
 const patch = (items: BatchItem[], code: string, change: Partial<BatchItem>) => items.map((i) => (i.code === code ? { ...i, ...change } : i))
 
+type Handlers = { [K in BatchAction["type"]]: (items: BatchItem[], action: Extract<BatchAction, { type: K }>) => BatchItem[] }
+
+const HANDLERS: Handlers = {
+  add: (items, a) => (items.some((i) => i.code === a.code) ? items : [blank(a.code), ...items]),
+  found: (items, a) => patch(items, a.code, { status: a.duplicateId ? "duplicate" : "found", candidate: a.candidate, duplicateId: a.duplicateId, message: null }),
+  missing: (items, a) => patch(items, a.code, { status: a.duplicateId ? "duplicate" : "missing", duplicateId: a.duplicateId, message: a.message ?? null }),
+  failed: (items, a) => patch(items, a.code, { status: "failed", message: a.message }),
+  retry: (items, a) => patch(items, a.code, { status: "looking", message: null }),
+  saving: (items, a) => patch(items, a.code, { status: "saving", message: null }),
+  saved: (items, a) => patch(items, a.code, { status: "saved", bookId: a.bookId }),
+  error: (items, a) => patch(items, a.code, { status: "error", message: a.message }),
+  remove: (items, a) => items.filter((i) => i.code !== a.code),
+  "clear-saved": (items) => items.filter((i) => i.status !== "saved"),
+  restore: (_items, a) => a.items,
+}
+
 export function batchReducer(items: BatchItem[], action: BatchAction): BatchItem[] {
-  switch (action.type) {
-    case "add":
-      return items.some((i) => i.code === action.code) ? items : [blank(action.code), ...items]
-    case "found":
-      return patch(items, action.code, { status: action.duplicateId ? "duplicate" : "found", candidate: action.candidate, duplicateId: action.duplicateId, message: null })
-    case "missing":
-      return patch(items, action.code, { status: action.duplicateId ? "duplicate" : "missing", duplicateId: action.duplicateId, message: action.message ?? null })
-    case "failed":
-      return patch(items, action.code, { status: "failed", message: action.message })
-    case "retry":
-      return patch(items, action.code, { status: "looking", message: null })
-    case "saving":
-      return patch(items, action.code, { status: "saving", message: null })
-    case "saved":
-      return patch(items, action.code, { status: "saved", bookId: action.bookId })
-    case "error":
-      return patch(items, action.code, { status: "error", message: action.message })
-    case "remove":
-      return items.filter((i) => i.code !== action.code)
-    case "clear-saved":
-      return items.filter((i) => i.status !== "saved")
-    case "restore":
-      return action.items
-  }
+  return (HANDLERS[action.type] as (items: BatchItem[], action: BatchAction) => BatchItem[])(items, action)
 }
 
 /** Items the "save all" button will create: found with a candidate, or ones that failed to save before. */

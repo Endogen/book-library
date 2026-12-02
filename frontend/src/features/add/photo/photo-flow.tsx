@@ -38,12 +38,62 @@ function usePhoto() {
   return { photo, replace }
 }
 
+interface StepBodyProps {
+  step: PhotoRoute["step"]
+  route: PhotoRoute
+  photo: Photo | null
+  match: Match | null
+  ocr: ReturnType<typeof useOcr>
+  go: (route: PhotoRoute, dir?: 1 | -1) => void
+  onPhoto: (file: File) => void
+  onPick: (match: Match) => void
+  onManual: (fields: { title: string; author: string }) => void
+}
+
+function StepBody({ step, route, photo, match, ocr, go, onPhoto, onPick, onManual }: StepBodyProps) {
+  switch (step) {
+    case "capture":
+      return <CaptureStep onPhoto={onPhoto} />
+    case "read":
+      return photo ? (
+        <ReadStep
+          photoUrl={photo.url}
+          ocr={ocr.state}
+          initial={{ title: route.title, author: route.author }}
+          onCancel={ocr.cancel}
+          onRetry={() => void ocr.run(photo.file)}
+          onFind={({ title, author }) => go({ step: "match", title, author, book: null })}
+          onManual={onManual}
+        />
+      ) : null
+    case "match":
+      return <MatchStep title={route.title} author={route.author} onPick={onPick} onManual={() => onManual({ title: route.title, author: route.author })} onEdit={() => go({ ...route, step: "read" }, -1)} />
+    case "review":
+      return (
+        <PhotoReview
+          match={match}
+          title={route.title}
+          author={route.author}
+          photo={photo}
+          onSaved={(book) => go({ step: "done", title: "", author: "", book: book.id })}
+          onCancel={() => go({ ...route, step: "match" }, -1)}
+        />
+      )
+    case "done":
+      return route.book ? <DoneStep bookId={route.book} againLabel="Photograph another" onAgain={() => go(CAPTURE_ROUTE, -1)} /> : null
+  }
+}
+
+/** Steps that share one animated container: review is keyed once, done by book, the rest by name. */
+const stepKeyOf = (step: PhotoRoute["step"], book: string | null): string => (step === "done" ? `done:${book}` : step)
+
 /** `/add/photo`: capture, read (OCR in a worker), match by text, review, saved. */
 export function PhotoFlow() {
   const router = useRouter()
   const route = parsePhotoRoute(useSearchParams())
   const { photo, replace } = usePhoto()
   const ocr = useOcr()
+  const { run } = ocr
   const [match, setMatch] = useState<Match | null>(null)
   const [direction, setDirection] = useState<1 | -1>(1)
 
@@ -65,64 +115,33 @@ export function PhotoFlow() {
     (file: File) => {
       replace(file)
       setMatch(null)
-      void ocr.run(file)
+      void run(file)
       go({ ...CAPTURE_ROUTE, step: "read" })
     },
-    [replace, ocr, go],
+    [replace, run, go],
   )
-
-  const step = needsPhoto ? "capture" : route.step
-  const back = photoBack(route)
-  const manual = (fields: { title: string; author: string }) => {
+  const onManual = (fields: { title: string; author: string }) => {
     setMatch(null)
     go({ step: "review", title: fields.title || "Untitled", author: fields.author, book: null })
   }
+  const onPick = (picked: Match) => {
+    setMatch(picked)
+    go({ ...route, step: "review" })
+  }
 
+  const step = needsPhoto ? "capture" : route.step
+  const back = photoBack(route)
   return (
     <WizardShell
       title="Add by cover photo"
       stepTitle={TITLES[step]}
-      stepKey={step === "done" ? `done:${route.book}` : step === "review" ? "review" : step}
+      stepKey={stepKeyOf(step, route.book)}
       progress={photoProgress({ ...route, step })}
       direction={direction}
       wide={step === "match" || step === "read"}
-      onBack={step === "capture" ? null : back ? () => go(back, -1) : null}
+      onBack={back && step !== "capture" ? () => go(back, -1) : null}
     >
-      {step === "capture" && <CaptureStep onPhoto={onPhoto} />}
-      {step === "read" && photo && (
-        <ReadStep
-          photoUrl={photo.url}
-          ocr={ocr.state}
-          initial={{ title: route.title, author: route.author }}
-          onCancel={ocr.cancel}
-          onRetry={() => void ocr.run(photo.file)}
-          onFind={({ title, author }) => go({ step: "match", title, author, book: null })}
-          onManual={manual}
-        />
-      )}
-      {step === "match" && (
-        <MatchStep
-          title={route.title}
-          author={route.author}
-          onPick={(picked) => {
-            setMatch(picked)
-            go({ ...route, step: "review" })
-          }}
-          onManual={() => manual({ title: route.title, author: route.author })}
-          onEdit={() => go({ ...route, step: "read" }, -1)}
-        />
-      )}
-      {step === "review" && (
-        <PhotoReview
-          match={match}
-          title={route.title}
-          author={route.author}
-          photo={photo}
-          onSaved={(book) => go({ step: "done", title: "", author: "", book: book.id })}
-          onCancel={() => go({ ...route, step: "match" }, -1)}
-        />
-      )}
-      {step === "done" && route.book && <DoneStep bookId={route.book} againLabel="Photograph another" onAgain={() => go(CAPTURE_ROUTE, -1)} />}
+      <StepBody step={step} route={route} photo={photo} match={match} ocr={ocr} go={go} onPhoto={onPhoto} onPick={onPick} onManual={onManual} />
     </WizardShell>
   )
 }

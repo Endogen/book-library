@@ -78,9 +78,10 @@ function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, 
 
 const submitLabelFor = (mode: "create" | "edit", custom?: string): string => custom ?? (mode === "create" ? "Add to library" : "Save changes")
 
-function statusLine(saving: string | null | undefined, dirty: boolean, filled: boolean): string {
+function statusLine(mode: "create" | "edit", saving: string | null | undefined, dirty: boolean, filled: boolean): string {
   if (saving) return saving
   if (dirty) return "Unsaved changes"
+  if (mode === "edit") return "No changes yet"
   return filled ? "Ready to save" : ""
 }
 
@@ -118,7 +119,7 @@ export function BookForm(props: BookFormProps) {
           <Sections ids={sectionsFor(mode)} open={open} onOpenChange={setOpen} render={(id) => <SectionBody id={id} mode={mode} book={book} cover={cover} onCover={setCover} choices={coverChoices} queue={queue} onQueue={setQueue} onLookupBarcode={onLookupBarcode} />} />
           {footer}
           <ActionBar
-            status={statusLine(saving, dirty, hasContent(form.getValues()))}
+            status={statusLine(mode, saving, dirty, hasContent(form.getValues()))}
             pending={pending}
             submitDisabled={pending || (mode === "edit" && !dirty)}
             submitLabel={submitLabelFor(mode, submitLabel)}

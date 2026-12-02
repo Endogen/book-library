@@ -62,7 +62,7 @@ export function ScanPanel({ hidden, scanner, method, onMethod, batch, onBatch, l
       <div id="scan-method-panel" role="tabpanel" aria-labelledby={`scan-tab-${method}`} className="space-y-4">
         {/* The scanner (and its <video>) stays mounted; only visibility changes. */}
         <div hidden={method !== "camera"} className="space-y-3">
-          <ScannerView scanner={scanner} lastScan={lastScan} onPhoto={onPhoto} onType={() => onMethod("type")} />
+          <ScannerView scanner={scanner} attachVideo={scanner.attachVideo} lastScan={lastScan} onPhoto={onPhoto} onType={() => onMethod("type")} />
           {scanner.status !== "error" && <BarcodePhotoButton onPhoto={onPhoto} />}
         </div>
         {method === "type" && (

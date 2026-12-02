@@ -73,32 +73,50 @@ export function rotate90(frame: RawFrame): RawFrame {
   return { data: out, width: height, height: width }
 }
 
-/** Renders modules to an opaque greyscale RGBA frame. */
-export function renderModules(modules: boolean[], opts: RenderOptions = {}): RawFrame {
+interface Layout {
+  scale: number
+  width: number
+  height: number
+  x0: number
+  y0: number
+  barHeight: number
+  codeW: number
+}
+
+function layoutOf(count: number, opts: RenderOptions): Layout {
   const scale = opts.scale ?? 3
   const quiet = opts.quiet ?? 10
   const barHeight = opts.barHeight ?? 80 * (scale / 3)
-  const codeW = modules.length * scale
+  const codeW = count * scale
   const width = opts.width ?? codeW + quiet * 2 * scale
   const height = opts.height ?? barHeight + 20 * (scale / 3)
-  const x0 = opts.at?.x ?? Math.round((width - codeW) / 2)
-  const y0 = opts.at?.y ?? Math.round((height - barHeight) / 2)
+  return { scale, width, height, barHeight, codeW, x0: opts.at?.x ?? Math.round((width - codeW) / 2), y0: opts.at?.y ?? Math.round((height - barHeight) / 2) }
+}
+
+/** Deterministic noise in [-1, 1] so generated fixtures never change between runs. */
+function noiseSource(): () => number {
+  let seed = 1234567
+  return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 0xffffffff - 0.5) * 2
+}
+
+/** Renders modules to an opaque greyscale RGBA frame. */
+export function renderModules(modules: boolean[], opts: RenderOptions = {}): RawFrame {
+  const l = layoutOf(modules.length, opts)
   const bar = opts.barLevel ?? 0
   const paper = opts.paperLevel ?? 255
-  const data = new Uint8ClampedArray(width * height * 4)
-  let seed = 1234567
-  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 0xffffffff - 0.5) * 2
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const inBars = y >= y0 && y < y0 + barHeight && x >= x0 && x < x0 + codeW
-      const isBar = inBars && modules[Math.floor((x - x0) / scale)]
-      const v = Math.max(0, Math.min(255, (isBar ? bar : paper) + (opts.noise ? rnd() * opts.noise : 0)))
-      const i = (y * width + x) * 4
+  const noise = opts.noise ?? 0
+  const rnd = noiseSource()
+  const data = new Uint8ClampedArray(l.width * l.height * 4)
+  const isBar = (x: number, y: number) => y >= l.y0 && y < l.y0 + l.barHeight && x >= l.x0 && x < l.x0 + l.codeW && modules[Math.floor((x - l.x0) / l.scale)]
+  for (let y = 0; y < l.height; y++) {
+    for (let x = 0; x < l.width; x++) {
+      const v = Math.max(0, Math.min(255, (isBar(x, y) ? bar : paper) + (noise ? rnd() * noise : 0)))
+      const i = (y * l.width + x) * 4
       data[i] = data[i + 1] = data[i + 2] = v
       data[i + 3] = 255
     }
   }
-  const frame = { data, width, height }
+  const frame = { data, width: l.width, height: l.height }
   return opts.rotate90 ? rotate90(frame) : frame
 }
 

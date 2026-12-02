@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { COMPARE_FIELDS, differingFields, fieldOptions, providerLabel, wholesaleProvider, type CompareField, type FieldOption } from "./candidates"
 import type { CandidateSession } from "./use-candidate-session"
+import type { BarcodeLookup } from "@/lib/api/schemas/lookup"
+
+type ProviderResult = BarcodeLookup["results"][number]
 
 function ProviderBadge({ name }: { name: string }) {
   return <span className="small-caps border border-brass/50 bg-brass/10 px-1.5 py-px text-[0.625rem] tracking-wider text-brass-text">{name}</span>
@@ -76,37 +79,55 @@ function FieldRow({ field, label, options, chosen, differs, names, onPick }: Fie
   )
 }
 
+type ChipState = "hit" | "miss" | "fail" | "loading" | "idle"
+
+const CHIP_STYLE: Record<ChipState, string> = {
+  hit: "border-forest/50 bg-forest/10",
+  fail: "border-destructive/40 bg-destructive/5 text-muted-foreground",
+  miss: "border-border text-muted-foreground",
+  idle: "border-dashed border-border text-muted-foreground",
+  loading: "border-border text-muted-foreground",
+}
+const CHIP_ICON = { hit: Check, fail: CircleAlert, miss: CircleSlash, loading: Loader2, idle: null } as const
+const CHIP_ICON_STYLE: Record<ChipState, string> = { hit: "text-forest dark:text-success", fail: "text-destructive", miss: "", idle: "", loading: "animate-spin" }
+
+function chipState(result: ProviderResult | undefined, comparing: boolean): ChipState {
+  if (!result) return comparing ? "loading" : "idle"
+  if (result.candidate) return "hit"
+  return result.ok ? "miss" : "fail"
+}
+
+function chipNote(state: ChipState, error: string | null | undefined): string {
+  const notes: Record<ChipState, string> = { hit: " found it", miss: " has no record", fail: ` failed: ${error ?? "unknown error"}`, loading: " loading", idle: " not asked yet" }
+  return notes[state]
+}
+
+function ProviderChip({ label, isDefault, result, comparing, providerKey }: { label: string; isDefault: boolean; result: ProviderResult | undefined; comparing: boolean; providerKey: string }) {
+  const state = chipState(result, comparing)
+  const Icon = CHIP_ICON[state]
+  return (
+    <li
+      title={result?.error ?? (state === "miss" ? "No record of this code" : undefined)}
+      data-provider={providerKey}
+      data-state={state}
+      className={cn("inline-flex min-h-9 items-center gap-1.5 border px-2.5 py-1 text-sm", CHIP_STYLE[state])}
+    >
+      {Icon && <Icon className={cn("size-3.5", CHIP_ICON_STYLE[state])} aria-hidden="true" />}
+      <span>{label}</span>
+      {isDefault && <span className="small-caps text-[0.625rem] text-brass-text">default</span>}
+      <span className="sr-only">{chipNote(state, result?.error)}</span>
+    </li>
+  )
+}
+
 function ProviderStatus({ session }: { session: CandidateSession }) {
-  const { results, configured, names, defaultProvider, comparing, compareAll } = session
+  const { results, configured, names, defaultProvider, comparing } = session
   const byKey = new Map(results.map((r) => [r.provider, r]))
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Providers">
-      {configured.map((p) => {
-        const r = byKey.get(p.key)
-        const state = r ? (r.candidate ? "hit" : r.ok ? "miss" : "fail") : comparing ? "loading" : compareAll ? "idle" : "idle"
-        const Icon = state === "hit" ? Check : state === "fail" ? CircleAlert : state === "miss" ? CircleSlash : state === "loading" ? Loader2 : null
-        return (
-          <li
-            key={p.key}
-            title={r?.error ?? (state === "miss" ? "No record of this code" : undefined)}
-            data-provider={p.key}
-            data-state={state}
-            className={cn(
-              "inline-flex min-h-9 items-center gap-1.5 border px-2.5 py-1 text-sm",
-              state === "hit" && "border-forest/50 bg-forest/10",
-              state === "fail" && "border-destructive/40 bg-destructive/5 text-muted-foreground",
-              state === "miss" && "border-border text-muted-foreground",
-              state === "idle" && "border-dashed border-border text-muted-foreground",
-              state === "loading" && "border-border text-muted-foreground",
-            )}
-          >
-            {Icon && <Icon className={cn("size-3.5", state === "loading" && "animate-spin", state === "hit" && "text-forest dark:text-success", state === "fail" && "text-destructive")} aria-hidden="true" />}
-            <span>{providerLabel(p.key, names)}</span>
-            {p.key === defaultProvider && <span className="small-caps text-[0.625rem] text-brass-text">default</span>}
-            <span className="sr-only">{state === "hit" ? " found it" : state === "miss" ? " has no record" : state === "fail" ? ` failed: ${r?.error ?? "unknown error"}` : state === "loading" ? " loading" : " not asked yet"}</span>
-          </li>
-        )
-      })}
+      {configured.map((p) => (
+        <ProviderChip key={p.key} providerKey={p.key} label={providerLabel(p.key, names)} isDefault={p.key === defaultProvider} result={byKey.get(p.key)} comparing={comparing} />
+      ))}
     </ul>
   )
 }

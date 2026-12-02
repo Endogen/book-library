@@ -9,7 +9,9 @@ import { beepEnabled, setBeepEnabled } from "./feedback"
 import type { ScannerState } from "./use-scanner"
 
 interface ScannerViewProps {
-  scanner: ScannerState
+  scanner: Omit<ScannerState, "attachVideo">
+  /** Callback ref of the preview <video>, kept apart from `scanner` so reading its state is not mistaken for ref access. */
+  attachVideo: (element: HTMLVideoElement | null) => void
   /** Shown over the viewfinder for a moment after each successful scan. */
   lastScan: { code: string; key: number } | null
   /** Photo-of-the-barcode fallback (native camera app or file picker). */
@@ -60,7 +62,7 @@ function FocusRing({ point }: { point: NonNullable<ScannerState["focusPoint"]> }
   )
 }
 
-function Controls({ scanner }: { scanner: ScannerState }) {
+function Controls({ scanner }: { scanner: Pick<ScannerState, "torch"> }) {
   const [beep, setBeep] = useState(() => beepEnabled())
   const { torch } = scanner
   return (
@@ -137,7 +139,7 @@ function Problem({ scanner, onPhoto, onType }: Pick<ScannerViewProps, "scanner" 
 }
 
 /** Live camera preview with viewfinder, animated scan line, torch, tap-to-focus and graceful failure. */
-export function ScannerView({ scanner, lastScan, onPhoto, onType, className }: ScannerViewProps) {
+export function ScannerView({ scanner, attachVideo, lastScan, onPhoto, onType, className }: ScannerViewProps) {
   const failed = scanner.status === "error"
   return (
     <section
@@ -148,7 +150,7 @@ export function ScannerView({ scanner, lastScan, onPhoto, onType, className }: S
     >
       <div className="relative aspect-[4/5] max-h-[66dvh] min-h-64 w-full sm:aspect-[16/10]" onPointerDown={scanner.onPreviewPointerDown}>
         {/* Always mounted so the stream can attach; hidden while there is nothing to show. */}
-        <video ref={scanner.attachVideo} playsInline muted autoPlay aria-hidden="true" className={cn("absolute inset-0 size-full object-cover", scanner.status !== "live" && "invisible")} />
+        <video ref={attachVideo} playsInline muted autoPlay aria-hidden="true" className={cn("absolute inset-0 size-full object-cover", scanner.status !== "live" && "invisible")} />
         {failed && <div className="absolute inset-0 text-foreground"><Problem scanner={scanner} onPhoto={onPhoto} onType={onType} /></div>}
         {scanner.status === "starting" && (
           <div className="absolute inset-0 flex items-center justify-center bg-ink/80 text-sm text-white/80" role="status">

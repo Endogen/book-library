@@ -9,15 +9,20 @@ import { batchReducer, loadTray, saveTray, savable, type BatchAction } from "./b
 
 type Dispatch = (action: BatchAction) => void
 
+/** What a finished lookup means for the tray. */
+function outcomeOf(res: Awaited<ReturnType<typeof lookupApi.barcode>>, code: string): BatchAction {
+  const candidate = res.merged ?? res.results.find((r) => r.candidate)?.candidate ?? null
+  if (candidate) return { type: "found", code, candidate, duplicateId: res.duplicate_book_id }
+  const error = res.results.find((r) => !r.ok)?.error
+  const allFailed = res.results.length > 0 && res.results.every((r) => !r.ok)
+  if (error && allFailed && !res.duplicate_book_id) return { type: "failed", code, message: error }
+  return { type: "missing", code, duplicateId: res.duplicate_book_id }
+}
+
 /** Looks one code up and reports the outcome as a tray action. Provider failures never throw. */
 async function lookupInto(code: string, dispatch: Dispatch): Promise<void> {
   try {
-    const res = await lookupApi.barcode(code)
-    const candidate = res.merged ?? res.results.find((r) => r.candidate)?.candidate ?? null
-    if (candidate) return dispatch({ type: "found", code, candidate, duplicateId: res.duplicate_book_id })
-    const error = res.results.find((r) => !r.ok)?.error
-    if (error && !res.duplicate_book_id && res.results.every((r) => !r.ok)) return dispatch({ type: "failed", code, message: error })
-    dispatch({ type: "missing", code, duplicateId: res.duplicate_book_id })
+    dispatch(outcomeOf(await lookupApi.barcode(code), code))
   } catch (error) {
     dispatch({ type: "failed", code, message: isApiError(error) ? error.message : "The lookup failed." })
   }

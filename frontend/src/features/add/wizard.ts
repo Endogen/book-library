@@ -103,12 +103,22 @@ export function parsePhotoRoute(params: Params): PhotoRoute {
   return CAPTURE_ROUTE
 }
 
+/** Which URL parameters each photo step carries. */
+const PHOTO_PARAMS: Record<PhotoStep, readonly (keyof PhotoRoute)[]> = {
+  capture: [],
+  read: ["title", "author"],
+  match: ["title", "author"],
+  review: ["title", "author"],
+  done: ["book"],
+}
+
 export function photoHref(route: PhotoRoute, base = PHOTO_BASE): string {
   const q = new URLSearchParams()
   if (route.step !== "capture") q.set("step", route.step)
-  if (route.title && (route.step === "read" || route.step === "match" || route.step === "review")) q.set("title", route.title)
-  if (route.author && (route.step === "read" || route.step === "match" || route.step === "review")) q.set("author", route.author)
-  if (route.book && route.step === "done") q.set("book", route.book)
+  for (const key of PHOTO_PARAMS[route.step]) {
+    const value = route[key]
+    if (value) q.set(key, value)
+  }
   const qs = q.toString()
   return qs ? `${base}?${qs}` : base
 }

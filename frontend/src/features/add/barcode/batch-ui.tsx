@@ -47,8 +47,30 @@ function Thumb({ item }: { item: BatchItem }) {
 
 const headline = (item: BatchItem) => item.candidate?.title ?? (item.status === "looking" ? formatIsbn13(item.code) : "Unknown book")
 
+function RowActions({ item, dispatch, onEdit }: { item: BatchItem; dispatch: (a: BatchAction) => void; onEdit?: (code: string) => void }) {
+  const idle = item.status !== "saved" && item.status !== "saving"
+  return (
+    <div className="flex shrink-0 items-center">
+      {item.status === "failed" && (
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Retry ${item.code}`} onClick={() => dispatch({ type: "retry", code: item.code })}>
+          <RotateCw />
+        </Button>
+      )}
+      {onEdit && idle && (
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Review ${headline(item)} before saving`} onClick={() => onEdit(item.code)}>
+          <PenLine />
+        </Button>
+      )}
+      {item.status !== "saving" && (
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${headline(item)} from the pile`} onClick={() => dispatch({ type: "remove", code: item.code })}>
+          <Trash2 />
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function BatchRow({ item, dispatch, onEdit, compact }: { item: BatchItem; dispatch: (a: BatchAction) => void; onEdit?: (code: string) => void; compact?: boolean }) {
-  const retryable = item.status === "failed"
   return (
     <li className="flex items-center gap-3 border border-border bg-card px-3 py-2" data-code={item.code} data-testid="batch-item">
       <Thumb item={item} />
@@ -63,23 +85,7 @@ export function BatchRow({ item, dispatch, onEdit, compact }: { item: BatchItem;
           {item.message && !compact && <span className="truncate text-xs text-muted-foreground">{item.message}</span>}
         </div>
       </div>
-      <div className="flex shrink-0 items-center">
-        {retryable && (
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={`Retry ${item.code}`} onClick={() => dispatch({ type: "retry", code: item.code })}>
-            <RotateCw />
-          </Button>
-        )}
-        {onEdit && item.status !== "saved" && item.status !== "saving" && (
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={`Review ${headline(item)} before saving`} onClick={() => onEdit(item.code)}>
-            <PenLine />
-          </Button>
-        )}
-        {item.status !== "saving" && (
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${headline(item)} from the pile`} onClick={() => dispatch({ type: "remove", code: item.code })}>
-            <Trash2 />
-          </Button>
-        )}
-      </div>
+      <RowActions item={item} dispatch={dispatch} onEdit={onEdit} />
     </li>
   )
 }
@@ -112,6 +118,15 @@ export function BatchTray({ items, dispatch, onReview }: { items: BatchItem[]; d
   )
 }
 
+function reviewSummary(total: number, ready: number, counts: ReturnType<typeof summarize>): string {
+  if (total === 0) return "The pile is empty."
+  const parts = [`${pluralize(ready, "book")} ready to save`]
+  if (counts.duplicate) parts.push(`${counts.duplicate} already owned`)
+  if (counts.missing) parts.push(`${counts.missing} without a match`)
+  if (counts.saved) parts.push(`${counts.saved} saved`)
+  return `${parts.join(", ")}.`
+}
+
 /** Full review of the pile with "save all". */
 export function BatchReview({ items, dispatch, onSaveAll, onEdit, onContinueScanning, saving }: { items: BatchItem[]; dispatch: (a: BatchAction) => void; onSaveAll: () => void; onEdit: (code: string) => void; onContinueScanning: () => void; saving: boolean }) {
   const counts = summarize(items)
@@ -120,9 +135,7 @@ export function BatchReview({ items, dispatch, onSaveAll, onEdit, onContinueScan
   return (
     <div className="space-y-5" data-testid="batch-review">
       <p role="status" className="text-sm text-muted-foreground">
-        {items.length === 0
-          ? "The pile is empty."
-          : `${pluralize(ready, "book")} ready to save${counts.duplicate ? `, ${counts.duplicate} already owned` : ""}${counts.missing ? `, ${counts.missing} without a match` : ""}${counts.saved ? `, ${counts.saved} saved` : ""}.`}
+        {reviewSummary(items.length, ready, counts)}
       </p>
       <ul className="space-y-2">
         {items.map((item) => (

@@ -49,6 +49,34 @@ function CodeSteps({ route, go, onSaved, allowDuplicate, setAllowDuplicate }: { 
   return <ReviewStep code={code} session={session} duplicate={allowDuplicate} onSaved={(book) => onSaved(code, book.id)} onCancel={() => go({ ...route, step: "result" })} />
 }
 
+interface StepBodyProps {
+  route: BarcodeRoute
+  batch: ReturnType<typeof useBatch>
+  go: (r: BarcodeRoute, dir?: 1 | -1) => void
+  onSaved: (code: string, id: string) => void
+  allowDuplicate: boolean
+  setAllowDuplicate: (v: boolean) => void
+}
+
+/** The step that is not the (always mounted) scan panel. */
+function StepBody({ route, batch, go, onSaved, allowDuplicate, setAllowDuplicate }: StepBodyProps) {
+  if (route.step === "batch")
+    return (
+      <BatchReview
+        items={batch.items}
+        dispatch={batch.dispatch}
+        saving={batch.items.some((i) => i.status === "saving")}
+        onSaveAll={() => void batch.saveAll()}
+        onEdit={(code) => go({ step: "result", code, mode: "batch", book: null })}
+        onContinueScanning={() => go({ ...SCAN_ROUTE, mode: "batch" }, -1)}
+      />
+    )
+  if (route.step === "done" && route.book) return <DoneStep bookId={route.book} againLabel="Scan the next one" onAgain={() => go({ ...SCAN_ROUTE, mode: route.mode }, -1)} />
+  if ((route.step === "result" || route.step === "review") && route.code)
+    return <CodeSteps key={route.code} route={route} go={go} onSaved={onSaved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
+  return null
+}
+
 /** `/add/barcode`: camera scanner, typed ISBN, keyboard-wedge scanners, batch pile, compare and review. */
 export function BarcodeFlow() {
   const router = useRouter()
@@ -155,20 +183,7 @@ export function BarcodeFlow() {
         </>
       }
     >
-      {route.step === "batch" && (
-        <BatchReview
-          items={batch.items}
-          dispatch={batch.dispatch}
-          saving={batch.items.some((i) => i.status === "saving")}
-          onSaveAll={() => void batch.saveAll()}
-          onEdit={(code) => go({ step: "result", code, mode: "batch", book: null })}
-          onContinueScanning={() => go({ ...SCAN_ROUTE, mode: "batch" }, -1)}
-        />
-      )}
-      {(route.step === "result" || route.step === "review") && route.code && (
-        <CodeSteps key={route.code} route={route} go={go} onSaved={saved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
-      )}
-      {route.step === "done" && route.book && <DoneStep bookId={route.book} againLabel="Scan the next one" onAgain={() => go({ ...SCAN_ROUTE, mode: route.mode }, -1)} />}
+      <StepBody route={route} batch={batch} go={go} onSaved={saved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
     </WizardShell>
   )
 }

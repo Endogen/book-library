@@ -137,22 +137,16 @@ const hslToHex = (hsl: string): string => {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
+const NULLABLE_FIELDS = ["subtitle", "publisher", "published_date", "language", "page_count", "summary", "series_name", "series_index", "edition", "binding"] as const
+
 function candidateOf(provider: string, code: string, v: Variant) {
+  const nullable = Object.fromEntries(NULLABLE_FIELDS.map((k) => [k, v[k] ?? null])) as Record<(typeof NULLABLE_FIELDS)[number], string | number | null>
   return {
+    ...nullable,
     title: v.title,
-    subtitle: v.subtitle ?? null,
     authors: v.authors,
     barcode: code,
     isbn10: null,
-    publisher: v.publisher ?? null,
-    published_date: v.published_date ?? null,
-    language: v.language ?? null,
-    page_count: v.page_count ?? null,
-    summary: v.summary ?? null,
-    series_name: v.series_name ?? null,
-    series_index: v.series_index ?? null,
-    edition: v.edition ?? null,
-    binding: v.binding ?? null,
     categories: v.categories ?? [],
     cover_url: v.cover ? `/api/v1/mock-covers/${v.cover}` : null,
     provider,
@@ -194,18 +188,24 @@ export interface LookupContext {
   setCover: (req: MockRequest, id: string, imageId: string) => MockResponse
 }
 
+type FieldError = { field: string; message: string; type: string }
+type Check = (input: Record<string, unknown>, partial: boolean) => FieldError | null
+
+const REQUIRED_TITLE: Check = (input, partial) => (!partial && !(typeof input.title === "string" && input.title.trim()) ? { field: "title", message: "Field required", type: "missing" } : null)
+const BLANK_TITLE: Check = (input) => (typeof input.title === "string" && !input.title.trim() ? { field: "title", message: "String should have at least 1 character", type: "string_too_short" } : null)
+const BARCODE: Check = (input) => {
+  const code = input.barcode
+  const bad = typeof code === "string" && code.trim() && !isValidEan13(code.replace(/[-s]/g, ""))
+  return bad ? { field: "barcode", message: "Value error, the barcode is not a valid ISBN-10, ISBN-13/EAN-13 or UPC-A code (bad length or checksum)", type: "value_error" } : null
+}
+const RATING: Check = (input) => (typeof input.rating === "number" && (input.rating < 0 || input.rating > 5) ? { field: "rating", message: "Input should be less than or equal to 5", type: "less_than_equal" } : null)
+const PAGES: Check = (input) => (typeof input.page_count === "number" && input.page_count < 0 ? { field: "page_count", message: "Input should be greater than or equal to 0", type: "greater_than_equal" } : null)
+
 /** Validation the real backend does that the e2e suite relies on (422 envelope with `details.errors`). */
 export function validateBookInput(input: Record<string, unknown>, fail: Fail, partial = false): MockResponse | null {
-  const errors: { loc: string[]; message: string; type: string }[] = []
-  const add = (field: string, message: string, type = "value_error") => errors.push({ loc: ["body", field], message, type })
-  if (!partial && !(typeof input.title === "string" && input.title.trim())) add("title", "Field required", "missing")
-  if (typeof input.title === "string" && !input.title.trim()) add("title", "String should have at least 1 character", "string_too_short")
-  const barcode = input.barcode
-  if (typeof barcode === "string" && barcode.trim() && !isValidEan13(barcode.replace(/[-\s]/g, ""))) add("barcode", "Value error, the barcode is not a valid ISBN-10, ISBN-13/EAN-13 or UPC-A code (bad length or checksum)")
-  if (typeof input.rating === "number" && (input.rating < 0 || input.rating > 5)) add("rating", "Input should be less than or equal to 5", "less_than_equal")
-  if (typeof input.page_count === "number" && input.page_count < 0) add("page_count", "Input should be greater than or equal to 0", "greater_than_equal")
+  const errors = [REQUIRED_TITLE, BLANK_TITLE, BARCODE, RATING, PAGES].map((check) => check(input, partial)).filter((e): e is FieldError => e !== null)
   if (errors.length === 0) return null
-  return fail(422, "validation_error", "The request body is not valid", { errors })
+  return fail(422, "validation_error", "The request body is not valid", { errors: errors.map((e) => ({ loc: ["body", e.field], message: e.message, type: e.type })) })
 }
 
 export function createLookupRoutes(ctx: LookupContext) {

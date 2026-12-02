@@ -10,26 +10,25 @@ interface TorchCapabilities extends MediaTrackCapabilities {
 
 type TorchConstraint = MediaTrackConstraintSet & { torch?: boolean; focusMode?: string; pointsOfInterest?: { x: number; y: number }[] }
 
+const CAMERA_FAILURES: Record<string, [CameraError["kind"], string]> = {
+  NotAllowedError: ["denied", "Camera access was blocked. Allow the camera for this site in your browser settings, then try again."],
+  NotFoundError: ["no-camera", "No camera was found on this device."],
+  NotReadableError: ["busy", "The camera is in use by another app. Close it and try again."],
+  SecurityError: ["insecure", ""],
+}
+const CAMERA_ALIASES: Record<string, string> = {
+  PermissionDeniedError: "NotAllowedError",
+  DevicesNotFoundError: "NotFoundError",
+  OverconstrainedError: "NotFoundError",
+  TrackStartError: "NotReadableError",
+  AbortError: "NotReadableError",
+}
+
 /** Maps a getUserMedia failure to the message the owner sees. */
 export function classifyCameraError(error: unknown): CameraError {
-  const name = error instanceof DOMException || error instanceof Error ? error.name : ""
-  switch (name) {
-    case "NotAllowedError":
-    case "PermissionDeniedError":
-      return new CameraError("denied", "Camera access was blocked. Allow the camera for this site in your browser settings, then try again.")
-    case "NotFoundError":
-    case "DevicesNotFoundError":
-    case "OverconstrainedError":
-      return new CameraError("no-camera", "No camera was found on this device.")
-    case "NotReadableError":
-    case "TrackStartError":
-    case "AbortError":
-      return new CameraError("busy", "The camera is in use by another app. Close it and try again.")
-    case "SecurityError":
-      return new CameraError("insecure", insecureMessage())
-    default:
-      return new CameraError("unknown", "The camera could not be started.")
-  }
+  const raw = error instanceof Error ? error.name : ""
+  const [kind, message] = CAMERA_FAILURES[CAMERA_ALIASES[raw] ?? raw] ?? ["unknown", "The camera could not be started."]
+  return new CameraError(kind, kind === "insecure" ? insecureMessage() : message)
 }
 
 export function insecureMessage(): string {

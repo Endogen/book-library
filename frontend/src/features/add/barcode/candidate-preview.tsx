@@ -19,26 +19,37 @@ interface PreviewProps {
   coverOverride?: string | null
 }
 
+function factsOf(resolved: Resolved): string[] {
+  const pages = resolved.page_count ? `${resolved.page_count} pages` : ""
+  return [text(resolved.publisher), text(resolved.published_date), pages, text(resolved.language).toUpperCase()].filter(Boolean)
+}
+
+function PreviewCover({ src, title, authors }: { src: string | null; title: string; authors: string[] }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showImage = !!src && failedUrl !== src
+  return (
+    <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden border border-rule-strong bg-muted shadow-paper sm:w-28">
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element -- remote provider cover or local photo
+        <img src={src} alt={`Cover of ${title}`} className="size-full object-cover" onError={() => setFailedUrl(src)} />
+      ) : (
+        <GeneratedCover book={{ title, authors, spine_color: null }} />
+      )}
+    </div>
+  )
+}
+
 /** The book as it will be saved: cover beside the headline facts, with the providers that supplied them. */
 export function CandidatePreview({ resolved, coverUrl, choice, names, barcode, className, coverOverride }: PreviewProps) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const src = coverOverride ?? coverUrl
-  const showImage = src && failedUrl !== src
   const title = text(resolved.title) || "Untitled"
   const authors = Array.isArray(resolved.authors) ? resolved.authors : []
-  const facts = [text(resolved.publisher), text(resolved.published_date), resolved.page_count ? `${resolved.page_count} pages` : "", text(resolved.language).toUpperCase()].filter(Boolean)
+  const facts = factsOf(resolved)
   const sources = [...new Set(Object.values(choice))].map((p) => providerLabel(p, names))
   return (
     <PaperCard padding="md" corners={["tr"]} className={cn(className)}>
       <div className="flex gap-4">
-        <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden border border-rule-strong bg-muted shadow-paper sm:w-28">
-          {showImage ? (
-            // eslint-disable-next-line @next/next/no-img-element -- remote provider cover or local photo
-            <img src={src} alt={`Cover of ${title}`} className="size-full object-cover" onError={() => setFailedUrl(src)} />
-          ) : (
-            <GeneratedCover book={{ title, authors, spine_color: null }} />
-          )}
-        </div>
+        <PreviewCover src={src} title={title} authors={authors} />
         <div className="min-w-0 flex-1">
           <p className="eyebrow mb-1">Will be saved as</p>
           <h2 className="font-display text-xl leading-tight font-medium" data-testid="preview-title">

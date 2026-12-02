@@ -16,6 +16,47 @@ interface IsbnInputProps {
   pending?: boolean
 }
 
+type Check = ReturnType<typeof checkBarcode>
+
+function kindLabel(check: Check): string {
+  if (check.isbn10 && check.cleaned.length === 10) return "ISBN-10 "
+  return check.isBookland ? "ISBN-13 " : "Barcode "
+}
+
+function Verdict({ check }: { check: Check & { code: string } }) {
+  return (
+    <>
+      <Check className="size-4" aria-hidden="true" />
+      <span>
+        {kindLabel(check)}
+        <span className="font-mono">{check.isBookland ? formatIsbn13(check.code) : check.code}</span>
+        {!check.isBookland && " (not a book ISBN, but we can try)"}
+      </span>
+    </>
+  )
+}
+
+function statusBody(check: Check, showProblem: boolean) {
+  if (check.valid && check.code) return <Verdict check={{ ...check, code: check.code }} />
+  if (!showProblem) return "Paste it, or type it with or without hyphens."
+  return (
+    <>
+      <CircleAlert className="size-4" aria-hidden="true" />
+      {check.message}
+    </>
+  )
+}
+
+/** Live verdict under the field: valid (what it is), a problem (why not), or the gentle hint. */
+function Status({ id, check, showProblem }: { id: string; check: Check; showProblem: boolean }) {
+  const tone = check.valid ? "text-success" : showProblem ? "text-destructive" : "text-muted-foreground"
+  return (
+    <p id={id} role="status" className={cn("flex min-h-5 items-center gap-1.5 text-sm", tone)}>
+      {statusBody(check, showProblem)}
+    </p>
+  )
+}
+
 /** Typed or pasted ISBN with live checksum feedback. Hyphens, spaces and ISBN-10 are fine. */
 export function IsbnInput({ onSubmit, submitLabel = "Look it up", autoFocus, className, initial = "", pending }: IsbnInputProps) {
   const id = useId()
@@ -56,25 +97,7 @@ export function IsbnInput({ onSubmit, submitLabel = "Look it up", autoFocus, cla
           <Search aria-hidden="true" /> {submitLabel}
         </Button>
       </div>
-      <p id={`${id}-status`} role="status" className={cn("flex min-h-5 items-center gap-1.5 text-sm", check.valid ? "text-success" : showProblem ? "text-destructive" : "text-muted-foreground")}>
-        {check.valid && check.code ? (
-          <>
-            <Check className="size-4" aria-hidden="true" />
-            <span>
-              {check.isbn10 && check.cleaned.length === 10 ? "ISBN-10 " : check.isBookland ? "ISBN-13 " : "Barcode "}
-              <span className="font-mono">{check.isBookland ? formatIsbn13(check.code) : check.code}</span>
-              {!check.isBookland && " (not a book ISBN, but we can try)"}
-            </span>
-          </>
-        ) : showProblem ? (
-          <>
-            <CircleAlert className="size-4" aria-hidden="true" />
-            {check.message}
-          </>
-        ) : (
-          "Paste it, or type it with or without hyphens."
-        )}
-      </p>
+      <Status id={`${id}-status`} check={check} showProblem={showProblem} />
     </form>
   )
 }

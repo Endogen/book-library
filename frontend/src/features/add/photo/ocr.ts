@@ -53,6 +53,12 @@ export function linesOf(blocks: { paragraphs: { lines: TesseractLine[] }[] }[] |
   return (blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).map((l) => ({ text: l.text, confidence: l.confidence, height: l.bbox.y1 - l.bbox.y0, top: l.bbox.y0 }))
 }
 
+async function readWith(worker: TesseractWorker, image: Blob, signal: AbortSignal): Promise<OcrLine[]> {
+  if (signal.aborted) throw new OcrCancelled()
+  const result = await worker.recognize(image, {}, { blocks: true, text: true })
+  return linesOf(result.data.blocks)
+}
+
 /** tesseract.js in its own Web Worker: English and German, loaded lazily on first use, kept warm for a while. */
 export function createTesseractEngine(): OcrEngine {
   let worker: Promise<TesseractWorker> | null = null
@@ -79,24 +85,20 @@ export function createTesseractEngine(): OcrEngine {
   }
 
   return {
-    async recognize({ image, onProgress, signal }) {
-      if (signal?.aborted) throw new OcrCancelled()
+    async recognize({ image, onProgress, signal = new AbortController().signal }) {
+      if (signal.aborted) throw new OcrCancelled()
       clearTimeout(idle)
       report = onProgress
       worker ??= start()
       const onAbort = () => drop()
-      signal?.addEventListener("abort", onAbort, { once: true })
+      signal.addEventListener("abort", onAbort, { once: true })
       try {
-        const w = await worker
-        if (signal?.aborted) throw new OcrCancelled()
-        const result = await w.recognize(image, {}, { blocks: true, text: true })
-        return linesOf(result.data.blocks)
+        return await readWith(await worker, image, signal)
       } catch (error) {
-        if (signal?.aborted) throw new OcrCancelled()
-        drop()
-        throw error
+        if (!signal.aborted) drop()
+        throw signal.aborted ? new OcrCancelled() : error
       } finally {
-        signal?.removeEventListener("abort", onAbort)
+        signal.removeEventListener("abort", onAbort)
         report = undefined
         idle = setTimeout(drop, IDLE_MS)
       }
