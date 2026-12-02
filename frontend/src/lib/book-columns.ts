@@ -1,12 +1,13 @@
 /**
  * The catalogue of list-view columns: ONE definition shared by the list view and the Settings column picker.
  * Keys are stored in `settings.ui.columns` (backend: a list of strings), in display order.
- * Every column maps to a field of `BookSummary`, so the list never needs a second request per row.
+ * Most columns map to a field of `BookSummary`; the few that only exist on the full book are fetched
+ * lazily for the visible rows by the list view (see `features/collection/views/list/columns.ts`).
  */
 export interface BookColumn {
   key: string
   label: string
-  group: "Identity" | "Publication" | "Collection" | "Reading"
+  group: "Identity" | "Publication" | "Collection" | "Reading" | "Collector" | "Live" | "Record"
   /** Right-align numeric columns. */
   numeric?: boolean
 }
@@ -26,6 +27,35 @@ export const BOOK_COLUMNS: readonly BookColumn[] = [
   { key: "has_file", label: "Digital copy", group: "Collection" },
   { key: "rating", label: "Rating", group: "Reading", numeric: true },
   { key: "read_status", label: "Reading status", group: "Reading" },
+  { key: "isbn10", label: "ISBN-10", group: "Identity" },
+  { key: "series_name", label: "Series", group: "Identity" },
+  { key: "series_index", label: "Volume", group: "Identity", numeric: true },
+  { key: "publisher", label: "Publisher", group: "Publication" },
+  { key: "language", label: "Language", group: "Publication" },
+  { key: "edition", label: "Edition", group: "Publication" },
+  { key: "dimensions", label: "Size (mm)", group: "Publication", numeric: true },
+  { key: "summary", label: "Summary", group: "Publication" },
+  { key: "started_date", label: "Started", group: "Reading" },
+  { key: "read_date", label: "Finished", group: "Reading" },
+  { key: "condition", label: "Condition", group: "Collector" },
+  { key: "is_signed", label: "Signed", group: "Collector" },
+  { key: "is_first_edition", label: "First edition", group: "Collector" },
+  { key: "buy_price", label: "Paid", group: "Collector", numeric: true },
+  { key: "buy_date", label: "Bought on", group: "Collector" },
+  { key: "bought_at", label: "Bought at", group: "Collector" },
+  { key: "location", label: "Location", group: "Collector" },
+  { key: "lent_to", label: "Lent to", group: "Collector" },
+  { key: "notes", label: "Notes", group: "Collector" },
+  { key: "live_price", label: "Market price", group: "Live", numeric: true },
+  { key: "value_delta", label: "Value change", group: "Live", numeric: true },
+  { key: "live_availability", label: "Availability", group: "Live" },
+  { key: "live_source", label: "Price source", group: "Live" },
+  { key: "live_url", label: "Price link", group: "Live" },
+  { key: "live_checked_at", label: "Price checked", group: "Live" },
+  { key: "created_at", label: "Added", group: "Record" },
+  { key: "updated_at", label: "Updated", group: "Record" },
+  { key: "metadata_source", label: "Metadata source", group: "Record" },
+  { key: "spine_color", label: "Spine colour", group: "Record" },
 ]
 
 /** What the backend ships as the default `ui.columns`. */
