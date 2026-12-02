@@ -1,0 +1,229 @@
+/**
+ * The ONE place that maps book filters <-> URL search params <-> /books API query.
+ * Used by the collection page and any page that must filter the same way (analytics drill-down).
+ */
+import type { QueryParams } from "@/lib/api/client"
+import { BINDINGS, CONDITIONS, RARITIES, READ_STATUSES } from "@/lib/api/schemas/common"
+
+export const MULTI_FIELDS = {
+  author: null,
+  tag: null,
+  category: null,
+  rarity: RARITIES,
+  condition: CONDITIONS,
+  read_status: READ_STATUSES,
+  binding: BINDINGS,
+  language: null,
+} as const satisfies Record<string, readonly string[] | null>
+
+export const FLAG_FIELDS = ["has_file", "signed", "first_edition"] as const
+export const NUMBER_FIELDS = ["rating_min", "pages_min", "pages_max", "year_min", "year_max", "price_min", "price_max"] as const
+export const DATE_FIELDS = ["started_from", "started_to"] as const
+
+export const SORT_KEYS = ["title", "author", "added", "published", "rating", "pages", "price", "rarity"] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+export type Sort = SortKey | `-${SortKey}`
+export const DEFAULT_SORT: Sort = "-added"
+
+export type MultiField = keyof typeof MULTI_FIELDS
+export type FlagField = (typeof FLAG_FIELDS)[number]
+export type NumberField = (typeof NUMBER_FIELDS)[number]
+export type DateField = (typeof DATE_FIELDS)[number]
+
+export type BookFilters = { q?: string; sort?: Sort } & { [K in MultiField]: string[] } & { [K in FlagField]?: true } & {
+  [K in NumberField]?: number
+} & { [K in DateField]?: string }
+
+const MULTI_KEYS = Object.keys(MULTI_FIELDS) as MultiField[]
+
+/** Every URL key owned by the filter codec (everything else — view, book — is left alone). */
+export const FILTER_KEYS: readonly string[] = ["q", ...MULTI_KEYS, ...FLAG_FIELDS, ...NUMBER_FIELDS, ...DATE_FIELDS, "sort"]
+
+export function emptyFilters(): BookFilters {
+  return { author: [], tag: [], category: [], rarity: [], condition: [], read_status: [], binding: [], language: [] }
+}
+
+type Source = URLSearchParams | Record<string, string | string[] | undefined>
+
+function readAll(source: Source, key: string): string[] {
+  if (source instanceof URLSearchParams) return source.getAll(key)
+  const v = source[key]
+  return v === undefined ? [] : Array.isArray(v) ? v : [v]
+}
+
+const readOne = (source: Source, key: string): string | undefined => readAll(source, key)[0]
+
+function clean(values: string[], allowed: readonly string[] | null): string[] {
+  const trimmed = values.map((v) => v.trim()).filter(Boolean)
+  const valid = allowed ? trimmed.filter((v) => allowed.includes(v)) : trimmed
+  return [...new Set(valid)]
+}
+
+function parseNumber(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+export function isSort(value: string | undefined): value is Sort {
+  if (!value) return false
+  return (SORT_KEYS as readonly string[]).includes(value.replace(/^-/, ""))
+}
+
+function assignScalars(filters: BookFilters, source: Source) {
+  for (const key of FLAG_FIELDS) {
+    const raw = readOne(source, key)
+    if (raw === "true" || raw === "1") filters[key] = true
+  }
+  for (const key of NUMBER_FIELDS) {
+    const n = parseNumber(readOne(source, key))
+    if (n !== undefined) filters[key] = n
+  }
+  for (const key of DATE_FIELDS) {
+    const raw = readOne(source, key)
+    if (raw && ISO_DATE.test(raw)) filters[key] = raw
+  }
+}
+
+export function parseFilters(source: Source): BookFilters {
+  const filters = emptyFilters()
+  const q = readOne(source, "q")?.trim()
+  if (q) filters.q = q
+  for (const key of MULTI_KEYS) filters[key] = clean(readAll(source, key), MULTI_FIELDS[key])
+  assignScalars(filters, source)
+  const sort = readOne(source, "sort")
+  if (isSort(sort)) filters.sort = sort
+  return filters
+}
+
+function appendScalars(out: URLSearchParams, filters: BookFilters) {
+  for (const key of FLAG_FIELDS) if (filters[key]) out.set(key, "true")
+  for (const key of NUMBER_FIELDS) {
+    const v = filters[key]
+    if (v !== undefined) out.set(key, String(v))
+  }
+  for (const key of DATE_FIELDS) {
+    const v = filters[key]
+    if (v) out.set(key, v)
+  }
+}
+
+/** Stable key order, empty values and the default sort omitted. */
+export function serializeFilters(filters: BookFilters): URLSearchParams {
+  const out = new URLSearchParams()
+  if (filters.q?.trim()) out.set("q", filters.q.trim())
+  for (const key of MULTI_KEYS) for (const v of filters[key]) out.append(key, v)
+  appendScalars(out, filters)
+  if (filters.sort && filters.sort !== DEFAULT_SORT) out.set("sort", filters.sort)
+  return out
+}
+
+/** New search params = `current` with all filter keys replaced by `filters`. */
+export function applyFilters(current: URLSearchParams, filters: BookFilters): URLSearchParams {
+  const next = new URLSearchParams()
+  for (const [k, v] of current) if (!FILTER_KEYS.includes(k)) next.append(k, v)
+  for (const [k, v] of serializeFilters(filters)) next.append(k, v)
+  return next
+}
+
+export interface Paging {
+  limit: number
+  offset: number
+}
+
+/** Query for `GET /books` (and the analytics drill-down, which shares the contract). */
+export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
+  const query: QueryParams = {}
+  if (filters.q) query.q = filters.q
+  for (const key of MULTI_KEYS) if (filters[key].length) query[key] = filters[key]
+  for (const key of FLAG_FIELDS) if (filters[key]) query[key] = true
+  for (const key of NUMBER_FIELDS) if (filters[key] !== undefined) query[key] = filters[key]
+  for (const key of DATE_FIELDS) if (filters[key]) query[key] = filters[key]
+  query.sort = filters.sort ?? DEFAULT_SORT
+  query.limit = paging.limit
+  query.offset = paging.offset
+  return query
+}
+
+export interface FilterChip {
+  /** Field key; `value` is set for multi-value fields. */
+  key: "q" | MultiField | FlagField | NumberField | DateField
+  value?: string
+  label: string
+}
+
+const NUMBER_LABELS: Record<NumberField, string> = {
+  rating_min: "Rating ≥",
+  pages_min: "Pages ≥",
+  pages_max: "Pages ≤",
+  year_min: "Year ≥",
+  year_max: "Year ≤",
+  price_min: "Price ≥",
+  price_max: "Price ≤",
+}
+const FLAG_LABELS: Record<FlagField, string> = { has_file: "Has digital copy", signed: "Signed", first_edition: "First edition" }
+const DATE_LABELS: Record<DateField, string> = { started_from: "Started from", started_to: "Started until" }
+const MULTI_LABELS: Record<MultiField, string> = {
+  author: "Author",
+  tag: "Tag",
+  category: "Category",
+  rarity: "Rarity",
+  condition: "Condition",
+  read_status: "Status",
+  binding: "Binding",
+  language: "Language",
+}
+
+export function humanize(value: string): string {
+  const spaced = value.replace(/_/g, " ")
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+const ENUM_FIELDS: readonly MultiField[] = ["rarity", "condition", "read_status", "binding"]
+
+export function activeChips(filters: BookFilters): FilterChip[] {
+  const chips: FilterChip[] = []
+  if (filters.q) chips.push({ key: "q", label: `“${filters.q}”` })
+  for (const key of MULTI_KEYS) {
+    for (const value of filters[key]) {
+      const shown = ENUM_FIELDS.includes(key) ? humanize(value) : value
+      chips.push({ key, value, label: `${MULTI_LABELS[key]}: ${shown}` })
+    }
+  }
+  for (const key of NUMBER_FIELDS) if (filters[key] !== undefined) chips.push({ key, label: `${NUMBER_LABELS[key]} ${filters[key]}` })
+  for (const key of FLAG_FIELDS) if (filters[key]) chips.push({ key, label: FLAG_LABELS[key] })
+  for (const key of DATE_FIELDS) if (filters[key]) chips.push({ key, label: `${DATE_LABELS[key]} ${filters[key]}` })
+  return chips
+}
+
+export const countActive = (filters: BookFilters): number => activeChips(filters).length
+
+function isMulti(key: FilterChip["key"]): key is MultiField {
+  return key in MULTI_FIELDS
+}
+
+export function removeChip(filters: BookFilters, chip: FilterChip): BookFilters {
+  const next: BookFilters = { ...filters }
+  if (chip.key === "q") delete next.q
+  else if (isMulti(chip.key)) next[chip.key] = filters[chip.key].filter((v) => v !== chip.value)
+  else delete next[chip.key]
+  return next
+}
+
+export const SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: "-added", label: "Recently added" },
+  { value: "added", label: "Oldest added" },
+  { value: "title", label: "Title A–Z" },
+  { value: "-title", label: "Title Z–A" },
+  { value: "author", label: "Author A–Z" },
+  { value: "-author", label: "Author Z–A" },
+  { value: "-rating", label: "Highest rated" },
+  { value: "-published", label: "Newest published" },
+  { value: "published", label: "Oldest published" },
+  { value: "-pages", label: "Longest" },
+  { value: "pages", label: "Shortest" },
+  { value: "-price", label: "Most valuable" },
+  { value: "-rarity", label: "Rarest" },
+]
