@@ -1,12 +1,12 @@
-import { PlannedPage } from "@/components/shell/planned-page"
-import { RequireAuth } from "@/features/auth/require-auth"
+import { AddRoute } from "@/features/add/add-route"
+import { BarcodeFlow } from "@/features/add/barcode/barcode-flow"
 
-export const metadata = { title: "Scan a barcode" }
+export const metadata = { title: "Add by barcode" }
 
 export default function Page() {
   return (
-    <RequireAuth>
-      <PlannedPage eyebrow="Add" title="Scan a barcode" note="Live camera scanning, provider comparison and duplicate warnings arrive with the add-wizard wave." />
-    </RequireAuth>
+    <AddRoute>
+      <BarcodeFlow />
+    </AddRoute>
   )
 }
