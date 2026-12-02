@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       command: `node node_modules/next/dist/bin/next dev -p ${WEB_PORT}`,
-      env: { BOOKLIB_BACKEND_URL: `http://127.0.0.1:${MOCK_PORT}`, NEXT_DIST_DIR: ".next-e2e", E2E: "1" },
+      env: { BOOKLIB_BACKEND_URL: `http://127.0.0.1:${MOCK_PORT}`, NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? ".next-e2e", E2E: "1" },
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
