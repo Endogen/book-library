@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.exporting.format import DASHBOARDS, PROVIDER_SETTINGS, SETTINGS
@@ -160,19 +161,23 @@ def _upsert_dashboard_sql(columns: list[str], strategy: Strategy) -> str:
     return f"{head} ON CONFLICT (id) DO UPDATE SET {assignments} WHERE {newer}"
 
 
+async def _restore_dashboard(session: AsyncSession, statement: Any, row: dict[str, Any]) -> int:
+    """One row in its own savepoint: a clash with the slug / single-default rules skips it."""
+    try:
+        async with session.begin_nested():
+            return (await session.execute(statement, {"row": json.dumps(row)})).rowcount
+    except IntegrityError:
+        return 0
+
+
 async def restore_dashboards(
     session: AsyncSession, rows: list[dict[str, Any]], strategy: Strategy
 ) -> int:
     if not rows or not await dashboards_table_exists(session):
         return 0
     statement = text(_upsert_dashboard_sql(await _dashboard_columns(session), strategy))
-    count = 0
-    for row in rows:
-        row_id = row.get("id")
-        if not isinstance(row_id, str) or not _is_uuid(row_id):
-            continue
-        count += (await session.execute(statement, {"row": json.dumps(row)})).rowcount
-    return count
+    valid = [row for row in rows if isinstance(row.get("id"), str) and _is_uuid(row["id"])]
+    return sum([await _restore_dashboard(session, statement, row) for row in valid])
 
 
 def _is_uuid(value: str) -> bool:
