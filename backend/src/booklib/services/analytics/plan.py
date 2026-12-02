@@ -109,7 +109,7 @@ async def _dim_spec(
     return DimSpec(dimension, settings, lateral)
 
 
-def _window_condition(query: AnalyticsQuery, window: Window | None) -> list[ColumnElement]:
+def window_condition(query: AnalyticsQuery, window: Window | None) -> list[ColumnElement]:
     if window is None:
         return []
     column = DIMENSIONS[query.date_field].column()
@@ -131,7 +131,7 @@ async def build_plan(
     known_schemes: dict[str, buckets.BucketScheme] | None = None,
 ) -> Plan:
     tree = filters.combine(query.filter, filters.from_book_filters(query.book_filters))
-    conditions = [*filters.compile_group(tree), *_window_condition(query, window)]
+    conditions = [*filters.compile_group(tree), *window_condition(query, window)]
     plan = Plan(
         query=query,
         measures=[MEASURES[key] for key in query.measures],

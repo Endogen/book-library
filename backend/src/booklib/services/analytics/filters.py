@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Numeric, and_, func, literal, not_, or_
+from sqlalchemy import ColumnElement, Numeric, and_, any_, func, literal, not_, or_
 
 from booklib.schemas.analytics import FilterGroup, FilterNode, FilterRule
 from booklib.schemas.book_filters import BookFilters
@@ -101,8 +101,8 @@ SCALAR_OPS: dict[str, Callable[[ColumnElement, Any], ColumnElement]] = {
 }
 
 ARRAY_OPS: dict[str, Callable[[ColumnElement, Any], ColumnElement]] = {
-    "eq": lambda c, v: c.any(v),
-    "neq": lambda c, v: not_(c.any(v)),
+    "eq": lambda c, v: literal(v) == any_(c),
+    "neq": lambda c, v: not_(literal(v) == any_(c)),
     "in": lambda c, v: c.overlap(v),
     "nin": lambda c, v: not_(c.overlap(v)),
     "contains": lambda c, v: _like(func.array_to_string(c, " | "), v),

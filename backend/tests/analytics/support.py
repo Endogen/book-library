@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.helpers import create_book
 
 Q = "/api/v1/analytics/query"
+D = chr(0x2013)  # en dash used in bucket labels
 
 
 async def query(http: httpx.AsyncClient, **body: Any) -> dict[str, Any]:

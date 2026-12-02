@@ -1,11 +1,18 @@
 """Agent-friendly validation problems of an analytics query (listed with the valid keys)."""
 
+import re
 from collections.abc import Iterable
 from difflib import get_close_matches
 
 from booklib.errors import ValidationFailed
 
 SAMPLE_LIMIT = 40
+
+
+def _loc(path: str) -> list[str | int]:
+    """``filter.children[1].field`` -> ``["filter", "children", 1, "field"]`` (like Pydantic)."""
+    parts = re.findall(r"[^.\[\]]+", path)
+    return [int(part) if part.isdigit() else part for part in parts]
 
 
 class QueryIssue(Exception):
@@ -31,7 +38,7 @@ class QueryIssue(Exception):
 
     def as_dict(self) -> dict[str, object]:
         data: dict[str, object] = {
-            "loc": self.path.split(".") if self.path else [],
+            "loc": _loc(self.path),
             "message": self.message,
         }
         data["type"] = "catalog"

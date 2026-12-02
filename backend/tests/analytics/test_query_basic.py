@@ -70,7 +70,7 @@ async def test_unknown_bucket_for_null_and_default_order_is_measure_desc(
     auth: httpx.AsyncClient, library: None
 ) -> None:
     result = await query(auth, measures=["books"], dimensions=["publisher"])
-    assert [r["publisher"] for r in result["rows"]][0] == "P1"
+    assert result["rows"][0]["publisher"] == "P1"
     assert by(result, "publisher", "books") == {"P1": 2, "P2": 1, "Unknown": 1}
 
 

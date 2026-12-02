@@ -64,7 +64,7 @@ class BucketScheme:
         if high is None:
             return f"{_fmt(low)}+"
         if self.style == "floor":
-            return _fmt(low)
+            return f"{float(low):.1f}"
         if self.style == "inclusive":
             return f"{_fmt(low)}{DASH}{_fmt(high - 1)}"
         return f"{_fmt(low)}{DASH}{_fmt(high)}"

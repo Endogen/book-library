@@ -37,13 +37,6 @@ def _number(value: Any) -> Decimal:
     return number
 
 
-def _integer(value: Any) -> Decimal:
-    number = _number(value)
-    if number != number.to_integral_value():
-        raise OperandError(f"expected a whole number, got {value!r}")
-    return number
-
-
 def _date(value: Any) -> date:
     try:
         return date.fromisoformat(_text(value))
@@ -79,7 +72,7 @@ KINDS: dict[str, ValueKind] = {
         ValueKind("array", _SET | {"contains"} | _NULLABLE, _text),
         ValueKind("enum", _SET | _NULLABLE, _text),
         ValueKind("number", _ORDERED | _NULLABLE, _number, numeric=True),
-        ValueKind("integer", _ORDERED | _NULLABLE, _integer, numeric=True),
+        ValueKind("integer", _ORDERED | _NULLABLE, _number, numeric=True),
         ValueKind("date", _ORDERED | _NULLABLE, _date),
         ValueKind("bool", frozenset({"eq", "neq"}), _bool),
         ValueKind("uuid", _SET, _uuid),
