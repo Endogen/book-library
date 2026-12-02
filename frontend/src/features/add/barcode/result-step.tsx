@@ -72,20 +72,37 @@ function LookupError({ code, error, onRetry, onManual }: { code: string; error: 
   )
 }
 
-function NoMatch({ code, session, onManual, onScanAgain }: { code: string; session: CandidateSession; onManual: () => void; onScanAgain: () => void }) {
+interface NoMatchProps {
+  code: string
+  session: CandidateSession
+  onManual: () => void
+  onScanAgain: () => void
+  onRetry: () => void
+}
+
+function NoMatch({ code, session, onManual, onScanAgain, onRetry }: NoMatchProps) {
   const tried = session.compareAll
+  // A provider that failed told us nothing: say so, instead of claiming the book does not exist.
+  const unreached = session.failed.length > 0
   return (
     <div className="space-y-6">
-      <div className="flex flex-col items-start gap-4 border border-border bg-card p-6">
+      <div className="flex flex-col items-start gap-4 border border-border bg-card p-6" data-testid="no-match">
         <BookX className="size-9 text-brass-text" strokeWidth={1.25} aria-hidden="true" />
         <div>
-          <p className="font-display text-xl">No provider knows {formatIsbn13(code)}</p>
+          <p className="font-display text-xl">{unreached ? `No answer yet for ${formatIsbn13(code)}` : `No provider knows ${formatIsbn13(code)}`}</p>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-            That happens with small presses, new releases and private editions. You can still catalogue it: the barcode is kept for you.
+            {unreached
+              ? "At least one provider could not be reached or is over its quota. Try again in a moment, or catalogue it by hand: the barcode is kept for you."
+              : "That happens with small presses, new releases and private editions. You can still catalogue it: the barcode is kept for you."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onManual}>
+          {unreached && (
+            <Button onClick={onRetry}>
+              <RefreshCw aria-hidden="true" /> Try again
+            </Button>
+          )}
+          <Button variant={unreached ? "secondary" : "default"} onClick={onManual}>
             <PenLine aria-hidden="true" /> Continue by hand
           </Button>
           {!tried && session.configured.length > 1 && (
@@ -129,7 +146,8 @@ function DuplicateWarning({ duplicateId, allow, onAllow }: { duplicateId: string
 export function ResultStep({ code, session, allowDuplicate, onAllowDuplicate, onContinue, onManual, onScanAgain }: ResultStepProps) {
   if (session.isLoading) return <Loading code={code} />
   if (session.error) return <LookupError code={code} error={session.error} onRetry={() => void session.base.refetch()} onManual={onManual} />
-  if (session.entries.length === 0) return <NoMatch code={code} session={session} onManual={onManual} onScanAgain={onScanAgain} />
+  if (session.entries.length === 0)
+    return <NoMatch code={code} session={session} onManual={onManual} onScanAgain={onScanAgain} onRetry={() => void session.base.refetch()} />
   const blocked = !!session.duplicateId && !allowDuplicate
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">

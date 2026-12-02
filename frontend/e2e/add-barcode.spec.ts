@@ -72,6 +72,19 @@ test.describe("add by barcode (typed ISBN, mock providers)", () => {
     await expect(page.getByRole("button", { name: /Continue by hand/ })).toBeVisible()
   })
 
+  test("does not claim a book is unknown when providers failed to answer, and offers another try", async ({ page, mock, problems }) => {
+    mock.session.authed = true
+    await openAdd(page, "/add/barcode")
+    await lookUp(page, MOCK_CODES.unreachable)
+    const miss = page.getByTestId("no-match")
+    await expect(miss).toContainText(/No answer yet/)
+    await expect(miss).not.toContainText(/No provider knows/)
+    await expect(page.getByText(/rate limit or quota is exhausted/).first()).toBeVisible()
+    await expect(miss.getByRole("button", { name: "Try again" })).toBeVisible()
+    await expect(miss.getByRole("button", { name: /Continue by hand/ })).toBeVisible()
+    expect(problems).toEqual([])
+  })
+
   test("batch mode queues several codes, then saves the pile", async ({ page, mock, problems }) => {
     mock.session.authed = true
     await openAdd(page, "/add/barcode")

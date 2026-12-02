@@ -29,6 +29,8 @@ export const MOCK_CODES = {
   defaultFails: code13("978055338016"),
   /** Nobody knows it. */
   unknown: code13("978099999999"),
+  /** Nobody answered: two providers failed (timeout, quota) and the others have no record. */
+  unreachable: code13("978031607409"),
   /** Already in the fixture collection (Left Hand of Darkness). */
   duplicate: "9780441478125",
   /** Batch scan extras. */
@@ -106,6 +108,12 @@ function scenarios(): Record<string, Record<string, Outcome>> {
       googlebooks: hit({ title: "The Dispossessed", authors: ["Ursula K. Le Guin"], publisher: "Harper Voyager", published_date: "2017", page_count: 400, language: "en", categories: ["Science fiction"], cover: "dispossessed-gb", confidence: 1 }),
       dnb: MISS,
       hardcover: hit({ title: "The Dispossessed: An Ambiguous Utopia", authors: ["Ursula K. Le Guin"], published_date: "1974", page_count: 387, series_name: "Hainish Cycle", series_index: 5, cover: "dispossessed-hc", confidence: 0.92 }),
+    },
+    [MOCK_CODES.unreachable]: {
+      openlibrary: failed("The provider did not answer within 8 s"),
+      googlebooks: failed("The provider's rate limit or quota is exhausted (HTTP 429)"),
+      dnb: MISS,
+      hardcover: MISS,
     },
     [MOCK_CODES.batchA]: { openlibrary: hit({ title: "Things Fall Apart", authors: ["Chinua Achebe"], publisher: "Anchor", published_date: "1994", page_count: 209, language: "en", cover: "tfa-ol" }), googlebooks: MISS, dnb: MISS, hardcover: MISS },
     [MOCK_CODES.batchB]: { openlibrary: hit({ title: "Slaughterhouse-Five", authors: ["Kurt Vonnegut"], publisher: "Dial Press", published_date: "1999", page_count: 215, language: "en", cover: "sh5-ol" }), googlebooks: MISS, dnb: MISS, hardcover: MISS },
