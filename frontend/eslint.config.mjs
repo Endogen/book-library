@@ -18,6 +18,11 @@ const eslintConfig = defineConfig([
     files: ["src/components/ui/**", "src/hooks/use-mobile.ts"],
     rules: { complexity: "off", "react-hooks/set-state-in-effect": "off" },
   },
+  {
+    // Playwright fixtures take a callback named `use`; it is not React's `use` hook.
+    files: ["e2e/**"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
   globalIgnores([".next/**", ".next-e2e/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
 ])
 
