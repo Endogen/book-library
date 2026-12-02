@@ -1,0 +1,263 @@
+/* ==========================================================================
+   READER: typography of a page, the hidden measuring box, and the open book.
+   Colours come from --rd-* custom properties set per reading theme (see engine/typography.ts).
+   ========================================================================== */
+
+.rd-flow {
+  font-family: var(--rd-font);
+  font-size: var(--rd-size);
+  line-height: var(--rd-lh);
+  letter-spacing: var(--rd-letter);
+  word-spacing: var(--rd-word);
+  color: var(--rd-ink);
+  text-align: var(--rd-align, justify);
+  hyphens: auto;
+  overflow-wrap: break-word;
+  font-variant-ligatures: common-ligatures;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.rd-measure {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rd-flow .rd-p {
+  margin: 0;
+  text-indent: 1.5em;
+}
+.rd-flow .rd-p.rd-cont,
+.rd-flow > .rd-p:first-child,
+.rd-flow .rd-h1 + .rd-p,
+.rd-flow .rd-h2 + .rd-p,
+.rd-flow .rd-h3 + .rd-p,
+.rd-flow .rd-title + .rd-p {
+  text-indent: 0;
+}
+.rd-flow .rd-p.rd-open {
+  text-align-last: justify;
+}
+.rd-flow .rd-h1,
+.rd-flow .rd-h2,
+.rd-flow .rd-h3 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-indent: 0;
+  hyphens: none;
+  text-wrap: balance;
+  line-height: 1.2;
+}
+.rd-flow .rd-h1 {
+  font-size: 1.75em;
+  margin: 0.4em 0 0.9em;
+}
+.rd-flow .rd-h2 {
+  font-size: 1.28em;
+  margin: 1.1em 0 0.95em;
+  font-variant-caps: small-caps;
+  letter-spacing: 0.08em;
+}
+.rd-flow .rd-h3 {
+  font-size: 1.1em;
+  margin: 1em 0 0.6em;
+  font-style: italic;
+}
+.rd-flow .rd-title {
+  font-family: var(--font-fraunces), Georgia, serif;
+  text-align: center;
+  font-size: 1.55em;
+  line-height: 1.25;
+  margin: 18% 0 1.2em;
+  hyphens: none;
+  text-wrap: balance;
+}
+.rd-flow .rd-quote {
+  margin: 0.7em 0 0.7em 1.1em;
+  padding-left: 0.9em;
+  border-left: 2px solid var(--rd-rule);
+  font-style: italic;
+}
+.rd-flow .rd-quote .rd-p {
+  text-indent: 0;
+}
+.rd-flow .rd-li {
+  position: relative;
+  padding-left: 1.5em;
+  text-indent: 0;
+}
+.rd-flow .rd-mark {
+  position: absolute;
+  left: 0.2em;
+  color: var(--rd-accent);
+}
+.rd-flow .rd-pre {
+  margin: 0.6em 0;
+  white-space: pre-wrap;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.86em;
+  line-height: 1.5;
+  text-align: left;
+  hyphens: none;
+}
+.rd-flow .rd-hr {
+  border: 0;
+  border-top: 1px solid var(--rd-rule);
+  width: 28%;
+  margin: 1.2em auto;
+}
+.rd-flow a {
+  color: var(--rd-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.rd-flow code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.88em;
+}
+.rd-flow mark,
+mark.rd-mark-hit {
+  background: var(--rd-mark);
+  color: inherit;
+  padding: 0 0.08em;
+}
+
+/* ------------------------------------------------------------------ book */
+
+.rd-paper {
+  background-color: var(--rd-page);
+  background-image: var(--texture-noise);
+  background-blend-mode: multiply;
+  color: var(--rd-ink);
+}
+.rd-night .rd-paper {
+  background-blend-mode: soft-light;
+}
+
+/* The gutter: pages darken towards the spine like paper curving into the binding. */
+.rd-gutter-left {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.07) 7%, transparent 16%);
+}
+.rd-gutter-right {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.07) 7%, transparent 16%);
+}
+.rd-edge-lit {
+  background: linear-gradient(to right, transparent 94%, rgb(255 255 255 / 0.12));
+}
+
+/* Stack of page edges: hairlines of paper. */
+.rd-stack-right {
+  background: repeating-linear-gradient(to right, var(--rd-page) 0 1px, var(--rd-rule) 1px 2px);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+.rd-stack-left {
+  background: repeating-linear-gradient(to left, var(--rd-page) 0 1px, var(--rd-rule) 1px 2px);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+.rd-board {
+  background-image: var(--texture-cloth), linear-gradient(135deg, rgb(255 255 255 / 0.1), transparent 40%, rgb(0 0 0 / 0.28));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 1px 0 rgb(0 0 0 / 0.5),
+    0 40px 70px -28px rgb(0 0 0 / 0.65),
+    0 14px 24px -10px rgb(0 0 0 / 0.45);
+}
+
+.rd-leaf-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Reduced motion: the leaf is never mounted; turns cross-fade. */
+@keyframes rd-fade {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rd-crossfade {
+  animation: rd-fade 0.28s ease-out both;
+}
+
+/* Ribbon bookmark that drops from the top edge. */
+@keyframes rd-ribbon-drop {
+  0% {
+    transform: translateY(-110%);
+  }
+  60% {
+    transform: translateY(6%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.rd-ribbon {
+  animation: rd-ribbon-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+  background: linear-gradient(to right, #8a2b38, #6e1f2a 60%, #5e1a24);
+  box-shadow: 1px 0 0 rgb(255 255 255 / 0.15) inset;
+}
+
+/* Reader chrome */
+.rd-chrome {
+  background: color-mix(in oklab, var(--rd-page) 86%, transparent);
+  color: var(--rd-ink);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.rd-scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 44px;
+  cursor: pointer;
+}
+.rd-scrub::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(to right, var(--rd-accent) var(--rd-fill, 0%), var(--rd-rule) var(--rd-fill, 0%));
+}
+.rd-scrub::-moz-range-track {
+  height: 3px;
+  background: var(--rd-rule);
+}
+.rd-scrub::-moz-range-progress {
+  height: 3px;
+  background: var(--rd-accent);
+}
+.rd-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  background: var(--rd-accent);
+  transform: rotate(45deg) scale(0.85);
+  border: 0;
+}
+.rd-scrub::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--rd-accent);
+  border: 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.rd-scrub:focus-visible {
+  outline: 2px solid var(--rd-accent);
+  outline-offset: 2px;
+}
+
+@media print {
+  .rd-chrome {
+    display: none;
+  }
+}
