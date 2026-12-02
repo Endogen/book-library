@@ -1,0 +1,72 @@
+"use client"
+
+import { CheckCircle2 } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
+import type { TransferProgress } from "@/lib/api/transfer"
+import { formatBytes } from "@/lib/format"
+import { summariseManifest } from "../archive/archive-info"
+import type { ExportRun } from "./use-export-run"
+
+export function ExportProgressBlock({ progress, onCancel }: { progress: TransferProgress | null; onCancel: () => void }) {
+  const percent = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null
+  return (
+    <div className="grid gap-2 border border-border bg-muted/40 p-4">
+      <p className="sr-only" role="status">
+        Preparing your export
+      </p>
+      <Progress value={percent} aria-label="Export progress" className="gap-2" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="tabular-nums">
+          {progress ? `${formatBytes(progress.loaded)}${progress.total ? ` of ${formatBytes(progress.total)}` : ""}` : "Preparing the archive…"}
+        </span>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function ExportResultBlock({ run, onReset }: { run: Extract<ExportRun, { status: "done" }>; onReset: () => void }) {
+  const summary = run.manifest ? summariseManifest(run.manifest, run.bytes) : null
+  return (
+    <Alert role="status" className="border-forest/60 bg-forest/8">
+      <CheckCircle2 className="text-forest" aria-hidden="true" />
+      <AlertTitle>Export saved as {run.filename}</AlertTitle>
+      <AlertDescription className="grid gap-2">
+        <span>{summary?.headline ?? `${formatBytes(run.bytes)} downloaded.`}</span>
+        {summary && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
+            {summary.facts.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="eyebrow">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <span>
+          <Button type="button" variant="outline" size="sm" onClick={onReset}>
+            Export again
+          </Button>
+        </span>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function ExportOutcome({ run, onCancel, onReset }: { run: ExportRun; onCancel: () => void; onReset: () => void }) {
+  if (run.status === "running") return <ExportProgressBlock progress={run.progress} onCancel={onCancel} />
+  if (run.status === "done") return <ExportResultBlock run={run} onReset={onReset} />
+  if (run.status === "error")
+    return (
+      <Alert variant="destructive" role="alert">
+        <AlertTitle>The export did not finish</AlertTitle>
+        <AlertDescription>{run.message}</AlertDescription>
+      </Alert>
+    )
+  if (run.status === "cancelled") return <p className="text-sm text-muted-foreground" role="status">Export cancelled. Nothing was saved.</p>
+  return null
+}

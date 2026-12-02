@@ -43,12 +43,11 @@ export function stashHandoff(items: readonly SelectionItem[]): void {
   }
 }
 
-export function consumeHandoff(): SelectionItem[] {
+/** Reads the parked selection without clearing it (safe for render-time initialisers under StrictMode). */
+export function readHandoff(): SelectionItem[] {
   try {
     const raw = window.sessionStorage.getItem(EXPORT_HANDOFF_KEY)
-    window.sessionStorage.removeItem(EXPORT_HANDOFF_KEY)
-    if (!raw) return []
-    const list: unknown = JSON.parse(raw)
+    const list: unknown = raw ? JSON.parse(raw) : []
     if (!Array.isArray(list)) return []
     return list.flatMap((entry) => {
       const parsed = selectionItemSchema.safeParse(entry)
@@ -57,4 +56,19 @@ export function consumeHandoff(): SelectionItem[] {
   } catch {
     return []
   }
+}
+
+export function clearHandoff(): void {
+  try {
+    window.sessionStorage.removeItem(EXPORT_HANDOFF_KEY)
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** Read once and clear: the hand-off is a one-shot. */
+export function consumeHandoff(): SelectionItem[] {
+  const items = readHandoff()
+  clearHandoff()
+  return items
 }

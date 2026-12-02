@@ -51,7 +51,7 @@ function interpretMcp(status: number, text: string): Omit<CheckResult, "id" | "l
 async function checkMcp(token: string, fetchImpl: FetchLike): Promise<CheckResult> {
   const label = "MCP endpoint"
   try {
-    const res = await fetchImpl("/mcp/", {
+    const res = await fetchImpl("/mcp", {
       method: "POST",
       credentials: "omit",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },

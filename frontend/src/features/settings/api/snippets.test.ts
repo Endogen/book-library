@@ -7,24 +7,24 @@ const TOKEN = "cdx_abc123_DEF-456"
 const byId = (token?: string) => Object.fromEntries(buildSnippets({ origin: ORIGIN, token }).map((s) => [s.id, s]))
 
 describe("urls", () => {
-  it("derives the MCP and REST endpoints from the page origin, with the trailing slash the MCP mount needs", () => {
-    expect(mcpUrl(ORIGIN)).toBe("https://library.example.org/mcp/")
+  it("derives the MCP and REST endpoints from the page origin, as documented in docs/MCP.md", () => {
+    expect(mcpUrl(ORIGIN)).toBe("https://library.example.org/mcp")
     expect(apiBaseUrl(ORIGIN)).toBe("https://library.example.org/api/v1")
     expect(docsUrl(ORIGIN)).toBe("https://library.example.org/api/docs")
   })
   it("tolerates a trailing slash on the origin", () => {
-    expect(mcpUrl(`${ORIGIN}/`)).toBe("https://library.example.org/mcp/")
+    expect(mcpUrl(`${ORIGIN}/`)).toBe("https://library.example.org/mcp")
   })
 })
 
 describe("buildSnippets", () => {
   it("lists every supported client", () => {
-    expect(Object.keys(byId())).toEqual(["claude-code", "claude-desktop", "cursor", "generic", "rest"])
+    expect(Object.keys(byId())).toEqual(["claude-code", "claude-desktop", "claude-desktop-local", "cursor", "generic", "rest"])
   })
 
   it("Claude Code: the one-line `claude mcp add` command", () => {
     expect(byId(TOKEN)["claude-code"].code).toBe(
-      `claude mcp add --transport http codex https://library.example.org/mcp/ --header "Authorization: Bearer ${TOKEN}"`,
+      `claude mcp add --transport http codex https://library.example.org/mcp --header "Authorization: Bearer ${TOKEN}"`,
     )
   })
 
@@ -40,7 +40,7 @@ describe("buildSnippets", () => {
   it.each(["claude-desktop", "cursor", "generic"])("%s is valid JSON that points at the MCP URL with the bearer header", (id) => {
     const parsed = JSON.parse(byId(TOKEN)[id].code) as { mcpServers: { codex: Record<string, unknown> } }
     const server = parsed.mcpServers.codex
-    expect(JSON.stringify(server)).toContain("https://library.example.org/mcp/")
+    expect(JSON.stringify(server)).toContain("https://library.example.org/mcp")
     expect(JSON.stringify(server)).toContain(`Bearer ${TOKEN}`)
   })
 
@@ -51,6 +51,12 @@ describe("buildSnippets", () => {
     expect(server.args).toContain("mcp-remote")
     expect(server.args.join(" ")).not.toContain("Bearer ")
     expect(Object.values(server.env)).toContain(`Bearer ${TOKEN}`)
+  })
+
+  it("the same-machine Claude Desktop config is stdio and needs no token", () => {
+    const code = byId(TOKEN)["claude-desktop-local"].code
+    expect(code).not.toContain(TOKEN)
+    expect(JSON.parse(code).mcpServers.codex.args).toContain("booklib.mcp_stdio")
   })
 
   it("the curl example targets the REST base with the bearer header", () => {

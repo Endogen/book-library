@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { PasswordField } from "../security/password-field"
 import { testConnection, type CheckResult } from "./connection-test"
-import { apiBaseUrl, buildSnippets, docsUrl, mcpUrl, openApiUrl, type ClientId } from "./snippets"
+import { apiBaseUrl, buildSnippets, docsUrl, llmsUrl, mcpUrl, openApiUrl, type ClientId } from "./snippets"
 
 function ServerUrls({ origin }: { origin: string }) {
   const rows = [
@@ -112,6 +112,7 @@ export function ConnectGuide({ token, onTokenChange }: { token: string; onTokenC
         {[
           { href: docsUrl(origin), label: "Interactive API docs (Swagger)" },
           { href: openApiUrl(origin), label: "OpenAPI schema (JSON)" },
+          { href: llmsUrl(origin), label: "llms.txt, the map for agents" },
         ].map((l) => (
           <li key={l.href}>
             <a href={l.href} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1 text-brass-text underline underline-offset-4">

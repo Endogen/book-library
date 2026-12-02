@@ -5,13 +5,14 @@ export const TOKEN_PLACEHOLDER = "<YOUR_API_TOKEN>"
 
 const trimOrigin = (origin: string) => origin.replace(/\/+$/, "")
 
-/** The backend mounts FastMCP at `/mcp/` (Next must not strip the slash; see next.config.ts). */
-export const mcpUrl = (origin: string) => `${trimOrigin(origin)}/mcp/`
+/** Streamable HTTP endpoint, also reachable through the web app's proxy (docs/MCP.md). */
+export const mcpUrl = (origin: string) => `${trimOrigin(origin)}/mcp`
+export const llmsUrl = (origin: string) => `${trimOrigin(origin)}/llms.txt`
 export const apiBaseUrl = (origin: string) => `${trimOrigin(origin)}/api/v1`
 export const docsUrl = (origin: string) => `${trimOrigin(origin)}/api/docs`
 export const openApiUrl = (origin: string) => `${trimOrigin(origin)}/api/openapi.json`
 
-export type ClientId = "claude-code" | "claude-desktop" | "cursor" | "generic" | "rest"
+export type ClientId = "claude-code" | "claude-desktop" | "claude-desktop-local" | "cursor" | "generic" | "rest"
 
 export interface Snippet {
   id: ClientId
@@ -48,13 +49,29 @@ export function buildSnippets({ origin, token }: Inputs): Snippet[] {
       label: "Claude Desktop",
       language: "json",
       target: "claude_desktop_config.json (Settings, Developer, Edit config)",
-      note: "Claude Desktop speaks stdio, so the mcp-remote bridge (needs Node.js) relays to Codex. The header lives in env because it contains a space.",
+      note: "For a Codex server on another machine. The mcp-remote bridge (needs Node.js) relays Claude Desktop's stdio to Codex over HTTP. The header lives in env because it contains a space. On a paid plan you can instead add a remote connector with this URL and header.",
       code: pretty({
         mcpServers: {
           [MCP_SERVER_NAME]: {
             command: "npx",
             args: ["-y", "mcp-remote", url, "--header", "Authorization:${CODEX_AUTH}"],
             env: { CODEX_AUTH: bearer },
+          },
+        },
+      }),
+    },
+    {
+      id: "claude-desktop-local",
+      label: "Claude Desktop (same machine)",
+      language: "json",
+      target: "claude_desktop_config.json",
+      note: "When Codex runs on the machine Claude Desktop runs on, start the stdio server directly: no token is needed because whoever can start the process already owns the database. Replace the two placeholders with your paths and credentials.",
+      code: pretty({
+        mcpServers: {
+          [MCP_SERVER_NAME]: {
+            command: "uv",
+            args: ["run", "--directory", "<PATH_TO>/book-library/backend", "python", "-m", "booklib.mcp_stdio"],
+            env: { BOOKLIB_DATABASE_URL: "postgresql://codex:<PASSWORD>@127.0.0.1:5432/codex" },
           },
         },
       }),
@@ -94,7 +111,7 @@ export function buildSnippets({ origin, token }: Inputs): Snippet[] {
   ]
 }
 
-/** What an agent can do, straight from ARCHITECTURE.md section 7. */
+/** What an agent can do, from docs/MCP.md section 4. */
 export interface ToolGroup {
   title: string
   summary: string
@@ -106,42 +123,54 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     title: "Find and read",
     summary: "Look around the shelves.",
     tools: [
-      { name: "search_books", blurb: "Full-text and typo-tolerant search with filters." },
-      { name: "get_book", blurb: "One book with files and price history." },
-      { name: "list_facets", blurb: "Tags, authors, categories, languages with counts." },
-      { name: "top_books", blurb: "Highest rated, longest, most valuable." },
+      { name: "collection_overview", blurb: "Totals, reading split, top authors and tags. Call it first." },
+      { name: "search_books", blurb: "Filter and free-text search with pagination." },
+      { name: "get_book", blurb: "One full record by id or barcode." },
+      { name: "list_facets", blurb: "Exact tag, author and category spellings with counts." },
+      { name: "find_duplicates", blurb: "Same title and author, near-identical barcodes." },
+      { name: "list_providers", blurb: "Which metadata sources are enabled. Never secrets." },
+    ],
+  },
+  {
+    title: "Analytics",
+    summary: "Ask questions of the collection.",
+    tools: [
+      { name: "analytics_query", blurb: "Counts, sums, averages, time series, comparisons." },
+      { name: "analytics_catalog", blurb: "Every measure, dimension and filter field." },
+      { name: "get_insights", blurb: "Ranked plain-language observations." },
+      { name: "get_data_quality_report", blurb: "Missing or inconsistent data, with examples." },
+      { name: "get_goals", blurb: "Yearly reading and buying goals with progress." },
     ],
   },
   {
     title: "Catalogue",
-    summary: "Put books on the shelves.",
+    summary: "Put books on the shelves. It never guesses.",
     tools: [
-      { name: "add_book_by_barcode", blurb: "Look up an ISBN and create the book; asks when ambiguous." },
-      { name: "add_book", blurb: "Create a book from fields you provide." },
-      { name: "lookup_barcode", blurb: "Compare what every provider knows about a code." },
-      { name: "lookup_text", blurb: "Find candidates from a title and author." },
+      { name: "add_book_by_barcode", blurb: "Look up and create; ambiguous hits come back as candidates." },
+      { name: "batch_add_books_by_barcode", blurb: "Up to 50 codes, partial failure never stops the rest." },
+      { name: "add_book_from_candidate", blurb: "Create from a lookup candidate, cover included." },
+      { name: "add_book", blurb: "Create from fields you know." },
+      { name: "lookup_barcode / lookup_text", blurb: "See what providers say before adding." },
     ],
   },
   {
     title: "Curate",
-    summary: "Keep records tidy.",
+    summary: "Keep records tidy. Destructive tools ask first.",
     tools: [
-      { name: "update_book", blurb: "Change any field." },
-      { name: "add_tags / remove_tags", blurb: "Organise with tags." },
-      { name: "set_reading_status", blurb: "Unread, reading, read, abandoned." },
-      { name: "rate_book", blurb: "Personal rating, 0 to 5." },
-      { name: "delete_book", blurb: "Needs confirm=true." },
-      { name: "find_duplicates", blurb: "Probable duplicate records." },
+      { name: "update_book", blurb: "Partial update; clear_fields empties fields." },
+      { name: "delete_book", blurb: "Only with confirm=true, otherwise a preview." },
+      { name: "add_tags / remove_tags", blurb: "Bulk tag edits with per-book results." },
+      { name: "set_categories", blurb: "Replace categories on one or many books." },
+      { name: "set_reading_status / rate_book", blurb: "Status with consistent dates; rating 0 to 5." },
     ],
   },
   {
-    title: "Value and insight",
-    summary: "Ask questions of the collection.",
+    title: "Value and backup",
+    summary: "Prices and data in or out.",
     tools: [
-      { name: "refresh_live_price", blurb: "Current price and availability." },
-      { name: "collection_stats", blurb: "Counts, spend and distributions by topic." },
-      { name: "list_providers", blurb: "Which sources are enabled." },
-      { name: "export_collection", blurb: "A .codex backup as base64 or a short-lived link." },
+      { name: "refresh_live_price", blurb: "Ask price providers for the current price." },
+      { name: "export_collection", blurb: "A signed 10-minute link to a .codex archive." },
+      { name: "import_books_from_csv_text", blurb: "Goodreads or generic CSV; dry run by default." },
     ],
   },
 ]

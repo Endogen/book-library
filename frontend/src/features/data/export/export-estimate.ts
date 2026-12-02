@@ -39,15 +39,28 @@ export function estimateExportBytes(input: EstimateInputs): number {
   return input.books * AVG_RECORD_BYTES + covers + files
 }
 
-export function readLastExport(): LastExport | null {
+export const LAST_EXPORT_EVENT = "codex:last-export"
+
+export function readLastExportRaw(): string | null {
   try {
-    const raw = window.localStorage.getItem(LAST_EXPORT_KEY)
-    if (!raw) return null
+    return window.localStorage.getItem(LAST_EXPORT_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function parseLastExport(raw: string | null): LastExport | null {
+  if (!raw) return null
+  try {
     const parsed = lastExportSchema.safeParse(JSON.parse(raw))
     return parsed.success ? parsed.data : null
   } catch {
     return null
   }
+}
+
+export function readLastExport(): LastExport | null {
+  return parseLastExport(readLastExportRaw())
 }
 
 export function recordLastExport(entry: LastExport): void {
@@ -56,4 +69,5 @@ export function recordLastExport(entry: LastExport): void {
   } catch {
     /* remembering is a convenience */
   }
+  window.dispatchEvent(new Event(LAST_EXPORT_EVENT))
 }
