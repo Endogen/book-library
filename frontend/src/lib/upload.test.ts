@@ -4,12 +4,26 @@ import { sizeProblem, uploadFile, uploadLimit } from "./upload"
 
 type Reply = { status: number; body?: unknown } | "network"
 
+interface FakeXhr {
+  upload: { onprogress?: (e: ProgressEvent) => void }
+  status: number
+  responseText: string
+  withCredentials: boolean
+  onload?: (e: ProgressEvent) => void
+  onerror?: (e: ProgressEvent) => void
+  onabort?: (e: ProgressEvent) => void
+  open(method: string, url: string): void
+  setRequestHeader(): void
+  abort(): void
+  send(): void
+}
+
 /** A scripted XMLHttpRequest: each `send` plays the next reply. */
 function fakeXhrFactory(replies: Reply[], progress: [number, number][] = []) {
   const log: { method?: string; url?: string; sent: number } = { sent: 0 }
   const make = () => {
-    const xhr = {
-      upload: {} as XMLHttpRequestUpload,
+    const xhr: FakeXhr = {
+      upload: {},
       status: 0,
       responseText: "",
       withCredentials: false,
@@ -31,8 +45,8 @@ function fakeXhrFactory(replies: Reply[], progress: [number, number][] = []) {
           xhr.onload?.(new ProgressEvent("load"))
         })
       },
-    } as unknown as XMLHttpRequest & { onabort: (e: ProgressEvent) => void }
-    return xhr
+    }
+    return xhr as unknown as XMLHttpRequest
   }
   return { make, log }
 }
