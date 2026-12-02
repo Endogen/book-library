@@ -1,20 +1,23 @@
 """Analytics platform routes: query engine, drill-down, catalog, insights, health, goals, stats."""
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from booklib.api.deps import SessionDep
+from booklib.api.deps import AuthDep, SessionDep
 from booklib.schemas.analytics import (
     AnalyticsQuery,
     BooksPage,
     BooksQuery,
     CatalogResponse,
+    GoalsInput,
+    GoalsResponse,
     HealthReport,
     InsightsResponse,
     QueryResult,
 )
-from booklib.services.analytics import describe, drilldown, health, insights
+from booklib.services.analytics import describe, drilldown, goals, health, insights
 from booklib.services.analytics.cache import ResultCache
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -61,6 +64,25 @@ async def get_insights(
 async def get_health(session: SessionDep) -> HealthReport:
     """Data-quality report: counts, severity, drill-down filter and examples per check."""
     return await health.report(session)
+
+
+@analytics_router.get("/goals", response_model=GoalsResponse)
+async def get_goals(
+    session: SessionDep, year: Annotated[int | None, Query(ge=1900, le=2200)] = None
+) -> GoalsResponse:
+    """Yearly reading/buying goals with progress and an on-track projection (default: this year)."""
+    return await goals.progress(session, year or date.today().year)
+
+
+@analytics_router.put("/goals", response_model=GoalsResponse, dependencies=[AuthDep])
+async def put_goals(
+    body: GoalsInput,
+    session: SessionDep,
+    year: Annotated[int | None, Query(ge=1900, le=2200)] = None,
+) -> GoalsResponse:
+    """Set goals (partial: omitted fields are kept, null clears); returns the new progress."""
+    await goals.update_targets(session, body)
+    return await goals.progress(session, year or date.today().year)
 
 
 router = APIRouter()

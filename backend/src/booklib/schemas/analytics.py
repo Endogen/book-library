@@ -320,9 +320,9 @@ class GoalsInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    reading_target: int | None = Field(default=None, ge=0, le=10000)
-    buying_target: int | None = Field(default=None, ge=0, le=10000)
-    buying_budget: Decimal | None = Field(default=None, ge=0, le=Decimal("100000000"))
+    reading_target: int | None = Field(default=None, gt=0, le=10000)
+    buying_target: int | None = Field(default=None, gt=0, le=10000)
+    buying_budget: Decimal | None = Field(default=None, gt=0, le=Decimal("100000000"))
 
 
 class GoalProgress(BaseModel):
