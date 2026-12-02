@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.config import Settings
 from booklib.errors import UnauthorizedError
+from booklib.providers.registry import ProviderRegistry
 from booklib.services import auth as auth_service
 from booklib.services.auth import AuthState, Principal
 from booklib.services.remote_fetch import RemoteFetcher
@@ -35,6 +36,11 @@ def get_remote_fetcher(request: Request) -> RemoteFetcher:
     return request.app.state.remote_fetcher
 
 
+def get_registry(request: Request) -> ProviderRegistry:
+    return request.app.state.provider_registry
+
+
+ProviderRegistryDep = Annotated[ProviderRegistry, Depends(get_registry)]
 RemoteFetcherDep = Annotated[RemoteFetcher, Depends(get_remote_fetcher)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]

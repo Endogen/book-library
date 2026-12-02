@@ -16,6 +16,7 @@ from booklib.schemas.book import (
 )
 from booklib.schemas.book_filters import BookListQuery
 from booklib.services import books, files, images
+from booklib.services import price_history as prices
 
 router = APIRouter(prefix="/books", tags=["books"])
 
@@ -119,4 +120,4 @@ async def price_history(
     book_id: uuid.UUID, session: SessionDep, limit: Annotated[int, Query(ge=1, le=1000)] = 200
 ) -> list[PricePoint]:
     await books.get_book(session, book_id)
-    return await books.list_price_points(session, book_id, limit)
+    return await prices.list_price_points(session, book_id, limit)

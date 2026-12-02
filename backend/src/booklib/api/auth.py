@@ -64,7 +64,7 @@ async def login(
         raise ConflictError(
             "No admin password configured yet; call /auth/setup", code="setup_required"
         )
-    if not await auth_service.verify_password(password_hash, body.password):
+    if not await auth_service.verify_password(state.hasher, password_hash, body.password):
         state.throttle.record_failure(ip)
         await asyncio.sleep(settings.login_fail_delay_s)
         raise UnauthorizedError("Invalid password", code="invalid_credentials")
@@ -95,7 +95,7 @@ async def setup(
     state: AuthStateDep,
     settings: SettingsDep,
 ) -> AuthStatus:
-    password_hash = await auth_service.set_password_if_unset(session, body.password)
+    password_hash = await auth_service.set_password_if_unset(session, state.hasher, body.password)
     if password_hash is None:
         raise ConflictError("Admin password is already configured", code="already_configured")
     _set_session_cookie(response, state, settings, password_hash)
@@ -111,8 +111,10 @@ async def change_password(
     settings: SettingsDep,
 ) -> AuthStatus:
     current = await auth_service.get_password_hash(session)
-    if current is None or not await auth_service.verify_password(current, body.current_password):
+    if current is None or not await auth_service.verify_password(
+        state.hasher, current, body.current_password
+    ):
         raise ForbiddenError("Current password is incorrect", code="invalid_current_password")
-    new_hash = await auth_service.set_password(session, body.new_password)
+    new_hash = await auth_service.set_password(session, state.hasher, body.new_password)
     _set_session_cookie(response, state, settings, new_hash)
     return AuthStatus(authenticated=True)

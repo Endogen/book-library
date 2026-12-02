@@ -19,7 +19,15 @@ from booklib.main import create_app
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ADMIN_PASSWORD = "correct horse battery"
-TABLES = "books, images, book_files, price_history, provider_settings, app_settings, api_tokens"
+TABLES = (
+    "book_files",
+    "price_history",
+    "books",
+    "images",
+    "provider_settings",
+    "app_settings",
+    "api_tokens",
+)
 
 
 def _migrate(uri: str) -> None:
@@ -51,7 +59,8 @@ async def engine(pg_url: str) -> AsyncIterator:
 @pytest.fixture(autouse=True)
 async def _truncate(engine) -> None:
     async with engine.begin() as conn:
-        await conn.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
+        for table in TABLES:  # DELETE is much faster than TRUNCATE on these tiny tables
+            await conn.execute(text(f"DELETE FROM {table}"))
 
 
 def make_settings(pg_url: str, **overrides: object) -> Settings:
@@ -60,6 +69,8 @@ def make_settings(pg_url: str, **overrides: object) -> Settings:
         "admin_password": ADMIN_PASSWORD,
         "secret_key": "test-secret-key-not-for-production",
         "login_fail_delay_s": 0,
+        "password_time_cost": 1,
+        "password_memory_kib": 64,
         **overrides,
     }
     return Settings(_env_file=None, **values)

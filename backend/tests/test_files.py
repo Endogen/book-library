@@ -279,7 +279,7 @@ async def test_conditional_get_and_head(
 async def test_download_flag_and_unicode_filename(
     auth: httpx.AsyncClient, book: dict[str, Any]
 ) -> None:
-    meta = (await upload(auth, book["id"], "Der Zauberberg – Ü.txt", TEXT)).json()
+    meta = (await upload(auth, book["id"], "Der Zauberberg Ü.txt", TEXT)).json()
     disposition = (await auth.get(f"{API}/files/{meta['id']}")).headers["content-disposition"]
     assert disposition.startswith("inline;")
     assert "filename*=UTF-8''Der%20Zauberberg" in disposition

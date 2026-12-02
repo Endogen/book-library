@@ -24,8 +24,6 @@ PASSWORD_KEY = "admin_password_hash"
 SECRET_KEY = "session_secret"
 MIN_PASSWORD_LENGTH = 8
 
-_hasher = PasswordHasher()
-
 
 @dataclass(frozen=True)
 class Principal:
@@ -56,20 +54,27 @@ class SessionSigner:
 class AuthState:
     signer: SessionSigner
     throttle: LoginThrottle
+    hasher: PasswordHasher
 
 
 def fingerprint(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
 
 
-async def hash_password(password: str) -> str:
-    return await asyncio.to_thread(_hasher.hash, password)
+def make_hasher(settings: Settings) -> PasswordHasher:
+    return PasswordHasher(
+        time_cost=settings.password_time_cost, memory_cost=settings.password_memory_kib
+    )
 
 
-async def verify_password(password_hash: str, password: str) -> bool:
+async def hash_password(hasher: PasswordHasher, password: str) -> str:
+    return await asyncio.to_thread(hasher.hash, password)
+
+
+async def verify_password(hasher: PasswordHasher, password_hash: str, password: str) -> bool:
     def check() -> bool:
         try:
-            return _hasher.verify(password_hash, password)
+            return hasher.verify(password_hash, password)
         except (VerifyMismatchError, InvalidHashError):
             return False
 
@@ -80,17 +85,19 @@ async def get_password_hash(session: AsyncSession) -> str | None:
     return await app_settings.get_value(session, PASSWORD_KEY)
 
 
-async def set_password(session: AsyncSession, password: str) -> str:
-    password_hash = await hash_password(password)
+async def set_password(session: AsyncSession, hasher: PasswordHasher, password: str) -> str:
+    password_hash = await hash_password(hasher, password)
     await app_settings.set_value(session, PASSWORD_KEY, password_hash)
     return password_hash
 
 
-async def set_password_if_unset(session: AsyncSession, password: str) -> str | None:
+async def set_password_if_unset(
+    session: AsyncSession, hasher: PasswordHasher, password: str
+) -> str | None:
     """Atomically store the first password hash. Returns it, or None if one already exists."""
     if await get_password_hash(session) is not None:
         return None
-    password_hash = await hash_password(password)
+    password_hash = await hash_password(hasher, password)
     statement = (
         insert(AppSetting)
         .values(key=PASSWORD_KEY, value=password_hash)
@@ -102,9 +109,11 @@ async def set_password_if_unset(session: AsyncSession, password: str) -> str | N
     return password_hash if created else None
 
 
-async def ensure_password_from_env(session: AsyncSession, settings: Settings) -> None:
+async def ensure_password_from_env(
+    session: AsyncSession, hasher: PasswordHasher, settings: Settings
+) -> None:
     if settings.admin_password is not None:
-        await set_password_if_unset(session, settings.admin_password.get_secret_value())
+        await set_password_if_unset(session, hasher, settings.admin_password.get_secret_value())
 
 
 async def resolve_secret(session: AsyncSession, settings: Settings) -> str:

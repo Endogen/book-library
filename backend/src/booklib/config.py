@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     login_max_attempts: int = Field(default=5, ge=1)
     login_window_s: int = Field(default=900, ge=1)
     login_fail_delay_s: float = Field(default=0.5, ge=0)
+    password_time_cost: int = Field(default=3, ge=1)
+    password_memory_kib: int = Field(default=65536, ge=8)
     thumbnail_cache_mb: int = Field(default=64, ge=1)
 
     @field_validator("database_url")

@@ -124,3 +124,24 @@ async def test_successful_login_resets_failure_counter(pg_url: str) -> None:
         assert (await http.post(LOGIN, json={"password": ADMIN_PASSWORD})).status_code == 200
         for _ in range(2):
             assert (await http.post(LOGIN, json={"password": "bad"})).status_code == 401
+
+
+PUBLIC_WRITES = {"/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/setup"}
+
+
+async def test_every_mutating_route_requires_authentication(
+    app: FastAPI, anonymous: httpx.AsyncClient
+) -> None:
+    """Guard against forgetting AuthDep on a new route (also covers routes other agents add)."""
+    checked = 0
+    for path, operations in app.openapi()["paths"].items():
+        for method in operations.keys() & {"post", "put", "patch", "delete"}:
+            if path in PUBLIC_WRITES:
+                continue
+            url = path.replace("{", "").replace("}", "")
+            for param in ("book_id", "image_id", "file_id", "token_id", "key", "barcode"):
+                url = url.replace(param, "00000000-0000-0000-0000-000000000000")
+            response = await anonymous.request(method.upper(), url, json={})
+            assert response.status_code == 401, f"{method.upper()} {path} is not protected"
+            checked += 1
+    assert checked >= 10

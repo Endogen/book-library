@@ -7,7 +7,7 @@ export/import, ...). Keep route modules thin; business logic lives in ``services
 
 from fastapi import APIRouter
 
-from booklib.api import auth, books, facets, files, health, images, settings, tokens
+from booklib.api import auth, books, facets, files, health, images, providers, settings, tokens
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -18,3 +18,4 @@ api_router.include_router(books.router)
 api_router.include_router(images.router)
 api_router.include_router(files.router)
 api_router.include_router(facets.router)
+api_router.include_router(providers.router)

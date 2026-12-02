@@ -8,18 +8,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import ConflictError, NotFoundError, ValidationFailed
-from booklib.models import Book, Image, PriceHistory
+from booklib.models import Book, Image
 from booklib.schemas.book import (
     BookCreate,
     BookFileMeta,
     BookOut,
     BookSummary,
     BookUpdate,
-    PricePoint,
     dump_for_orm,
 )
 from booklib.schemas.book_filters import BookListQuery
-from booklib.services import book_filters, covers, isbn
+from booklib.services import book_filters, covers, isbn, price_history
 from booklib.services.files import list_file_meta
 
 PRICE_HISTORY_IN_DETAIL = 30
@@ -119,26 +118,14 @@ async def delete_book(session: AsyncSession, book_id: uuid.UUID) -> None:
     await session.commit()
 
 
-async def list_price_points(
-    session: AsyncSession, book_id: uuid.UUID, limit: int | None = None
-) -> list[PricePoint]:
-    statement = (
-        select(PriceHistory)
-        .where(PriceHistory.book_id == book_id)
-        .order_by(PriceHistory.checked_at.desc(), PriceHistory.id)
-    )
-    if limit is not None:
-        statement = statement.limit(limit)
-    rows = await session.scalars(statement)
-    return [PricePoint.model_validate(row) for row in rows]
-
-
 async def book_detail(session: AsyncSession, book: Book) -> BookOut:
     files: list[BookFileMeta] = await list_file_meta(session, book.id)
     out = BookOut.model_validate(book)
     out.files = files
     out.has_file = bool(files)
-    out.price_history = await list_price_points(session, book.id, PRICE_HISTORY_IN_DETAIL)
+    out.price_history = await price_history.list_price_points(
+        session, book.id, PRICE_HISTORY_IN_DETAIL
+    )
     return out
 
 

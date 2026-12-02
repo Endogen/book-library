@@ -49,7 +49,8 @@ def _selected_range(
     return parse_range(range_header, meta.size_bytes)
 
 
-@router.api_route("/{file_id}", methods=["GET", "HEAD"])
+@router.head("/{file_id}", include_in_schema=False)
+@router.get("/{file_id}")
 async def stream_file(
     file_id: uuid.UUID,
     request: Request,
