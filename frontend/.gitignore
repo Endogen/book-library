@@ -17,6 +17,7 @@
 /.next/
 /.next-e2e/
 /.next-live/
+/.next-views-*/
 /test-results/
 /playwright-report/
 /out/
