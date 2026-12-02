@@ -45,14 +45,18 @@ function SelectCell({ row, selected, onToggle }: { row: BookSummary; selected: b
           e.stopPropagation()
           onToggle(row, e.shiftKey)
         }}
-        className={cn(
-          "flex size-6 items-center justify-center border outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring touch:size-8",
-          selected ? "border-primary bg-primary text-primary-foreground" : "border-rule-strong bg-background text-transparent opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-data-[selecting=true]/row:opacity-100 touch:opacity-100",
-        )}
+        className="group/box flex size-11 items-center justify-center outline-none"
       >
-        <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
-          <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
-        </svg>
+        <span
+          className={cn(
+            "flex size-6 items-center justify-center border transition-opacity group-focus-visible/box:ring-2 group-focus-visible/box:ring-ring",
+            selected ? "border-primary bg-primary text-primary-foreground" : "border-rule-strong bg-background text-transparent opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-data-[selecting=true]/row:opacity-100 touch:opacity-100",
+          )}
+        >
+          <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+            <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          </svg>
+        </span>
       </button>
     </div>
   )

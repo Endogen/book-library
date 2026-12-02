@@ -200,12 +200,16 @@ function SelectAll({ state, onToggle }: { state: HeaderRowProps["selectState"]; 
         aria-checked={state === "all" ? true : state === "some" ? "mixed" : false}
         aria-label="Select all loaded books"
         onClick={onToggle}
-        className={cn(
-          "flex size-6 items-center justify-center border outline-none focus-visible:ring-2 focus-visible:ring-ring touch:size-8",
-          state === "none" ? "border-rule-strong bg-background text-transparent" : "border-primary bg-primary text-primary-foreground",
-        )}
+        className="group/box flex size-11 items-center justify-center outline-none"
       >
-        {state === "some" ? <Minus className="size-4" strokeWidth={3} aria-hidden="true" /> : <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
+        <span
+          className={cn(
+            "flex size-6 items-center justify-center border group-focus-visible/box:ring-2 group-focus-visible/box:ring-ring",
+            state === "none" ? "border-rule-strong bg-background text-transparent" : "border-primary bg-primary text-primary-foreground",
+          )}
+        >
+          {state === "some" ? <Minus className="size-4" strokeWidth={3} aria-hidden="true" /> : <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
+        </span>
       </button>
     </div>
   )
