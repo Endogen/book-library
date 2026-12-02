@@ -16,7 +16,9 @@ export function fitText(text: string, maxPx: number, size = 11): string {
 export function linearScale(values: (number | null)[], range: [number, number], opts: { includeZero?: boolean; ticks?: number } = {}) {
   const nums = values.filter((v): v is number => v !== null)
   const lo = opts.includeZero === false ? Math.min(...nums, Infinity) : Math.min(0, ...nums)
-  const hi = Math.max(...nums, lo + 1e-9, 1e-9)
+  const top = Math.max(...nums, lo + 1e-9, 1e-9)
+  // Nothing but zeros: give the axis a unit of height so it does not collapse into repeated 0 ticks.
+  const hi = top <= 1e-9 ? 1 : top
   const scale = scaleLinear().domain([Number.isFinite(lo) ? lo : 0, hi]).range(range).nice(opts.ticks ?? 4)
   return { scale, ticks: scale.ticks(opts.ticks ?? 4) }
 }

@@ -92,3 +92,61 @@
 .a-hatch {
   fill: url(#a-hatch);
 }
+
+/*
+ * Dashboard grid. One markup, three layouts: 2 columns on phones (KPI tiles pair up), 6 on tablets, the stored 12-column
+ * design on desktop. Items are in reading order, so narrower layouts simply reflow.
+ */
+.a-grid {
+  --row: 56px;
+  --gap: 16px;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.a-cell {
+  min-width: 0;
+  grid-column: span 2;
+  min-height: calc(var(--h) * var(--row) + (var(--h) - 1) * var(--gap));
+}
+.a-cell[data-compact="true"] {
+  grid-column: span 1;
+  min-height: 9.5rem;
+}
+@media (min-width: 768px) {
+  .a-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .a-cell,
+  .a-cell[data-compact="true"] {
+    grid-column: span var(--span6);
+    min-height: calc(var(--h) * var(--row) + (var(--h) - 1) * var(--gap));
+  }
+}
+@media (min-width: 1100px) {
+  .a-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: var(--row);
+  }
+  .a-cell,
+  .a-cell[data-compact="true"] {
+    grid-column: var(--x) / span var(--w);
+    grid-row: var(--y) / span var(--h);
+    min-height: 0;
+  }
+}
+
+/* Edit mode: dotted cell guides and drag/resize affordances. */
+.a-grid[data-editing="true"] {
+  background-image: radial-gradient(circle, var(--rule-strong) 1px, transparent 1.5px);
+  background-size: calc((100% + var(--gap)) / 12) calc(var(--row) + var(--gap));
+  background-position: 0 0;
+}
+.a-cell[data-ghost="true"] {
+  border: 2px dashed var(--brass);
+  background: color-mix(in oklab, var(--brass) 12%, transparent);
+  pointer-events: none;
+}
+.a-cell[data-dragging="true"] {
+  opacity: 0.55;
+}

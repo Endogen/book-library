@@ -1,13 +1,8 @@
-import { PlannedPage } from "@/components/shell/planned-page"
+import { DashboardPage } from "@/features/analytics/dashboard/dashboard-page"
 
 export const metadata = { title: "Analytics" }
 
+/** The default dashboard. */
 export default function Page() {
-  return (
-    <PlannedPage
-      eyebrow="Analytics"
-      title="Your library, measured"
-      note="Dashboards, the explorer, insights and data-quality reports arrive with the analytics wave. The shared filter codec in src/lib/filters already speaks the same URL language."
-    />
-  )
+  return <DashboardPage />
 }
