@@ -126,7 +126,14 @@ async def test_successful_login_resets_failure_counter(pg_url: str) -> None:
             assert (await http.post(LOGIN, json={"password": "bad"})).status_code == 401
 
 
-PUBLIC_WRITES = {"/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/setup"}
+PUBLIC_WRITES = {
+    "/api/v1/auth/login",
+    "/api/v1/auth/logout",
+    "/api/v1/auth/setup",
+    # read-only queries that use POST for their body
+    "/api/v1/analytics/query",
+    "/api/v1/analytics/books",
+}
 
 
 async def test_every_mutating_route_requires_authentication(
