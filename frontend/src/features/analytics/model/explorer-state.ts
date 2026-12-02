@@ -90,17 +90,19 @@ function dimensionFields(dims: string[]): Pick<ExplorerState, "group" | "split">
 
 /** Inverse of `toQuery` (explorer opened from a widget or an MCP-style JSON). */
 export function fromQuery(q: AnalyticsQuery): ExplorerState {
+  const base = defaultExplorerState()
+  const present = <T,>(value: T | null | undefined, fallback: T): T => value ?? fallback
   return {
-    ...defaultExplorerState(),
+    ...base,
     ...dimensionFields(q.dimensions ?? []),
-    measures: q.measures?.length ? q.measures : ["books"],
-    filter: q.filter ?? emptyGroup(),
-    range: q.date_range ?? null,
-    dateField: q.date_field ?? "added_at",
-    grain: q.time_grain ?? null,
-    sort: q.sort?.[0] ?? null,
-    limit: q.limit ?? null,
-    compare: q.compare ?? null,
+    measures: q.measures?.length ? q.measures : base.measures,
+    filter: present(q.filter, base.filter),
+    range: present(q.date_range, null),
+    dateField: present(q.date_field, base.dateField),
+    grain: present(q.time_grain, null),
+    sort: present(q.sort?.[0], null),
+    limit: present(q.limit, null),
+    compare: present(q.compare, null),
   }
 }
 
