@@ -12,6 +12,7 @@ from booklib.api.errors import register_error_handlers
 from booklib.api.router import api_router
 from booklib.config import Settings
 from booklib.db import make_engine, make_session_factory
+from booklib.mcp.mount import mount_mcp
 from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
 from booklib.providers.registry import ProviderRegistry
@@ -64,7 +65,7 @@ def create_app(
     )
     register_error_handlers(app)
     app.include_router(api_router, prefix="/api/v1")
-    # Extension point: other agents mount extra ASGI apps here (e.g. the MCP server at /mcp).
+    mount_mcp(app)  # the MCP server at /mcp (docs/MCP.md)
     return app
 
 

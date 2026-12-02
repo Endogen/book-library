@@ -1,0 +1,44 @@
+"""Argument types and parsers shared by the tools."""
+
+import uuid
+from typing import Annotated, Any, TypeVar
+
+from pydantic import Field
+
+from booklib.mcp.reply import ActionableError
+
+T = TypeVar("T")
+
+OneOrMany = list[T] | T
+MAX_BATCH = 100
+
+BookIdArg = Annotated[
+    str,
+    Field(description="Book id (UUID) as returned by search_books, get_book or add_book"),
+]
+BookIdsArg = Annotated[
+    list[str],
+    Field(
+        description="One or more book ids (UUIDs from search_books); max 100 per call",
+        min_length=1,
+        max_length=MAX_BATCH,
+    ),
+]
+StringList = Annotated[list[str], Field(description="List of strings", max_length=200)]
+
+
+def parse_book_id(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value.strip())
+    except (ValueError, AttributeError) as error:
+        raise ActionableError(
+            f"'{value}' is not a valid book id (a UUID like 3f2b8c1e-...)",
+            next_step="call search_books to find the book and use the 'id' it returns",
+        ) from error
+
+
+def as_list(value: Any) -> list[Any]:
+    """A filter given as one value or as a list, as a list (None -> [])."""
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list | tuple) else [value]

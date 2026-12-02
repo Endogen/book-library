@@ -1,0 +1,120 @@
+"""One table of editable book fields drives the signatures of ``add_book`` and ``update_book``.
+
+The tools take flat, typed, documented arguments (not a nested object); the table keeps the two
+tools identical without copy-pasted parameter lists. The values are validated by the same
+``BookCreate`` / ``BookUpdate`` models as the REST API.
+"""
+
+import inspect
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Annotated, Any
+
+from mcp_types import CallToolResult
+from pydantic import Field
+
+from booklib.models.enums import Binding, Condition, Rarity, ReadStatus
+
+
+@dataclass(frozen=True)
+class FieldSpec:
+    name: str
+    type: Any
+    description: str
+
+
+BOOK_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec("title", str, "Title of the book"),
+    FieldSpec("subtitle", str, "Subtitle"),
+    FieldSpec("authors", list[str], "Authors in 'First Last' form, e.g. ['Terry Pratchett']"),
+    FieldSpec("barcode", str, "ISBN-10, ISBN-13 or EAN-13 (digits, hyphens ok); stored as EAN-13"),
+    FieldSpec("isbn10", str, "ISBN-10 (derived from the barcode when omitted)"),
+    FieldSpec("publisher", str, "Publisher"),
+    FieldSpec("published_date", str, "Publication date: YYYY, YYYY-MM or YYYY-MM-DD"),
+    FieldSpec("language", str, "ISO 639-1 two-letter language code in lower case, e.g. 'en'"),
+    FieldSpec("page_count", int, "Number of pages"),
+    FieldSpec("summary", str, "Blurb / description"),
+    FieldSpec("series_name", str, "Series the book belongs to"),
+    FieldSpec("series_index", float, "Volume number within the series (e.g. 2 or 2.5)"),
+    FieldSpec("edition", str, "Edition statement, e.g. 'First edition, 1954'"),
+    FieldSpec("binding", Binding, "Physical form"),
+    FieldSpec("rarity", Rarity, "How rare the copy is"),
+    FieldSpec("rating", float, "Personal rating 0-5 in steps of 0.1"),
+    FieldSpec("tags", list[str], "Free-form tags (the full list, not additions: see add_tags)"),
+    FieldSpec("categories", list[str], "Categories / genres (the full list)"),
+    FieldSpec("condition", Condition, "Condition of the copy"),
+    FieldSpec("buy_price", float, "Purchase price"),
+    FieldSpec("buy_currency", str, "ISO 4217 currency of buy_price, upper case, e.g. 'EUR'"),
+    FieldSpec("buy_date", date, "Purchase date, YYYY-MM-DD"),
+    FieldSpec("bought_at", str, "Shop or place of purchase"),
+    FieldSpec("is_signed", bool, "True when the copy is signed"),
+    FieldSpec("is_first_edition", bool, "True for a first edition"),
+    FieldSpec("read_status", ReadStatus, "Reading status (see set_reading_status for dates)"),
+    FieldSpec("started_date", date, "Date reading started, YYYY-MM-DD"),
+    FieldSpec("read_date", date, "Date reading finished, YYYY-MM-DD"),
+    FieldSpec("location", str, "Physical place, e.g. 'Living room, shelf 3'"),
+    FieldSpec("lent_to", str, "Person the book is currently lent to"),
+    FieldSpec("notes", str, "Private notes"),
+    FieldSpec("cover_url", str, "Public http(s) URL of a cover image; it is downloaded and stored"),
+)
+FIELD_NAMES = tuple(spec.name for spec in BOOK_FIELDS)
+CLEARABLE = tuple(name for name in FIELD_NAMES if name != "title")
+
+
+def keyword(
+    name: str, annotation: Any, default: Any = inspect.Parameter.empty
+) -> inspect.Parameter:
+    return inspect.Parameter(
+        name, inspect.Parameter.KEYWORD_ONLY, annotation=annotation, default=default
+    )
+
+
+def _field_parameter(spec: FieldSpec, *, required: bool) -> inspect.Parameter:
+    kind = spec.type if required else spec.type | None
+    annotation = Annotated[kind, Field(description=spec.description)]
+    return keyword(spec.name, annotation, inspect.Parameter.empty if required else None)
+
+
+def with_fields(
+    specs: Sequence[FieldSpec],
+    *,
+    lead: Sequence[inspect.Parameter] = (),
+    tail: Sequence[inspect.Parameter] = (),
+    required: Collection[str] = (),
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Give ``fn`` the signature ``lead + specs + tail`` (all keyword-only, flat and documented)."""
+
+    def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        fields = [_field_parameter(spec, required=spec.name in required) for spec in specs]
+        parameters = [*lead, *fields, *tail]
+        fn.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
+            parameters, return_annotation=CallToolResult
+        )
+        fn.__annotations__ = {p.name: p.annotation for p in parameters}
+        fn.__annotations__["return"] = CallToolResult
+        return fn
+
+    return decorator
+
+
+def with_book_fields(
+    *,
+    lead: Sequence[inspect.Parameter] = (),
+    tail: Sequence[inspect.Parameter] = (),
+    title_required: bool,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Every editable book field (``add_book`` / ``update_book``)."""
+    required = {"title"} if title_required else set()
+    return with_fields(BOOK_FIELDS, lead=lead, tail=tail, required=required)
+
+
+EXTRA_NAMES = ("tags", "read_status", "location", "notes", "buy_price", "buy_currency")
+EXTRA_FIELDS = tuple(spec for spec in BOOK_FIELDS if spec.name in EXTRA_NAMES)
+
+
+def with_extra_fields(
+    *, lead: Sequence[inspect.Parameter] = (), tail: Sequence[inspect.Parameter] = ()
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """The few fields worth setting while cataloguing (``add_book_by_barcode`` and friends)."""
+    return with_fields(EXTRA_FIELDS, lead=lead, tail=tail)
