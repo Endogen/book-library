@@ -219,3 +219,45 @@ Short entry per work unit: what, why, how proven. Newest last.
 - **Proof**: Vitest for the pure logic (spread, turn, paginator, text model, EPUB html/pages, PDF text, price, barcode, related, swipe, sections, tilt, time, count-up) and for components (section frame, facts, files, reader states): 878 passing in the whole repo. Playwright `e2e/book.spec.ts` (12 specs: preview open/step/close, Read online only when readable, owner confirm, detail deep link and owner controls, reader TXT keyboard turn plus position restore, MD, EPUB contents, PDF canvas, copy chooser, close) passes on desktop, tablet and mobile projects. `typecheck`, `lint`, `test`, `build` green. Production build served with `next start` against the real backend: PDF renders on canvas through the worker, EPUB paginates. Screenshots reviewed: reader 360 / 390 / 1280 / 1920 (light, night), preview 768 and 1280, detail 390 / 1280 / 1920 (light, dark).
 - **Bundles** (first-load JS, uncompressed / gzip): `/books/[id]` 1260 KB / 405 KB, `/books/[id]/read` 1261 KB / 406 KB, preview route 1248 KB / 402 KB, against 1177 KB / 376 KB for `/login` (the shared baseline). epubjs (486 KB / 141 KB gz), pdf.js (437 KB / 130 KB gz) and Recharts (270 KB / 77 KB gz) are separate dynamic chunks, loaded only when a book of that kind is opened or the market chart is shown; none is in any route's first load.
 - **Open**: EPUB links by keyboard; reader tested with the headless Chromium only (no touch hardware); the preview Dialog on 768px is a wide sheet rather than a narrower card.
+
+## Analytics platform (frontend)
+
+### `/analytics`: dashboards, Explorer, Health, Insights, Goals, edit mode
+- **What**: (1) **Frame**: left rail from 1024px, tab strip plus sheet below; routes `/analytics`, `/analytics/[dashboardId]` (slug or id; the seed
+  "health" dashboard uses its id because `/analytics/health` is the Health page), `/explore`, `/health`, `/insights`, `/goals`; filter, range, compare,
+  cross-filters and the focused widget live in the URL. (2) **Dashboards** render the API's widget definitions on a 12-column grid (2 columns on
+  phones, 6 on tablets): KPI with delta and sparkline, bar/column (stacked, grouped, top-N with "Other"), line/area (gap-free), pie/donut,
+  treemap, scatter, heatmap and calendar heatmap, histogram, radar, sortable table, pivot with conditional shading, leaderboard with covers, insight cards, text.
+  Hand-built SVG/HTML on d3 scales; one palette, direct labels, a table view for every chart, focusable marks with arrow-key roving, staggered
+  reduced-motion-aware entrances, skeleton/empty/error/"all clear" states. (3) **Filtering**: nested AND/OR rule builder with value suggestions,
+  date presets and custom window, compare toggle, chips, click-to-cross-filter, mark menu, drill-down sheet (covers, paging, "Open in collection"
+  when the collection URL can express the filter). (4) **Edit mode** (owner): draft with undo/redo, debounced autosave (one PUT in flight, retry),
+  pointer drag and resize with a drop ghost, arrow-key nudge and Alt+arrow resize, touch/phone layout menu, widget gallery (17 types), configure
+  sheet (the Explorer builder plus live preview), dashboard settings (stored filter, default range), manage dashboards (templates, duplicate,
+  reorder, delete, restore starters). (5) **Explorer**: measures, group-by (2), split, filters, grain, sort, limit, compare, smart chart choice and
+  switcher, raw rows with CSV, copyable query JSON, PNG/SVG, "Save to dashboard", URL state, undo/redo. (6) **Health** (gauge, severity-sorted checks,
+  examples, "Fix these N books" drill sheet, all-clear), **Insights** (kind filter in the URL), **Goals** (rings, pace, projection, owner edit
+  dialog). (7) **Command palette**: "analytics: pages by decade", "top 10 authors", "spend by year" open the matching Explorer URL.
+- **Why**: one query endpoint feeds everything, so every screen is a different `AnalyticsQuery`; keeping marks, tables, exports and the
+  drill-down on the same result means a number can always be traced to the books behind it.
+- **Contract notes** (real engine): dashboard `global_filter`/`date_range` are merged client-side (the engine ignores them), `drill` carries mark rules
+  only (the widget filter and range are added in `model/drill.ts`), gap filling is on by default, dashboards are fetched by UUID (slug resolved from the
+  list), pies over multi-value dimensions can sum past the total (fan-out; labelled by count, not percent of total), 422 `invalid_query` and 504
+  `query_timeout` get their own messages, goals PUT needs auth. Library Health on a clean library says "All clear" instead of drawing empty charts.
+- **Deviations**: (1) `has_cover = false`, `pages is null` and similar issue filters cannot be expressed in the collection URL, so Health's "Fix these N books"
+  opens the drill sheet (a list linking to each book) and offers "Open in collection" only when possible; duplicates/barcode clashes have no filter and say so.
+  (2) Shared side sheets: `ui/sheet.tsx` caps width with `data-[side=right]:sm:max-w-sm`, which outranks a plain `sm:max-w-*`; our sheets pass the
+  `data-[side=...]` variants. (3) Smallest edits to shared files: one import and one line in `command-palette.tsx`, an `enabled` option on `useAnalyticsCatalog`.
+  (4) Modals that navigate wait 350ms for the sheet behind them to close (a route that streams in while the page is still inert hydrates against HTML without
+  those attributes).
+- **Proof**: 150 Vitest cases for the pure layers (query merging, cross-filters, drill scope, grid layout, edit operations, saver, templates/gallery, health,
+  goals, insights, intent parser, explorer state, tables/pivot, formats). Playwright `e2e/analytics.spec.ts`: 69 cases on desktop 1280, iPad gen 7 and Pixel 7
+  (open every seed dashboard, health page, global filter, range preset, cross-filter, drill sheet, table view, Explorer query + save to dashboard, palette query,
+  edit-mode drag and resize persisting across a reload (menu steps on touch layouts), add/undo/redo/delete, create from template, reorder, delete, Health
+  fix list, insights filter, goals edit, nav adaptation, no horizontal scroll) all pass. Verified visually against the mock and a real backend (64 books), light and
+  dark, 360/390/768/1280, no console errors or warnings. `typecheck`, `lint`, `test`, `build` green.
+- **Bundles** (gzip, from the production build's per-route chunk lists): root layout shared by every route about 246 kB; `/analytics/health`, `/insights`, `/goals`
+  add 13 to 19 kB; `/analytics/explore` adds 72 kB; dashboards add 77 kB (charts, d3 scales, grid); edit mode is a separate chunk of about 11 kB loaded on first use
+  (`next/dynamic`, the builder and gallery are shared with the Explorer chunk); for comparison the collection route adds 88 kB. Charts are not in the root layout.
+- **Open**: Insights show the engine's raw `value` without a unit (the contract has none); drag and resize were exercised with a mouse, touch editing uses the layout menu
+  (steps), not finger drags; the in-page edit flow was verified signed in against the mock, not against the real backend's auth (needs a password the demo library does not share).
