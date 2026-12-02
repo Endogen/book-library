@@ -1,0 +1,280 @@
+{
+ "items": [
+  {
+   "id": "composition.category",
+   "kind": "composition",
+   "title": "Collection mix",
+   "text": "84% of your books are Fiction (54 of 64).",
+   "value": 84.4,
+   "severity": "info",
+   "priority": 80,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "category",
+      "op": "eq",
+      "value": "Fiction"
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "value.growth",
+   "kind": "value",
+   "title": "Collection value",
+   "text": "Your collection value is up 9.6% since purchase (+298 EUR across 16 books with both prices).",
+   "value": 9.6,
+   "severity": "positive",
+   "priority": 75,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "live_price",
+      "op": "not_null",
+      "value": null
+     },
+     {
+      "field": "price",
+      "op": "not_null",
+      "value": null
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "reading.pace",
+   "kind": "reading",
+   "title": "Reading backlog",
+   "text": "16 unread books will take you about 2.3 years at your pace of 7 books a year.",
+   "value": 2.3,
+   "severity": "info",
+   "priority": 72,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "read_status",
+      "op": "eq",
+      "value": "unread"
+     }
+    ]
+   },
+   "spark": [
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    2.0,
+    1.0,
+    0.0,
+    0.0,
+    2.0
+   ]
+  },
+  {
+   "id": "author.most_collected",
+   "kind": "author",
+   "title": "Most-collected author",
+   "text": "J.R.R. Tolkien is your most-collected author (4 books).",
+   "value": 4,
+   "severity": "info",
+   "priority": 58,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "author",
+      "op": "in",
+      "value": [
+       "J.R.R. Tolkien"
+      ]
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "spend.trend",
+   "kind": "spend",
+   "title": "Spending trend",
+   "text": "You spent 91 EUR in the last 90 days, 66% less than in the 90 days before.",
+   "value": -66.0,
+   "severity": "info",
+   "priority": 52,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "bought_at",
+      "op": "between",
+      "value": [
+       "2026-09-04",
+       "2026-12-02"
+      ]
+     }
+    ]
+   },
+   "spark": [
+    189.88,
+    0.0,
+    0.0,
+    0.0,
+    12.37,
+    26.77,
+    34.14,
+    207.3,
+    35.95,
+    55.14,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "rating.top_author",
+   "kind": "rating",
+   "title": "Top-rated author",
+   "text": "J.R.R. Tolkien has your highest average rating (4.0 across 3 books).",
+   "value": 4.0,
+   "severity": "positive",
+   "priority": 50,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "author",
+      "op": "eq",
+      "value": "J.R.R. Tolkien"
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "acquisition.month",
+   "kind": "acquisition",
+   "title": "Busiest month",
+   "text": "You add most books in May (10 of 64).",
+   "value": "May",
+   "severity": "info",
+   "priority": 45,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "added_month",
+      "op": "eq",
+      "value": 5
+     }
+    ]
+   },
+   "spark": [
+    3.0,
+    2.0,
+    1.0,
+    4.0,
+    10.0,
+    7.0,
+    9.0,
+    6.0,
+    9.0,
+    4.0,
+    6.0,
+    3.0
+   ]
+  },
+  {
+   "id": "rarity.top",
+   "kind": "rarity",
+   "title": "Rarest holdings",
+   "text": "4 books in your library are very rare or legendary: Animal Farm, Anna Karenina, The Name of the Rose and 1 more.",
+   "value": 4,
+   "severity": "positive",
+   "priority": 42,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "rarity",
+      "op": "in",
+      "value": [
+       "very_rare",
+       "legendary"
+      ]
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "extremes.pages",
+   "kind": "extremes",
+   "title": "Longest and shortest",
+   "text": "Your longest book is War and Peace (1,296 pages), your shortest Alice's Adventures in Wonderland (96 pages).",
+   "value": 1296,
+   "severity": "info",
+   "priority": 35,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "id",
+      "op": "in",
+      "value": [
+       "eea16295-0b31-4319-aef8-d8da852cab84",
+       "05fe8b08-26b2-4e2a-97ae-9253d4775be4"
+      ]
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "digital.coverage",
+   "kind": "digital",
+   "title": "Digital copies",
+   "text": "5 of your 64 books (8%) have a digital copy.",
+   "value": 7.8,
+   "severity": "info",
+   "priority": 32,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "has_file",
+      "op": "eq",
+      "value": true
+     }
+    ]
+   },
+   "spark": null
+  },
+  {
+   "id": "language.mix",
+   "kind": "language",
+   "title": "Language mix",
+   "text": "98% of your books are in English; the rest spans 1 other language.",
+   "value": 98.4,
+   "severity": "info",
+   "priority": 30,
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "language",
+      "op": "eq",
+      "value": "en"
+     }
+    ]
+   },
+   "spark": null
+  }
+ ],
+ "total_books": 64
+}

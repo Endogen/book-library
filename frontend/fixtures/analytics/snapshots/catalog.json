@@ -1,0 +1,1479 @@
+{
+ "measures": [
+  {
+   "key": "books",
+   "label": "Books",
+   "description": "Number of distinct books",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "pages",
+   "label": "Pages",
+   "description": "Total page count (books without a page count contribute 0)",
+   "unit": "pages",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "authors_distinct",
+   "label": "Authors",
+   "description": "Number of distinct authors across the books",
+   "unit": "authors",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "series_distinct",
+   "label": "Series",
+   "description": "Number of distinct series",
+   "unit": "series",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "publishers_distinct",
+   "label": "Publishers",
+   "description": "Number of distinct publishers",
+   "unit": "publishers",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "languages_distinct",
+   "label": "Languages",
+   "description": "Number of distinct languages",
+   "unit": "languages",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "avg_rating",
+   "label": "Average rating",
+   "description": "Mean personal rating (0-5) over rated books",
+   "unit": "rating",
+   "format": "rating",
+   "additive": false,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "rated_books",
+   "label": "Rated books",
+   "description": "Books that have a rating",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "avg_pages",
+   "label": "Average pages",
+   "description": "Mean page count over books that have one",
+   "unit": "pages",
+   "format": "integer",
+   "additive": false,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "spent",
+   "label": "Spent",
+   "description": "Sum of purchase prices (currencies are not converted)",
+   "unit": "currency",
+   "format": "currency",
+   "additive": true,
+   "polarity": "neutral",
+   "requires": []
+  },
+  {
+   "key": "avg_price",
+   "label": "Average price",
+   "description": "Mean purchase price over books that have one",
+   "unit": "currency",
+   "format": "currency",
+   "additive": false,
+   "polarity": "neutral",
+   "requires": []
+  },
+  {
+   "key": "live_value",
+   "label": "Live value",
+   "description": "Sum of the latest live market prices (books without one contribute 0)",
+   "unit": "currency",
+   "format": "currency",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "value_delta",
+   "label": "Value change",
+   "description": "Live price minus purchase price, over books that have both",
+   "unit": "currency",
+   "format": "currency",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "value_delta_pct",
+   "label": "Value change %",
+   "description": "Value change as % of the purchase price of those same books",
+   "unit": "percent",
+   "format": "percent",
+   "additive": false,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "read_pct",
+   "label": "Read %",
+   "description": "Share of books with status 'read'",
+   "unit": "percent",
+   "format": "percent",
+   "additive": false,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "completion_rate",
+   "label": "Completion rate",
+   "description": "Of the books you started (reading, read, abandoned), the % finished",
+   "unit": "percent",
+   "format": "percent",
+   "additive": false,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "books_read",
+   "label": "Books read",
+   "description": "Books with status 'read'",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "unread_books",
+   "label": "Unread books",
+   "description": "Books with status 'unread'",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "neutral",
+   "requires": []
+  },
+  {
+   "key": "pages_read",
+   "label": "Pages read",
+   "description": "Total pages of books with status 'read'",
+   "unit": "pages",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "avg_days_to_finish",
+   "label": "Days to finish",
+   "description": "Mean days between started and finished date",
+   "unit": "days",
+   "format": "days",
+   "additive": false,
+   "polarity": "down",
+   "requires": []
+  },
+  {
+   "key": "files",
+   "label": "Digital files",
+   "description": "Number of attached digital copies",
+   "unit": "files",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": [
+    "file_counts"
+   ]
+  },
+  {
+   "key": "books_with_files",
+   "label": "Books with a file",
+   "description": "Books that have at least one digital copy",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": [
+    "file_counts"
+   ]
+  },
+  {
+   "key": "signed",
+   "label": "Signed",
+   "description": "Signed copies",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "first_editions",
+   "label": "First editions",
+   "description": "First-edition copies",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  },
+  {
+   "key": "rare_books",
+   "label": "Rare books",
+   "description": "Books with rarity rare, very_rare or legendary",
+   "unit": "books",
+   "format": "integer",
+   "additive": true,
+   "polarity": "up",
+   "requires": []
+  }
+ ],
+ "dimensions": [
+  {
+   "key": "author",
+   "label": "Author",
+   "description": "One group per author (co-authors each count the book)",
+   "type": "multi_value",
+   "value_kind": "array",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "category",
+   "label": "Category",
+   "description": "One group per category",
+   "type": "multi_value",
+   "value_kind": "array",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "tag",
+   "label": "Tag",
+   "description": "One group per tag",
+   "type": "multi_value",
+   "value_kind": "array",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "series",
+   "label": "Series",
+   "description": "Series name",
+   "type": "categorical",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "publisher",
+   "label": "Publisher",
+   "description": "Publisher",
+   "type": "categorical",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "language",
+   "label": "Language",
+   "description": "ISO 639-1 language code",
+   "type": "categorical",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "location",
+   "label": "Location",
+   "description": "Physical shelf / location",
+   "type": "categorical",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "shop",
+   "label": "Bought at",
+   "description": "Shop or seller the book was bought at",
+   "type": "categorical",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "binding",
+   "label": "Binding",
+   "description": "Hardcover, paperback, ...",
+   "type": "categorical",
+   "value_kind": "enum",
+   "filter_ops": [
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": [
+    "hardcover",
+    "paperback",
+    "ebook",
+    "audiobook",
+    "other"
+   ],
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "rarity",
+   "label": "Rarity",
+   "description": "common ... legendary (natural order)",
+   "type": "categorical",
+   "value_kind": "enum",
+   "filter_ops": [
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": [
+    "common",
+    "uncommon",
+    "rare",
+    "very_rare",
+    "legendary"
+   ],
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "condition",
+   "label": "Condition",
+   "description": "mint ... poor (natural order)",
+   "type": "categorical",
+   "value_kind": "enum",
+   "filter_ops": [
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": [
+    "mint",
+    "near_mint",
+    "very_good",
+    "good",
+    "fair",
+    "poor"
+   ],
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "read_status",
+   "label": "Reading status",
+   "description": "unread, reading, read, abandoned",
+   "type": "categorical",
+   "value_kind": "enum",
+   "filter_ops": [
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": [
+    "unread",
+    "reading",
+    "read",
+    "abandoned"
+   ],
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "rating",
+   "label": "Rating",
+   "description": "Personal rating in 0.5 steps",
+   "type": "numeric",
+   "value_kind": "number",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": {
+    "mode": "fixed",
+    "step": 0.5,
+    "overridable": true,
+    "override": "bucket_overrides: {<key>: {size: n} | {edges: [..]}}"
+   },
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "pages",
+   "label": "Pages",
+   "description": "Page count, auto-sized buckets (see bucket_overrides)",
+   "type": "numeric",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": {
+    "mode": "auto",
+    "step": null,
+    "overridable": true,
+    "override": "bucket_overrides: {<key>: {size: n} | {edges: [..]}}"
+   },
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "price",
+   "label": "Price",
+   "description": "Purchase price, auto-sized buckets (see bucket_overrides)",
+   "type": "numeric",
+   "value_kind": "number",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": {
+    "mode": "auto",
+    "step": null,
+    "overridable": true,
+    "override": "bucket_overrides: {<key>: {size: n} | {edges: [..]}}"
+   },
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "published_year",
+   "label": "Published year",
+   "description": "Year of publication",
+   "type": "numeric",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "published_decade",
+   "label": "Published decade",
+   "description": "Decade of publication",
+   "type": "numeric",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "added_at",
+   "label": "Added",
+   "description": "When the book was added to the library (UTC)",
+   "type": "temporal",
+   "value_kind": "date",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year"
+   ],
+   "natural_order": true
+  },
+  {
+   "key": "bought_at",
+   "label": "Bought",
+   "description": "Purchase date",
+   "type": "temporal",
+   "value_kind": "date",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year"
+   ],
+   "natural_order": true
+  },
+  {
+   "key": "started_at",
+   "label": "Started",
+   "description": "Date reading started",
+   "type": "temporal",
+   "value_kind": "date",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year"
+   ],
+   "natural_order": true
+  },
+  {
+   "key": "finished_at",
+   "label": "Finished",
+   "description": "Date reading finished",
+   "type": "temporal",
+   "value_kind": "date",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year"
+   ],
+   "natural_order": true
+  },
+  {
+   "key": "added_weekday",
+   "label": "Added on weekday",
+   "description": "Weekday a book was added (Mon=1)",
+   "type": "categorical",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "added_month",
+   "label": "Added in month",
+   "description": "Month of the year a book was added (Jan=1)",
+   "type": "categorical",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "finished_month",
+   "label": "Finished in month",
+   "description": "Month of the year a book was finished",
+   "type": "categorical",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "finished_weekday",
+   "label": "Finished on weekday",
+   "description": "Weekday a book was finished (Mon=1)",
+   "type": "categorical",
+   "value_kind": "integer",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": true
+  },
+  {
+   "key": "signed",
+   "label": "Signed",
+   "description": "Is the copy signed",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "first_edition",
+   "label": "First edition",
+   "description": "Is it a first edition",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "has_cover",
+   "label": "Has cover",
+   "description": "Has a cover image",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "has_file",
+   "label": "Has digital copy",
+   "description": "Has an attached file",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  },
+  {
+   "key": "has_barcode",
+   "label": "Has barcode",
+   "description": "Has an ISBN/EAN barcode",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false
+  }
+ ],
+ "fields": [
+  {
+   "key": "q",
+   "label": "Search",
+   "description": "Full-text + typo-tolerant search (same as /books?q=)",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains"
+   ],
+   "values": null
+  },
+  {
+   "key": "id",
+   "label": "Book id",
+   "description": "Book UUID",
+   "value_kind": "uuid",
+   "filter_ops": [
+    "eq",
+    "in",
+    "neq",
+    "nin"
+   ],
+   "values": null
+  },
+  {
+   "key": "title",
+   "label": "Title",
+   "description": "Book title",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "subtitle",
+   "label": "Subtitle",
+   "description": "Book subtitle",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "summary",
+   "label": "Summary",
+   "description": "Blurb / summary",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "barcode",
+   "label": "Barcode",
+   "description": "ISBN-13 / EAN",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "isbn10",
+   "label": "ISBN-10",
+   "description": "ISBN-10",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "edition",
+   "label": "Edition",
+   "description": "Edition text",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "series_index",
+   "label": "Series index",
+   "description": "Position in the series",
+   "value_kind": "number",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "live_price",
+   "label": "Live price",
+   "description": "Latest market price",
+   "value_kind": "number",
+   "filter_ops": [
+    "between",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "is_null",
+    "lt",
+    "lte",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "metadata_source",
+   "label": "Metadata source",
+   "description": "Provider the data came from",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  },
+  {
+   "key": "lent_to",
+   "label": "Lent to",
+   "description": "Who borrowed the book",
+   "value_kind": "text",
+   "filter_ops": [
+    "contains",
+    "eq",
+    "in",
+    "is_null",
+    "neq",
+    "nin",
+    "not_null"
+   ],
+   "values": null
+  }
+ ],
+ "filter_ops": [
+  "eq",
+  "neq",
+  "in",
+  "nin",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "between",
+  "contains",
+  "is_null",
+  "not_null"
+ ],
+ "time_grains": [
+  "day",
+  "week",
+  "month",
+  "quarter",
+  "year"
+ ],
+ "date_presets": [
+  "last_30d",
+  "last_90d",
+  "last_12m",
+  "ytd",
+  "all"
+ ],
+ "compare_modes": [
+  "previous_period",
+  "previous_year"
+ ],
+ "limits": {
+  "max_rows": 1000,
+  "max_measures": 20,
+  "max_dimensions": 3,
+  "max_filter_depth": 6,
+  "max_filter_nodes": 100
+ },
+ "widget_types": {
+  "kpi": {
+   "description": "One big number with optional delta vs the compared period and a sparkline",
+   "needs_query": true,
+   "dimensions": [
+    0,
+    0
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": null,
+   "viz": {
+    "sparkline": "{dimension: temporal key, time_grain?} adds a trend line",
+    "format": "override the measure format"
+   }
+  },
+  "bar": {
+   "description": "Horizontal bars per group",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    2
+   ],
+   "measures": [
+    1,
+    3
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks",
+    "stacked": "boolean: stack series",
+    "orientation": "vertical | horizontal"
+   }
+  },
+  "column": {
+   "description": "Vertical columns per group",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    2
+   ],
+   "measures": [
+    1,
+    3
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks",
+    "stacked": "boolean: stack series",
+    "orientation": "vertical | horizontal"
+   }
+  },
+  "line": {
+   "description": "Time series lines (first dimension must be temporal)",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    2
+   ],
+   "measures": [
+    1,
+    4
+   ],
+   "first_dimension": "temporal",
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "area": {
+   "description": "Time series areas (first dimension must be temporal)",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    2
+   ],
+   "measures": [
+    1,
+    4
+   ],
+   "first_dimension": "temporal",
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks",
+    "stacked": "boolean"
+   }
+  },
+  "pie": {
+   "description": "Share of a whole",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "donut": {
+   "description": "Share of a whole with a centre total",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "treemap": {
+   "description": "Nested rectangles sized by the measure",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    2
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "scatter": {
+   "description": "One point per group: measure 1 = x, 2 = y, optional 3 = size",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    2,
+    3
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "heatmap": {
+   "description": "Grid of two dimensions coloured by the measure",
+   "needs_query": true,
+   "dimensions": [
+    2,
+    2
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": null,
+   "viz": {
+    "scale": "sequential palette name"
+   }
+  },
+  "histogram": {
+   "description": "Distribution over a bucketed numeric dimension",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    1,
+    1
+   ],
+   "first_dimension": "bucketed",
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "radar": {
+   "description": "Profile across the groups of one dimension",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    1,
+    6
+   ],
+   "first_dimension": null,
+   "viz": {
+    "colors": "list of CSS colours / palette tokens overriding the default series colours",
+    "show_legend": "boolean",
+    "show_values": "boolean: print values on marks"
+   }
+  },
+  "table": {
+   "description": "Plain data table",
+   "needs_query": true,
+   "dimensions": [
+    0,
+    3
+   ],
+   "measures": [
+    1,
+    12
+   ],
+   "first_dimension": null,
+   "viz": {
+    "page_size": "rows per page"
+   }
+  },
+  "pivot": {
+   "description": "Pivot table: dimension 1 rows, dimension 2 columns",
+   "needs_query": true,
+   "dimensions": [
+    2,
+    3
+   ],
+   "measures": [
+    1,
+    4
+   ],
+   "first_dimension": null,
+   "viz": {
+    "totals": "boolean"
+   }
+  },
+  "leaderboard": {
+   "description": "Ranked list with value bars",
+   "needs_query": true,
+   "dimensions": [
+    1,
+    1
+   ],
+   "measures": [
+    1,
+    3
+   ],
+   "first_dimension": null,
+   "viz": {
+    "limit": "rows to show"
+   }
+  },
+  "insight": {
+   "description": "Automatically generated insights feed",
+   "needs_query": false,
+   "dimensions": [
+    0,
+    3
+   ],
+   "measures": [
+    1,
+    12
+   ],
+   "first_dimension": null,
+   "viz": {
+    "limit": "number of insights",
+    "kinds": "restrict to insight kinds"
+   }
+  },
+  "text": {
+   "description": "Markdown note",
+   "needs_query": false,
+   "dimensions": [
+    0,
+    3
+   ],
+   "measures": [
+    1,
+    12
+   ],
+   "first_dimension": null,
+   "viz": {
+    "markdown": "the text (required)"
+   }
+  }
+ }
+}

@@ -1,0 +1,2445 @@
+[
+ {
+  "name": "Overview",
+  "icon": "layout-dashboard",
+  "is_default": true,
+  "global_filter": {
+   "op": "and",
+   "children": []
+  },
+  "date_range": null,
+  "widgets": [
+   {
+    "id": "total-books",
+    "title": "Books in the library",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {
+     "sparkline": {
+      "dimension": "added_at",
+      "time_grain": "month"
+     }
+    },
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "added-30d",
+    "title": "Added in the last 30 days",
+    "description": null,
+    "layout": {
+     "x": 3,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {
+     "sparkline": {
+      "dimension": "added_at",
+      "time_grain": "week"
+     }
+    },
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": "last_30d",
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_period",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "value",
+    "title": "Collection value",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "live_value"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "avg-rating",
+    "title": "Average rating",
+    "description": null,
+    "layout": {
+     "x": 9,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "avg_rating"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "books-per-month",
+    "title": "Books added per month",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 3,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "added_at"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": "month",
+     "date_range": "last_12m",
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_year",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "area"
+   },
+   {
+    "id": "status",
+    "title": "Reading status",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 3,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "read_status"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "top-categories",
+    "title": "Top categories",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "top-authors",
+    "title": "Most-collected authors",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "languages",
+    "title": "Languages",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "language"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 6,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "pie"
+   },
+   {
+    "id": "pages",
+    "title": "Page counts",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 15,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "pages"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "histogram"
+   },
+   {
+    "id": "decades",
+    "title": "Books by publication decade",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 15,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "published_decade"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "column"
+   },
+   {
+    "id": "insights",
+    "title": "Insights",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 21,
+     "w": 12,
+     "h": 8
+    },
+    "viz": {
+     "limit": 6
+    },
+    "type": "insight"
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000001",
+  "slug": "overview",
+  "builtin": true,
+  "position": 0,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+ },
+ {
+  "name": "Reading",
+  "icon": "book-open",
+  "is_default": false,
+  "global_filter": {
+   "op": "and",
+   "children": []
+  },
+  "date_range": null,
+  "widgets": [
+   {
+    "id": "books-read",
+    "title": "Books read (12 months)",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {
+     "sparkline": {
+      "dimension": "finished_at",
+      "time_grain": "month"
+     }
+    },
+    "query": {
+     "measures": [
+      "books_read"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": "last_12m",
+     "date_field": "finished_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_period",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "pages-read",
+    "title": "Pages read (12 months)",
+    "description": null,
+    "layout": {
+     "x": 3,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {
+     "sparkline": {
+      "dimension": "finished_at",
+      "time_grain": "month"
+     }
+    },
+    "query": {
+     "measures": [
+      "pages_read"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": "last_12m",
+     "date_field": "finished_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_period",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "completion",
+    "title": "Completion rate",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "completion_rate"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "days-to-finish",
+    "title": "Days to finish a book",
+    "description": null,
+    "layout": {
+     "x": 9,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "avg_days_to_finish"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": "last_12m",
+     "date_field": "finished_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_period",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "finished-per-month",
+    "title": "Books finished per month",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 3,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books_read"
+     ],
+     "dimensions": [
+      "finished_at"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": "month",
+     "date_range": "last_12m",
+     "date_field": "finished_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_year",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "line"
+   },
+   {
+    "id": "status",
+    "title": "Reading status",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 3,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "read_status"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "pages-per-month",
+    "title": "Pages read per month",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 9,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "pages_read"
+     ],
+     "dimensions": [
+      "finished_at"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": "month",
+     "date_range": "last_12m",
+     "date_field": "finished_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "area"
+   },
+   {
+    "id": "finish-days",
+    "title": "When you finish books",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 9,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books_read"
+     ],
+     "dimensions": [
+      "finished_weekday",
+      "finished_month"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "heatmap"
+   },
+   {
+    "id": "ratings",
+    "title": "Rating distribution",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 15,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "rating"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "histogram"
+   },
+   {
+    "id": "most-read",
+    "title": "Most-read authors",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 15,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books_read"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books_read",
+       "dir": "desc"
+      }
+     ],
+     "limit": 10,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "leaderboard"
+   },
+   {
+    "id": "backlog",
+    "title": "Unread backlog by category",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 15,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "unread_books"
+     ],
+     "dimensions": [
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "unread_books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "length-vs-rating",
+    "title": "Categories: length vs rating",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 21,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "avg_pages",
+      "avg_rating",
+      "books"
+     ],
+     "dimensions": [
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 15,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "scatter"
+   },
+   {
+    "id": "insights",
+    "title": "Insights",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 21,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {
+     "kinds": [
+      "reading",
+      "streak",
+      "rating"
+     ],
+     "limit": 4
+    },
+    "type": "insight"
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000002",
+  "slug": "reading",
+  "builtin": true,
+  "position": 1,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+ },
+ {
+  "name": "Collecting & Value",
+  "icon": "gem",
+  "is_default": false,
+  "global_filter": {
+   "op": "and",
+   "children": []
+  },
+  "date_range": null,
+  "widgets": [
+   {
+    "id": "spent",
+    "title": "Spent (12 months)",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {
+     "sparkline": {
+      "dimension": "bought_at",
+      "time_grain": "month"
+     }
+    },
+    "query": {
+     "measures": [
+      "spent"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": "last_12m",
+     "date_field": "bought_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_year",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "value",
+    "title": "Collection value",
+    "description": null,
+    "layout": {
+     "x": 3,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "live_value"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "value-delta",
+    "title": "Value vs. purchase price",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "value_delta_pct"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "avg-price",
+    "title": "Average price paid",
+    "description": null,
+    "layout": {
+     "x": 9,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "avg_price"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "spend-per-month",
+    "title": "Spend per month",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 3,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "spent"
+     ],
+     "dimensions": [
+      "bought_at"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": "month",
+     "date_range": "last_12m",
+     "date_field": "bought_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": "previous_year",
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "area"
+   },
+   {
+    "id": "rarity",
+    "title": "Rarity",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 3,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "rarity"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "spend-by-shop",
+    "title": "Spend by shop",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "spent"
+     ],
+     "dimensions": [
+      "shop"
+     ],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "shop",
+        "op": "not_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "spent",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "spend-by-binding",
+    "title": "Spend by binding",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "spent"
+     ],
+     "dimensions": [
+      "binding"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "column"
+   },
+   {
+    "id": "value-by-category",
+    "title": "Value by category",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 9,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "live_value"
+     ],
+     "dimensions": [
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "live_value",
+       "dir": "desc"
+      }
+     ],
+     "limit": 12,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "treemap"
+   },
+   {
+    "id": "price",
+    "title": "Price distribution",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 15,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "price"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "histogram"
+   },
+   {
+    "id": "valuable-authors",
+    "title": "Most valuable authors",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 15,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "live_value",
+      "books"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "live_value",
+       "dir": "desc"
+      }
+     ],
+     "limit": 10,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "leaderboard"
+   },
+   {
+    "id": "signed",
+    "title": "Signed copies",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 21,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "signed"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "first-editions",
+    "title": "First editions",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 21,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "first_editions"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "rare",
+    "title": "Rare books",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 21,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "rare_books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "by-condition",
+    "title": "By condition",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 24,
+     "w": 12,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books",
+      "spent",
+      "live_value",
+      "value_delta"
+     ],
+     "dimensions": [
+      "condition"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "table"
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000003",
+  "slug": "collecting",
+  "builtin": true,
+  "position": 2,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+ },
+ {
+  "name": "Authors & Series",
+  "icon": "users",
+  "is_default": false,
+  "global_filter": {
+   "op": "and",
+   "children": []
+  },
+  "date_range": null,
+  "widgets": [
+   {
+    "id": "authors",
+    "title": "Authors",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "authors_distinct"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "series",
+    "title": "Series",
+    "description": null,
+    "layout": {
+     "x": 3,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "series_distinct"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "publishers",
+    "title": "Publishers",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "publishers_distinct"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "languages",
+    "title": "Languages",
+    "description": null,
+    "layout": {
+     "x": 9,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "languages_distinct"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "top-authors",
+    "title": "Most-collected authors",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 3,
+     "w": 6,
+     "h": 7
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 15,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "pages-by-author",
+    "title": "Pages by author",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 3,
+     "w": 6,
+     "h": 7
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "pages"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "pages",
+       "dir": "desc"
+      }
+     ],
+     "limit": 20,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "treemap"
+   },
+   {
+    "id": "biggest-series",
+    "title": "Biggest series",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 10,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "series"
+     ],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "series",
+        "op": "not_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 10,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "leaderboard"
+   },
+   {
+    "id": "series-table",
+    "title": "Series at a glance",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 10,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books",
+      "avg_rating",
+      "pages"
+     ],
+     "dimensions": [
+      "series"
+     ],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "series",
+        "op": "not_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 25,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "table"
+   },
+   {
+    "id": "publishers-top",
+    "title": "Top publishers",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 16,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "publisher"
+     ],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "publisher",
+        "op": "not_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 10,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "decade-language",
+    "title": "Decades by language",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 16,
+     "w": 8,
+     "h": 6
+    },
+    "viz": {
+     "stacked": true
+    },
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "published_decade",
+      "language"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "column"
+   },
+   {
+    "id": "authors-rating",
+    "title": "Authors: books vs rating",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 22,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books",
+      "avg_rating",
+      "pages"
+     ],
+     "dimensions": [
+      "author"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 25,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "scatter"
+   },
+   {
+    "id": "category-profile",
+    "title": "Category profile",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 22,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books",
+      "books_read"
+     ],
+     "dimensions": [
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "radar"
+   },
+   {
+    "id": "author-category",
+    "title": "Authors by category",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 28,
+     "w": 12,
+     "h": 8
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "author",
+      "category"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 120,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "pivot"
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000004",
+  "slug": "authors",
+  "builtin": true,
+  "position": 3,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+ },
+ {
+  "name": "Library Health",
+  "icon": "heart-pulse",
+  "is_default": false,
+  "global_filter": {
+   "op": "and",
+   "children": []
+  },
+  "date_range": null,
+  "widgets": [
+   {
+    "id": "no-cover",
+    "title": "Without a cover",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "has_cover",
+        "op": "eq",
+        "value": false
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "no-barcode",
+    "title": "Without a barcode",
+    "description": null,
+    "layout": {
+     "x": 3,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "has_barcode",
+        "op": "eq",
+        "value": false
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "no-pages",
+    "title": "Without a page count",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "pages",
+        "op": "is_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "no-category",
+    "title": "Without a category",
+    "description": null,
+    "layout": {
+     "x": 9,
+     "y": 0,
+     "w": 3,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "category",
+        "op": "is_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "no-summary",
+    "title": "Without a summary",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 3,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "summary",
+        "op": "is_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "no-price",
+    "title": "Without a purchase price",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 3,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "price",
+        "op": "is_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "files",
+    "title": "Digital copies",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 3,
+     "w": 4,
+     "h": 3
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "files"
+     ],
+     "dimensions": [],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "kpi"
+   },
+   {
+    "id": "cover-coverage",
+    "title": "Cover coverage",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 6,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "has_cover"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "barcode-coverage",
+    "title": "Barcode coverage",
+    "description": null,
+    "layout": {
+     "x": 4,
+     "y": 6,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "has_barcode"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "digital-coverage",
+    "title": "Digital copies",
+    "description": null,
+    "layout": {
+     "x": 8,
+     "y": 6,
+     "w": 4,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "has_file"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "donut"
+   },
+   {
+    "id": "cover-by-binding",
+    "title": "Cover coverage by binding",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 12,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {
+     "stacked": true
+    },
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "binding",
+      "has_cover"
+     ],
+     "filter": {
+      "op": "and",
+      "children": []
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [],
+     "limit": 1000,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "column"
+   },
+   {
+    "id": "no-pages-by-language",
+    "title": "Missing page counts by language",
+    "description": null,
+    "layout": {
+     "x": 6,
+     "y": 12,
+     "w": 6,
+     "h": 6
+    },
+    "viz": {},
+    "query": {
+     "measures": [
+      "books"
+     ],
+     "dimensions": [
+      "language"
+     ],
+     "filter": {
+      "op": "and",
+      "children": [
+       {
+        "field": "pages",
+        "op": "is_null",
+        "value": null
+       }
+      ]
+     },
+     "book_filters": null,
+     "time_grain": null,
+     "date_range": null,
+     "date_field": "added_at",
+     "sort": [
+      {
+       "by": "books",
+       "dir": "desc"
+      }
+     ],
+     "limit": 8,
+     "compare": null,
+     "bucket_overrides": {},
+     "gap_fill": true
+    },
+    "type": "bar"
+   },
+   {
+    "id": "health-insights",
+    "title": "Insights",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 18,
+     "w": 12,
+     "h": 6
+    },
+    "viz": {
+     "kinds": [
+      "health"
+     ],
+     "limit": 5
+    },
+    "type": "insight"
+   },
+   {
+    "id": "about",
+    "title": "About the health score",
+    "description": null,
+    "layout": {
+     "x": 0,
+     "y": 24,
+     "w": 12,
+     "h": 3
+    },
+    "viz": {
+     "markdown": "Open **Health** in the Analytics menu for the full data-quality report: every check has a one-click list of the books to fix."
+    },
+    "type": "text"
+   }
+  ],
+  "id": "00000000-0000-4000-8000-000000000005",
+  "slug": "health",
+  "builtin": true,
+  "position": 4,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+ }
+]

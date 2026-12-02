@@ -15,27 +15,41 @@ import {
   analyticsQuerySchema,
   dashboardSchema,
   dashboardsSchema,
+  emptyGroup,
   goalsSchema,
   healthReportSchema,
   insightsSchema,
   type AnalyticsQuery,
   type DashboardInput,
+  type DateRange,
   type FilterGroup,
   type GoalsInput,
 } from "./schemas/analytics"
+import { Limiter } from "./limiter"
 
 /** Drill-down: `POST /analytics/books` returns the usual page of BookSummary. */
 export const analyticsBooksSchema = pageSchema(bookSummarySchema)
 
+/** Dashboards fire a dozen queries at once; keep a handful in flight so the page stays responsive. */
+const queryLimiter = new Limiter(4)
+
+export interface BooksRequest {
+  filter: FilterGroup
+  date_range?: DateRange | null
+  date_field?: string
+  sort?: string
+  limit: number
+  offset: number
+}
+
 export const analyticsApi = {
   catalog: (signal?: AbortSignal) => api.get("/analytics/catalog", { schema: analyticsCatalogSchema, signal }),
   query: (query: AnalyticsQuery, signal?: AbortSignal) =>
-    api.post("/analytics/query", analyticsQuerySchema.parse(query), { schema: analyticsQueryResultSchema, signal }),
-  books: (filter: FilterGroup, paging: { limit: number; offset: number }, signal?: AbortSignal) =>
-    api.post("/analytics/books", { filter, ...paging }, { schema: analyticsBooksSchema, signal }),
-  insights: (signal?: AbortSignal) => api.get("/analytics/insights", { schema: insightsSchema, signal }),
+    queryLimiter.run(() => api.post("/analytics/query", analyticsQuerySchema.parse(query), { schema: analyticsQueryResultSchema, signal }), signal),
+  books: (request: BooksRequest, signal?: AbortSignal) => api.post("/analytics/books", request, { schema: analyticsBooksSchema, signal }),
+  insights: (limit: number, signal?: AbortSignal) => api.get("/analytics/insights", { schema: insightsSchema, query: { limit }, signal }),
   health: (signal?: AbortSignal) => api.get("/analytics/health", { schema: healthReportSchema, signal }),
-  goals: () => api.get("/analytics/goals", { schema: goalsSchema }),
+  goals: (signal?: AbortSignal) => api.get("/analytics/goals", { schema: goalsSchema, signal }),
   putGoals: (goals: GoalsInput) => api.put("/analytics/goals", goals, { schema: goalsSchema }),
 }
 
@@ -45,6 +59,8 @@ export const dashboardsApi = {
   create: (input: DashboardInput) => api.post("/dashboards", input, { schema: dashboardSchema }),
   update: (id: string, input: DashboardInput) => api.put(`/dashboards/${encodeURIComponent(id)}`, input, { schema: dashboardSchema }),
   remove: (id: string) => api.delete(`/dashboards/${encodeURIComponent(id)}`),
+  reorder: (ids: string[]) => api.put("/dashboards/order", { ids }, { schema: dashboardsSchema }),
+  restoreDefaults: () => api.post("/dashboards/restore-defaults", {}, { schema: dashboardsSchema }),
 }
 
 const STALE = 60_000
@@ -59,21 +75,24 @@ export const useAnalyticsQuery = (query: AnalyticsQuery, options: { enabled?: bo
     queryFn: ({ signal }) => analyticsApi.query(query, signal),
     placeholderData: keepPreviousData,
     staleTime: STALE,
+    retry: (count, error) => count < 1 && !("status" in error && typeof error.status === "number" && error.status < 500),
     enabled: options.enabled ?? (query.measures?.length ?? 0) + (query.dimensions?.length ?? 0) > 0,
   })
 
 /** Drill-down: books matching a filter (click a chart mark). */
-export const useAnalyticsBooks = (filter: FilterGroup | null, paging = { limit: 50, offset: 0 }) =>
+export const useAnalyticsBooks = (request: Omit<BooksRequest, "limit" | "offset"> | null, paging = { limit: 50, offset: 0 }) =>
   useQuery({
-    queryKey: qk.analytics.books(filter ?? { op: "and", children: [] }, paging),
-    queryFn: ({ signal }) => analyticsApi.books(filter ?? { op: "and", children: [] }, paging, signal),
-    enabled: filter !== null,
+    queryKey: qk.analytics.books(request ?? { filter: emptyGroup() }, paging),
+    queryFn: ({ signal }) => analyticsApi.books({ ...(request as Omit<BooksRequest, "limit" | "offset">), ...paging }, signal),
+    enabled: request !== null,
+    placeholderData: keepPreviousData,
     staleTime: STALE,
   })
 
-export const useInsights = () => useQuery({ queryKey: qk.analytics.insights, queryFn: ({ signal }) => analyticsApi.insights(signal), staleTime: 5 * 60_000 })
+export const useInsights = (limit = 12) =>
+  useQuery({ queryKey: qk.analytics.insights(limit), queryFn: ({ signal }) => analyticsApi.insights(limit, signal), staleTime: 5 * 60_000 })
 export const useAnalyticsHealth = () => useQuery({ queryKey: qk.analytics.health, queryFn: ({ signal }) => analyticsApi.health(signal), staleTime: STALE })
-export const useGoals = () => useQuery({ queryKey: qk.analytics.goals, queryFn: analyticsApi.goals })
+export const useGoals = () => useQuery({ queryKey: qk.analytics.goals, queryFn: ({ signal }) => analyticsApi.goals(signal) })
 
 export function useSaveGoals() {
   const qc = useQueryClient()
@@ -93,11 +112,24 @@ export function useUpdateDashboard() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: DashboardInput }) => dashboardsApi.update(id, input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.dashboards.all }),
+    onSuccess: (saved) => {
+      qc.setQueryData(qk.dashboards.detail(saved.id), saved)
+      qc.invalidateQueries({ queryKey: qk.dashboards.all })
+    },
   })
 }
 
 export function useDeleteDashboard() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: dashboardsApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: qk.dashboards.all }) })
+}
+
+export function useReorderDashboards() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: dashboardsApi.reorder, onSuccess: (list) => qc.setQueryData(qk.dashboards.all, list) })
+}
+
+export function useRestoreDashboards() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: dashboardsApi.restoreDefaults, onSuccess: () => qc.invalidateQueries({ queryKey: qk.dashboards.all }) })
 }

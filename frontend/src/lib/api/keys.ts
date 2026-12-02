@@ -1,5 +1,5 @@
 import type { BookFilters } from "@/lib/filters/codec"
-import type { AnalyticsQuery, FilterGroup } from "./schemas/analytics"
+import type { AnalyticsQuery } from "./schemas/analytics"
 
 /** Query-key factory: the only place keys are spelled. Invalidate by prefix. */
 export const qk = {
@@ -18,8 +18,8 @@ export const qk = {
     catalog: ["analytics", "catalog"] as const,
     /** TanStack hashes keys structurally, so equal queries share one cache entry. */
     query: (query: AnalyticsQuery) => ["analytics", "query", query] as const,
-    books: (filter: FilterGroup, paging: { limit: number; offset: number }) => ["analytics", "books", filter, paging] as const,
-    insights: ["analytics", "insights"] as const,
+    books: (request: object, paging: { limit: number; offset: number }) => ["analytics", "books", request, paging] as const,
+    insights: (limit: number) => ["analytics", "insights", limit] as const,
     health: ["analytics", "health"] as const,
     goals: ["analytics", "goals"] as const,
   },

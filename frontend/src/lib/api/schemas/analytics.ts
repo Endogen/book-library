@@ -1,11 +1,8 @@
 import { z } from "zod"
 
 /**
- * Analytics platform contract (ARCHITECTURE section 5 "Analytics platform", 8b).
- *
- * ASSUMPTIONS (the spec leaves these shapes open; reconcile with OpenAPI once the engine ships):
- * - `FilterGroup` is `{ op: "and" | "or", children: (FilterCondition | FilterGroup)[] }`.
- * - Insight / health / goals payloads are parsed loosely: unknown fields are kept, optional ones default.
+ * Analytics platform contract: the wire shapes of `backend/src/booklib/schemas/analytics.py` and
+ * `schemas/dashboards.py` (ARCHITECTURE section 10 "Analytics platform as built").
  *
  * Keep this file free of imports other than `zod`: the mock server runs it directly under Node
  * (no bundler), where extensionless relative imports do not resolve.
@@ -17,24 +14,52 @@ export const measureSchema = z.looseObject({
   key: z.string(),
   label: z.string(),
   description: z.string().default(""),
-  unit: z.string().nullable().default(null),
-  format: z.string().nullable().default(null),
-  requires: z.array(z.string()).optional(),
+  unit: z.string().default(""),
+  format: z.string().default("integer"),
+  additive: z.boolean().default(false),
+  polarity: z.enum(["up", "down", "neutral"]).default("neutral"),
+  requires: z.array(z.string()).default([]),
 })
 export type Measure = z.infer<typeof measureSchema>
 
 export const DIMENSION_TYPES = ["categorical", "numeric", "temporal", "multi_value"] as const
+export type DimensionType = (typeof DIMENSION_TYPES)[number]
+
 export const dimensionSchema = z.looseObject({
   key: z.string(),
   label: z.string(),
+  description: z.string().default(""),
   type: z.enum(DIMENSION_TYPES),
-  buckets: z.unknown().optional(),
+  value_kind: z.string().default("text"),
+  filter_ops: z.array(z.string()).default([]),
+  values: z.array(z.string()).nullish(),
+  buckets: z.record(z.string(), z.unknown()).nullish(),
+  time_grains: z.array(z.string()).nullish(),
+  natural_order: z.boolean().default(false),
 })
 export type Dimension = z.infer<typeof dimensionSchema>
 
-export const analyticsCatalogSchema = z.object({
+/** Filter-only field (searchable, not groupable). */
+export const fieldInfoSchema = z.looseObject({
+  key: z.string(),
+  label: z.string(),
+  description: z.string().default(""),
+  value_kind: z.string().default("text"),
+  filter_ops: z.array(z.string()).default([]),
+  values: z.array(z.string()).nullish(),
+})
+export type FieldInfo = z.infer<typeof fieldInfoSchema>
+
+export const analyticsCatalogSchema = z.looseObject({
   measures: z.array(measureSchema),
   dimensions: z.array(dimensionSchema),
+  fields: z.array(fieldInfoSchema).default([]),
+  filter_ops: z.array(z.string()).default([]),
+  time_grains: z.array(z.string()).default([]),
+  date_presets: z.array(z.string()).default([]),
+  compare_modes: z.array(z.string()).default([]),
+  limits: z.record(z.string(), z.number()).default({}),
+  widget_types: z.record(z.string(), z.unknown()).default({}),
 })
 export type AnalyticsCatalog = z.infer<typeof analyticsCatalogSchema>
 
@@ -69,79 +94,121 @@ export const emptyGroup = (): FilterGroup => ({ op: "and", children: [] })
 /* -------------------------------------------------------------------- query */
 
 export const TIME_GRAINS = ["day", "week", "month", "quarter", "year"] as const
-export const DATE_PRESETS = ["last_30d", "ytd", "last_12m", "all"] as const
+export type TimeGrain = (typeof TIME_GRAINS)[number]
+export const DATE_PRESETS = ["last_30d", "last_90d", "last_12m", "ytd", "all"] as const
+export type DatePreset = (typeof DATE_PRESETS)[number]
 export const COMPARE_MODES = ["previous_period", "previous_year"] as const
+export type CompareMode = (typeof COMPARE_MODES)[number]
 
-export const dateRangeSchema = z.union([z.enum(DATE_PRESETS), z.object({ from: z.string(), to: z.string() })])
+export const dateWindowSchema = z.object({ from: z.string(), to: z.string() })
+export const dateRangeSchema = z.union([z.enum(DATE_PRESETS), dateWindowSchema])
 export type DateRange = z.infer<typeof dateRangeSchema>
 
+export const bucketOverrideSchema = z.union([z.object({ size: z.number().positive() }), z.object({ edges: z.array(z.number()).min(2) })])
+export type BucketOverride = z.infer<typeof bucketOverrideSchema>
+
+export const sortSpecSchema = z.object({ by: z.string(), dir: z.enum(["asc", "desc"]).nullish() })
+export type SortSpec = z.infer<typeof sortSpecSchema>
+
 export const analyticsQuerySchema = z.object({
-  measures: z.array(z.string()).default([]),
+  measures: z.array(z.string()).default(["books"]),
   dimensions: z.array(z.string()).default([]),
   filter: filterGroupSchema.default(emptyGroup),
-  time_grain: z.enum(TIME_GRAINS).optional(),
-  date_range: dateRangeSchema.optional(),
-  sort: z.array(z.object({ by: z.string(), dir: z.enum(["asc", "desc"]).default("desc") })).optional(),
-  limit: z.number().int().positive().optional(),
-  compare: z.enum(COMPARE_MODES).optional(),
-  bucket_overrides: z.record(z.string(), z.unknown()).optional(),
+  time_grain: z.enum(TIME_GRAINS).nullish(),
+  date_range: dateRangeSchema.nullish(),
+  date_field: z.string().optional(),
+  sort: z.array(sortSpecSchema).default([]),
+  limit: z.number().int().positive().max(1000).optional(),
+  compare: z.enum(COMPARE_MODES).nullish(),
+  bucket_overrides: z.record(z.string(), bucketOverrideSchema).default({}),
+  gap_fill: z.boolean().optional(),
 })
 /** Input form: what callers write (defaults optional). */
 export type AnalyticsQuery = z.input<typeof analyticsQuerySchema>
+/** Output form: every default filled in (what a stored widget carries). */
+export type ResolvedQuery = z.output<typeof analyticsQuerySchema>
 
 const rowSchema = z.record(z.string(), z.unknown())
-const totalsSchema = z.record(z.string(), z.unknown())
+export type ResultRow = z.infer<typeof rowSchema>
 
-export const analyticsColumnSchema = z.union([
-  z.string(),
-  z.looseObject({ key: z.string(), label: z.string().optional(), kind: z.string().optional() }),
-])
+export const columnSchema = z.looseObject({
+  key: z.string(),
+  label: z.string().default(""),
+  kind: z.enum(["dimension", "measure"]),
+  type: z.string().default(""),
+  unit: z.string().nullish(),
+  format: z.string().nullish(),
+  grain: z.string().nullish(),
+})
+export type ResultColumn = z.infer<typeof columnSchema>
+
+const resolvedRangeSchema = z.object({ field: z.string(), from: z.string(), to: z.string() })
+export type ResolvedRange = z.infer<typeof resolvedRangeSchema>
+
+export const deltaSchema = z.object({ abs: z.number().nullable(), pct: z.number().nullable() })
+export type Delta = z.infer<typeof deltaSchema>
 
 export const analyticsQueryResultSchema = z.object({
-  columns: z.array(analyticsColumnSchema).default([]),
+  columns: z.array(columnSchema).default([]),
   rows: z.array(rowSchema).default([]),
-  totals: totalsSchema.default({}),
+  drill: z.array(filterGroupSchema).default([]),
+  totals: z.record(z.string(), z.unknown()).default({}),
   comparison: z
     .object({
+      range: resolvedRangeSchema,
       rows: z.array(rowSchema).default([]),
-      totals: totalsSchema.default({}),
-      delta: z.record(z.string(), z.unknown()).default({}),
+      totals: z.record(z.string(), z.unknown()).default({}),
+      delta: z.record(z.string(), deltaSchema).default({}),
     })
     .nullish(),
   meta: z
-    .object({ row_count: z.number(), truncated: z.boolean(), sql_ms: z.number() })
-    .partial()
-    .default({}),
+    .object({
+      row_count: z.number().default(0),
+      truncated: z.boolean().default(false),
+      limit: z.number().optional(),
+      elapsed_ms: z.number().default(0),
+      sql_ms: z.number().default(0),
+      cached: z.boolean().default(false),
+      time_grain: z.string().nullish(),
+      date_range: resolvedRangeSchema.nullish(),
+    })
+    .default({ row_count: 0, truncated: false, elapsed_ms: 0, sql_ms: 0, cached: false }),
 })
 export type AnalyticsQueryResult = z.infer<typeof analyticsQueryResultSchema>
 
-/** Column key of a result column, whichever form the engine used. */
-export const columnKey = (col: z.infer<typeof analyticsColumnSchema>): string => (typeof col === "string" ? col : col.key)
-
 /* ----------------------------------------------------------------- insights */
 
+export const INSIGHT_SEVERITIES = ["info", "positive", "attention", "warning"] as const
+export type InsightSeverity = (typeof INSIGHT_SEVERITIES)[number]
+
 export const insightSchema = z.looseObject({
-  id: z.string().optional(),
-  kind: z.string().optional(),
+  id: z.string(),
+  kind: z.string().default(""),
   title: z.string(),
-  body: z.string().default(""),
+  text: z.string().default(""),
   value: z.union([z.number(), z.string()]).nullish(),
-  tone: z.enum(["neutral", "positive", "negative", "attention"]).default("neutral"),
-  rank: z.number().optional(),
+  severity: z.enum(INSIGHT_SEVERITIES).default("info"),
+  priority: z.number().default(0),
   filter: filterGroupSchema.nullish(),
+  spark: z.array(z.number()).nullish(),
 })
 export type Insight = z.infer<typeof insightSchema>
-export const insightsSchema = z.union([z.array(insightSchema), z.object({ items: z.array(insightSchema) }).transform((v) => v.items)])
+export const insightsSchema = z.object({ items: z.array(insightSchema).default([]), total_books: z.number().default(0) })
+export type InsightsResponse = z.infer<typeof insightsSchema>
 
 /* ------------------------------------------------------------------- health */
+
+export const HEALTH_SEVERITIES = ["info", "warning", "critical"] as const
+export type HealthSeverity = (typeof HEALTH_SEVERITIES)[number]
 
 export const healthCheckSchema = z.looseObject({
   key: z.string(),
   label: z.string(),
-  count: z.number(),
   description: z.string().default(""),
-  severity: z.enum(["info", "warning", "critical"]).default("info"),
+  count: z.number(),
+  severity: z.enum(HEALTH_SEVERITIES).default("info"),
   filter: filterGroupSchema.nullish(),
+  examples: z.array(z.string()).default([]),
 })
 export type HealthCheck = z.infer<typeof healthCheckSchema>
 
@@ -154,18 +221,36 @@ export type HealthReport = z.infer<typeof healthReportSchema>
 
 /* -------------------------------------------------------------------- goals */
 
-export const goalsSchema = z.looseObject({
-  year: z.number().optional(),
-  reading_target: z.number().nullish(),
-  reading_done: z.number().default(0),
-  buying_target: z.number().nullish(),
-  buying_done: z.number().default(0),
+export const GOAL_STATUSES = ["done", "ahead", "on_track", "behind", "missed", "upcoming"] as const
+export type GoalStatus = (typeof GOAL_STATUSES)[number]
+
+export const goalProgressSchema = z.object({
+  target: z.number(),
+  done: z.number(),
+  pct: z.number(),
+  expected_by_now: z.number(),
+  projected: z.number().nullable(),
+  status: z.enum(GOAL_STATUSES),
+  on_track: z.boolean(),
+})
+export type GoalProgress = z.infer<typeof goalProgressSchema>
+
+export const goalsSchema = z.object({
+  year: z.number(),
+  reading_target: z.number().nullable(),
+  buying_target: z.number().nullable(),
+  buying_budget: z.number().nullable(),
+  reading: goalProgressSchema.nullable(),
+  buying_count: goalProgressSchema.nullable(),
+  buying_spend: goalProgressSchema.nullable(),
 })
 export type Goals = z.infer<typeof goalsSchema>
+
+/** Partial update: omitted keeps, `null` clears. */
 export const goalsInputSchema = z.object({
-  year: z.number().optional(),
-  reading_target: z.number().nullable().optional(),
-  buying_target: z.number().nullable().optional(),
+  reading_target: z.number().int().positive().nullable().optional(),
+  buying_target: z.number().int().positive().nullable().optional(),
+  buying_budget: z.number().positive().nullable().optional(),
 })
 export type GoalsInput = z.infer<typeof goalsInputSchema>
 
@@ -177,18 +262,28 @@ export const WIDGET_TYPES = [
 ] as const
 export type WidgetType = (typeof WIDGET_TYPES)[number]
 
+/** Widgets without a query: they render from `viz` alone. */
+export const QUERYLESS_WIDGETS: readonly WidgetType[] = ["insight", "text"]
+
+export const layoutSchema = z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int() })
+export type Layout = z.infer<typeof layoutSchema>
+
 export const widgetSchema = z.looseObject({
   id: z.string(),
   type: z.enum(WIDGET_TYPES),
   title: z.string().default(""),
+  description: z.string().nullish(),
   query: analyticsQuerySchema.optional(),
   viz: z.record(z.string(), z.unknown()).default({}),
-  layout: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
+  layout: layoutSchema,
 })
 export type Widget = z.infer<typeof widgetSchema>
 
 export const dashboardSchema = z.looseObject({
   id: z.string(),
+  slug: z.string().nullish(),
+  builtin: z.boolean().default(false),
+  position: z.number().default(0),
   name: z.string(),
   icon: z.string().nullish(),
   is_default: z.boolean().default(false),
@@ -199,6 +294,32 @@ export const dashboardSchema = z.looseObject({
 export type Dashboard = z.infer<typeof dashboardSchema>
 export const dashboardsSchema = z.array(dashboardSchema)
 
-/** Body for creating/updating a dashboard (`id` assigned by the server on create). */
-export const dashboardInputSchema = dashboardSchema.omit({ id: true }).partial({ is_default: true, global_filter: true })
-export type DashboardInput = z.input<typeof dashboardInputSchema>
+/** Body of `POST /dashboards` and `PUT /dashboards/{id}` (full replace). */
+export interface DashboardInput {
+  name: string
+  icon?: string | null
+  is_default?: boolean
+  global_filter?: FilterGroup
+  date_range?: DateRange | null
+  widgets: Widget[]
+}
+
+/** Strips server-only fields so a stored dashboard can be sent back as a full replace. */
+export function toDashboardInput(d: Pick<Dashboard, "name" | "icon" | "is_default" | "global_filter" | "date_range" | "widgets">): DashboardInput {
+  return {
+    name: d.name,
+    icon: d.icon ?? null,
+    is_default: d.is_default,
+    global_filter: d.global_filter,
+    date_range: d.date_range ?? null,
+    widgets: d.widgets.map(toWidgetInput),
+  }
+}
+
+/** The backend forbids unknown widget keys; `viz`/`query` pass through, extras are dropped. */
+export function toWidgetInput(w: Widget): Widget {
+  const base = { id: w.id, type: w.type, title: w.title, description: w.description ?? null, viz: w.viz, layout: w.layout }
+  return (w.query ? { ...base, query: w.query } : base) as Widget
+}
+
+export const dashboardOrderSchema = z.array(dashboardSchema)

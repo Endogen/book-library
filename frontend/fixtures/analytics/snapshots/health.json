@@ -1,0 +1,250 @@
+{
+ "total_books": 64,
+ "score": 100,
+ "checks": [
+  {
+   "key": "duplicates",
+   "label": "Probable duplicates",
+   "description": "Books sharing a normalised title and first author with another book",
+   "count": 0,
+   "severity": "critical",
+   "filter": null,
+   "examples": []
+  },
+  {
+   "key": "invalid_barcode",
+   "label": "Invalid barcode checksum",
+   "description": "Barcodes whose check digit does not match",
+   "count": 0,
+   "severity": "critical",
+   "filter": null,
+   "examples": []
+  },
+  {
+   "key": "barcode_clash",
+   "label": "Near-identical barcodes",
+   "description": "Barcodes that differ by one digit or a swap, or books sharing an ISBN-10",
+   "count": 0,
+   "severity": "warning",
+   "filter": null,
+   "examples": []
+  },
+  {
+   "key": "author_spelling",
+   "label": "Inconsistent author spellings",
+   "description": "Books by authors written in more than one way",
+   "count": 0,
+   "severity": "warning",
+   "filter": null,
+   "examples": []
+  },
+  {
+   "key": "missing_cover",
+   "label": "Missing cover",
+   "description": "Books without a cover image",
+   "count": 0,
+   "severity": "warning",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "has_cover",
+      "op": "eq",
+      "value": false
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_barcode",
+   "label": "Missing barcode",
+   "description": "Books without an ISBN/EAN barcode",
+   "count": 0,
+   "severity": "warning",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "has_barcode",
+      "op": "eq",
+      "value": false
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_pages",
+   "label": "Missing page count",
+   "description": "Books without a page count",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "pages",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_category",
+   "label": "No category",
+   "description": "Books that are not in any category",
+   "count": 0,
+   "severity": "warning",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "category",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_language",
+   "label": "Missing language",
+   "description": "Books without a language",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "language",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_summary",
+   "label": "Missing summary",
+   "description": "Books without a summary",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "summary",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_price",
+   "label": "Missing purchase price",
+   "description": "Books without a purchase price",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "price",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_publisher",
+   "label": "Missing publisher",
+   "description": "Books without a publisher",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "publisher",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "missing_published",
+   "label": "Missing publication date",
+   "description": "Books without a publication year",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "published_year",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "unrated_read",
+   "label": "Read but unrated",
+   "description": "Books marked as read that have no rating",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "read_status",
+      "op": "eq",
+      "value": "read"
+     },
+     {
+      "field": "rating",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  },
+  {
+   "key": "series_without_index",
+   "label": "Series without volume number",
+   "description": "Books in a series that have no series index",
+   "count": 0,
+   "severity": "info",
+   "filter": {
+    "op": "and",
+    "children": [
+     {
+      "field": "series",
+      "op": "not_null",
+      "value": null
+     },
+     {
+      "field": "series_index",
+      "op": "is_null",
+      "value": null
+     }
+    ]
+   },
+   "examples": []
+  }
+ ]
+}

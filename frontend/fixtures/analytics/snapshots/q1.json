@@ -1,0 +1,313 @@
+{
+ "columns": [
+  {
+   "key": "added_at",
+   "label": "Added",
+   "kind": "dimension",
+   "type": "temporal",
+   "unit": null,
+   "format": null,
+   "grain": "month"
+  },
+  {
+   "key": "books",
+   "label": "Books",
+   "kind": "measure",
+   "type": "number",
+   "unit": "books",
+   "format": "integer",
+   "grain": null
+  }
+ ],
+ "rows": [
+  {
+   "added_at": "2026-01-01",
+   "books": 2
+  },
+  {
+   "added_at": "2026-02-01",
+   "books": 0
+  },
+  {
+   "added_at": "2026-03-01",
+   "books": 0
+  },
+  {
+   "added_at": "2026-04-01",
+   "books": 0
+  },
+  {
+   "added_at": "2026-05-01",
+   "books": 1
+  },
+  {
+   "added_at": "2026-06-01",
+   "books": 2
+  },
+  {
+   "added_at": "2026-07-01",
+   "books": 3
+  },
+  {
+   "added_at": "2026-08-01",
+   "books": 1
+  },
+  {
+   "added_at": "2026-09-01",
+   "books": 2
+  },
+  {
+   "added_at": "2026-10-01",
+   "books": 3
+  },
+  {
+   "added_at": "2026-11-01",
+   "books": 0
+  },
+  {
+   "added_at": "2026-12-01",
+   "books": 0
+  }
+ ],
+ "drill": [
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-01-01",
+      "2026-01-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-02-01",
+      "2026-02-28"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-03-01",
+      "2026-03-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-04-01",
+      "2026-04-30"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-05-01",
+      "2026-05-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-06-01",
+      "2026-06-30"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-07-01",
+      "2026-07-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-08-01",
+      "2026-08-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-09-01",
+      "2026-09-30"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-10-01",
+      "2026-10-31"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-11-01",
+      "2026-11-30"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "and",
+   "children": [
+    {
+     "field": "added_at",
+     "op": "between",
+     "value": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  }
+ ],
+ "totals": {
+  "books": 14
+ },
+ "comparison": {
+  "range": {
+   "field": "added_at",
+   "from": "2025-01-01",
+   "to": "2025-12-02"
+  },
+  "rows": [
+   {
+    "added_at": "2025-01-01",
+    "books": 1
+   },
+   {
+    "added_at": "2025-02-01",
+    "books": 0
+   },
+   {
+    "added_at": "2025-03-01",
+    "books": 1
+   },
+   {
+    "added_at": "2025-04-01",
+    "books": 3
+   },
+   {
+    "added_at": "2025-05-01",
+    "books": 4
+   },
+   {
+    "added_at": "2025-06-01",
+    "books": 1
+   },
+   {
+    "added_at": "2025-07-01",
+    "books": 2
+   },
+   {
+    "added_at": "2025-08-01",
+    "books": 2
+   },
+   {
+    "added_at": "2025-09-01",
+    "books": 2
+   },
+   {
+    "added_at": "2025-10-01",
+    "books": 0
+   },
+   {
+    "added_at": "2025-11-01",
+    "books": 1
+   },
+   {
+    "added_at": "2025-12-01",
+    "books": 0
+   }
+  ],
+  "totals": {
+   "books": 17
+  },
+  "delta": {
+   "books": {
+    "abs": -3.0,
+    "pct": -17.65
+   }
+  }
+ },
+ "meta": {
+  "row_count": 12,
+  "truncated": false,
+  "limit": 1000,
+  "elapsed_ms": 6.39,
+  "sql_ms": 4.7,
+  "cached": false,
+  "time_grain": "month",
+  "date_range": {
+   "field": "added_at",
+   "from": "2026-01-01",
+   "to": "2026-12-02"
+  }
+ }
+}
