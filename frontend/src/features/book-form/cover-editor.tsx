@@ -84,7 +84,7 @@ export function CoverEditor({ blob, open, onOpenChange, onApply }: CoverEditorPr
         onOpenChange(next)
       }}
     >
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto overflow-x-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="font-display">Straighten and crop the cover</DialogTitle>
           <DialogDescription>Rotate the picture and cut it to a cover shape. The original file stays untouched until you save.</DialogDescription>

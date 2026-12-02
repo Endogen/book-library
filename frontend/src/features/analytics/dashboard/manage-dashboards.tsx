@@ -176,7 +176,7 @@ export function ManageDashboards({ onNavigate }: { onNavigate?: () => void }) {
         <DialogTrigger render={<Button variant="ghost" size="sm" className="mt-1 ml-1 justify-start text-muted-foreground touch:min-h-11" />}>
           <Settings2 aria-hidden="true" /> Manage dashboards
         </DialogTrigger>
-        <DialogContent className="max-h-[88dvh] gap-3 overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[88dvh] gap-3 overflow-y-auto overflow-x-hidden sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display">Manage dashboards</DialogTitle>
             <DialogDescription>Reorder the rail, copy a dashboard, or start a new one from a template.</DialogDescription>

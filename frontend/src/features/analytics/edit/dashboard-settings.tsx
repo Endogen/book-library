@@ -24,7 +24,7 @@ export function DashboardSettings({ dashboard, catalog, onFilter, onRange }: Pro
       <DialogTrigger render={<Button variant="outline" size="sm" />}>
         <SlidersHorizontal aria-hidden="true" /> Dashboard settings
       </DialogTrigger>
-      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto overflow-x-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="font-display">Dashboard settings</DialogTitle>
           <DialogDescription>These apply to every widget on “{dashboard.name}”. Viewers can narrow further with the filter bar, but not remove them.</DialogDescription>

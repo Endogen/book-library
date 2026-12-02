@@ -297,3 +297,26 @@ Short entry per work unit: what, why, how proven. Newest last.
   getUserMedia to ZXing chain, not optics. A cover imported from a provider URL was only exercised against the mock (the DNB hit had no cover).
 - **Open**: no component-level tests for the scanner view and compare panel (covered by e2e instead); Open Library timed out at 8 s from this machine, so a
   slow provider makes the first result wait for it.
+
+### Page chrome: scrollbar, popup flicker, preview entrance
+- **What**: (1) `html { scrollbar-gutter: stable }`: the layout width no longer depends on whether a page scrolls. (2) A square brass scrollbar for the whole app
+  (`globals.css`, "SCROLLBARS"): 12px, hairline track, brass thumb, `brass-text` on hover, darker/lighter again while dragged, light and dark through the tokens;
+  `::-webkit-scrollbar*` for Blink/WebKit with a fine pointer, `scrollbar-color` for Firefox (behind `@supports not selector(::-webkit-scrollbar)`) and for touch
+  (colour only, native overlay bars kept). The command palette and combobox lists no longer hide their bar; `ScrollArea`'s thumb is square brass too.
+  (3) Popup flicker: `DialogOverlay` and `DialogContent` now exit on the same 150 ms clock and hold their last frame (`data-closed:fill-mode-forwards`, also added to
+  alert dialog, popover, dropdown, select, combobox, context menu, menubar, hover card and tooltip). The book preview closes in two steps (play the exit, then update
+  the URL). (4) The preview's horizontal bar: the scrolling dialog (and the drawer body) clip `overflow-x`.
+- **Why (root causes)**: (1) the root scrollbar steals ~15px only on tall pages, so the centred top bar moved 7.5px between `/` (1265px wide) and `/settings` (1280px).
+  base-ui's scroll lock already switches to `scrollbar-gutter: stable` while a modal is open, so locking never shifted the page and there are no padding-right hacks to
+  neutralise; the gutter is now simply always on. (3) The overlay faded out in 100 ms but the dialog in 150 ms, and a CSS animation without `fill-mode` snaps back to its
+  base style when it ends: base-ui keeps both mounted until the slower one finishes, so the backdrop (dim plus blur) went 0.02 to 1.0 opacity for about 70 ms before
+  disappearing. That is the flash on Manage dashboards and every other `Dialog`. The preview was worse: the host unmounted it when the URL lost `?book=`, so it vanished in
+  one frame after a 130 ms main-thread stall (route change re-rendering the list). (4) `PreviewBody` slides in 28px with a transform inside a `overflow-y-auto` box, which
+  computes `overflow-x: auto`; transformed children count as scrollable overflow, so a 15px horizontal bar showed for about 280 ms (scrollWidth 788 vs clientWidth 766).
+- **Proof**: `e2e/chrome-layout.spec.ts` on desktop, iPad (WebKit) and Pixel 7, using a per-frame rAF probe (`e2e/support/frame-probe.ts`): top bar x/width identical on `/`,
+  `/analytics`, `/settings`, `/data`, `/add` and with the same page tall and short; zero drift across open and close of a modal; no padding/width hack left on body;
+  overlay opacity never rises while closing and an exit is visible; no horizontal bar or document overflow in the first 700 ms of the preview, Manage dashboards, delete
+  confirm, command palette, token dialog, owner menu. A pixel test reads the real scrollbar from a screenshot: thumb is exactly the `--brass` colour in both themes and its
+  corner columns are as tall as its middle (square). Before the fix: header 1265 vs 1280, overlay 0.075 to 1, 15px bars; after: 0 / none / none.
+- **Not verified**: Firefox and Safari desktop scrollbars (no engine here; the Firefox path is the standard `scrollbar-color`, the Safari path the same pseudo-elements as Blink).
+  Headless Chromium hides scrollbars by default; the spec turns them back on.

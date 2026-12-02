@@ -20,6 +20,7 @@
 /.next-*/
 /.live-e2e/
 /test-results/
+/test-results-*/
 /playwright-report/
 /out/
 
