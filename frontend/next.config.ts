@@ -1,9 +1,22 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from "next"
+
+/** Where /api/* and /mcp/* are proxied to. Server-side only. */
+const BACKEND = (process.env.BOOKLIB_BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "")
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // Camera is needed for barcode scanning / cover photos; everything else stays off.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+]
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // The backend serves /mcp/ with a trailing slash; do not let Next strip it.
+  skipTrailingSlashRedirect: true,
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +25,24 @@ const nextConfig: NextConfig = {
       },
     },
   },
-};
+  images: {
+    // Covers are served (and thumbnailed) by the backend image route; next/image may also wrap them.
+    localPatterns: [{ pathname: "/api/v1/images/**" }, { pathname: "/**" }],
+    formats: ["image/avif", "image/webp"],
+  },
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },
+      { source: "/mcp/:path*", destination: `${BACKEND}/mcp/:path*` },
+    ]
+  },
+  async redirects() {
+    // The analytics platform replaced the fixed stats page.
+    return [{ source: "/stats", destination: "/analytics", permanent: false }]
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }]
+  },
+}
 
-export default nextConfig;
+export default nextConfig
