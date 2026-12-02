@@ -8,16 +8,16 @@
  * strings are sent as-is (the backend rejects unknown params with 422).
  */
 import { describe, expect, it } from "vitest"
+import { buildQuery, type QueryParams } from "./client"
 import { emptyFilters, parseFilters, toApiQuery } from "@/lib/filters/codec"
 import { bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema } from "./schemas"
 
 const BASE = process.env.BOOKLIB_LIVE_URL?.replace(/\/$/, "")
 const PASSWORD = process.env.BOOKLIB_LIVE_PASSWORD ?? "codex-dev-password"
 
-async function get(path: string, query: Record<string, string | number | boolean | string[]> = {}, cookie?: string) {
-  const url = new URL(`${BASE}/api/v1${path}`)
-  for (const [k, v] of Object.entries(query)) for (const item of Array.isArray(v) ? v : [v]) url.searchParams.append(k, String(item))
-  const res = await fetch(url, { headers: cookie ? { cookie } : {} })
+async function get(path: string, query: QueryParams = {}, cookie?: string) {
+  const qs = buildQuery(query)
+  const res = await fetch(`${BASE}/api/v1${path}${qs ? `?${qs}` : ""}`, { headers: cookie ? { cookie } : {} })
   return { status: res.status, body: (await res.json().catch(() => null)) as unknown }
 }
 
@@ -33,7 +33,7 @@ describe.skipIf(!BASE)("live backend contract", () => {
   it("accepts every filter the codec can emit", async () => {
     const url = "q=war&author=Leo+Tolstoy&tag=classic&category=Fiction&rarity=rare&rarity=common&condition=good&read_status=read&binding=hardcover&language=en&has_file=true&signed=true&first_edition=true&rating_min=2&pages_min=10&pages_max=2000&year_min=1800&year_max=2030&price_min=0&price_max=500&sort=-rating"
     const query = toApiQuery(parseFilters(new URLSearchParams(url)), { limit: 20, offset: 0 })
-    const { status, body } = await get("/books", query as Record<string, string | number | boolean | string[]>)
+    const { status, body } = await get("/books", query)
     expect(status, JSON.stringify(body)).toBe(200)
     bookPageSchema.parse(body)
   })
