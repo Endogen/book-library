@@ -6,6 +6,7 @@ from booklib.schemas.analytics import (
     FILTER_OPS,
     MAX_FILTER_DEPTH,
     MAX_FILTER_NODES,
+    MAX_MEASURES,
     MAX_ROWS,
     TIME_GRAINS,
     CatalogResponse,
@@ -93,6 +94,7 @@ def build_catalog() -> CatalogResponse:
         compare_modes=list(COMPARE_MODES),
         limits={
             "max_rows": MAX_ROWS,
+            "max_measures": MAX_MEASURES,
             "max_dimensions": 3,
             "max_filter_depth": MAX_FILTER_DEPTH,
             "max_filter_nodes": MAX_FILTER_NODES,

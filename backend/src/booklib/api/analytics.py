@@ -11,13 +11,19 @@ from booklib.schemas.analytics import (
     BooksPage,
     BooksQuery,
     CatalogResponse,
+    DistributionQuery,
     GoalsInput,
     GoalsResponse,
     HealthReport,
     InsightsResponse,
     QueryResult,
+    StatsDistribution,
+    StatsOverview,
+    StatsTop,
+    TopQuery,
 )
-from booklib.services.analytics import describe, drilldown, goals, health, insights
+from booklib.schemas.book_filters import BookFilters
+from booklib.services.analytics import describe, drilldown, goals, health, insights, legacy
 from booklib.services.analytics.cache import ResultCache
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -85,5 +91,30 @@ async def put_goals(
     return await goals.progress(session, year or date.today().year)
 
 
+stats_router = APIRouter(prefix="/stats", tags=["stats"])
+Filters = Annotated[BookFilters, Query()]
+
+
+@stats_router.get("/overview", response_model=StatsOverview)
+async def stats_overview(session: SessionDep, filters: Filters) -> StatsOverview:
+    """Headline numbers (same filter params as /books)."""
+    return await legacy.overview(session, filters)
+
+
+@stats_router.get("/top", response_model=StatsTop)
+async def stats_top(session: SessionDep, params: Annotated[TopQuery, Query()]) -> StatsTop:
+    """Top values of a dimension (any catalog dimension) ranked by a measure."""
+    return await legacy.top(session, params)
+
+
+@stats_router.get("/distribution", response_model=StatsDistribution)
+async def stats_distribution(
+    session: SessionDep, params: Annotated[DistributionQuery, Query()]
+) -> StatsDistribution:
+    """Distribution of a measure over a dimension (buckets for numeric, periods for dates)."""
+    return await legacy.distribution(session, params)
+
+
 router = APIRouter()
 router.include_router(analytics_router)
+router.include_router(stats_router)
