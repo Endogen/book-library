@@ -374,3 +374,60 @@ async def test_update_takes_the_live_block_as_a_unit(
         current = await get_book(auth, book["id"])
         assert current["live_price"] == expected
         assert current["live_source"] == ("shop-a" if expected == 10.0 else "new-shop")
+
+
+async def test_roundtrip_restores_files_with_clashing_and_unicode_names(
+    auth: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    book = await create_book(auth, title="Many files", authors=["F"])
+    names = [("README", b"one"), ("README", b"two"), ("Café Übersicht.txt", b"three")]
+    for name, data in names:
+        await auth.post(f"{API}/books/{book['id']}/files", files={"file": (name, data)})
+    before = await snapshot_library(auth)
+    archive = await export_all(auth)
+    await wipe_library(engine)
+    await import_ok(auth, archive)
+    assert await snapshot_library(auth) == before
+
+
+async def test_ids_that_belong_to_other_rows_are_replaced_not_stolen(
+    auth: httpx.AsyncClient, session: AsyncSession, engine: AsyncEngine
+) -> None:
+    library = await build_rich_library(auth, session)
+    data = await export_all(auth)
+    archive = open_archive(data)
+    dune = next(r for r in book_lines(archive) if r["id"] == library["Dune"]["id"])
+    point_id, file_id = dune["price_history"][0]["id"], dune["files"][0]["id"]
+    await wipe_library(engine)
+    other = await create_book(auth, title="Squatter")
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO price_history (id, book_id, price, availability, source, checked_at) "
+                "VALUES (:i, :b, 1, 'unknown', 'x', now())"
+            ),
+            {"i": point_id, "b": other["id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO book_files (id, book_id, kind, filename, mime, size_bytes, sha256, "
+                "data)"
+                " VALUES (:i, :b, 'other', 'x.bin', 'text/x', 1, 'ab', decode('00', 'hex'))"
+            ),
+            {"i": file_id, "b": other["id"]},
+        )
+    result = await import_ok(auth, data)
+    assert result["imported"] == 7 and result["errors"] == []
+    assert len((await get_book(auth, library["Dune"]["id"]))["files"]) == 1
+    assert len((await auth.get(f"{API}/books/{library['Dune']['id']}/price-history")).json()) == 3
+    assert len((await auth.get(f"{API}/books/{other['id']}/price-history")).json()) == 1
+
+
+async def test_a_record_the_database_rejects_is_reported_and_the_rest_goes_on(
+    auth: httpx.AsyncClient,
+) -> None:
+    lines = ['{"title": "Has \u0000 NUL"}', '{"title": "Fine"}']
+    result = await import_ok(auth, build_archive(books_text="\n".join(lines) + "\n"))
+    assert (result["imported"], len(result["errors"])) == (1, 1)
+    assert result["errors"][0]["line"] == 1
+    assert await count_books(auth) == 1

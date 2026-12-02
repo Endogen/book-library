@@ -1,8 +1,8 @@
 """Hostile, damaged and incomplete archives: rejected as a whole or degraded per record."""
 
 import io
-import os
 import json
+import os
 import uuid
 import zipfile
 from typing import Any
@@ -235,3 +235,27 @@ async def test_exported_archive_with_flipped_image_byte_still_imports_books(
     assert result["imported"] == 7
     assert 1 <= len(result["warnings"]) <= 3
     assert all("hash" in w["message"] for w in result["warnings"])
+
+
+def archive_with_manifest(manifest: bytes) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("manifest.json", manifest)
+        archive.writestr("books.jsonl", b"")
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        b"[1, 2, 3]",
+        b"{broken",
+        json.dumps({"format": "codex-library", "version": 1}).encode(),
+        json.dumps({"format": "codex-library", "version": 1, "exported_at": "yesterday"}).encode(),
+    ],
+    ids=["array", "not-json", "missing-fields", "bad-timestamp"],
+)
+async def test_malformed_manifests_are_rejected(auth: httpx.AsyncClient, manifest: bytes) -> None:
+    error = error_of(await import_archive(auth, archive_with_manifest(manifest)), 422)
+    assert error["code"] == "invalid_archive"
+    assert "manifest" in error["message"]

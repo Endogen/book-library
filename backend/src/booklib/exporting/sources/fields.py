@@ -3,7 +3,8 @@
 import html
 import re
 from datetime import UTC, date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from itertools import product
 
 from booklib.models.enums import Binding, Condition, ReadStatus
 from booklib.services import isbn
@@ -14,7 +15,16 @@ _LIST_SEPARATORS = re.compile(r"[;|\n]")
 _TAG_SEPARATORS = re.compile(r"[,;|\n]")
 _WRAPPED = re.compile(r'^=?\s*"?(.*?)"?\s*$', re.DOTALL)
 _YEAR = re.compile(r"\b(1\d{3}|20\d{2})\b")
-_DATE_FORMATS = ("%Y-%m-%d", "%Y/%m/%d", "%d.%m.%Y", "%Y.%m.%d")
+_DATE_FORMATS = (
+    "%Y-%m-%d",
+    "%Y/%m/%d",
+    "%d.%m.%Y",
+    "%Y.%m.%d",
+    "%B %d, %Y",
+    "%b %d, %Y",
+    "%d %B %Y",
+    "%d %b %Y",
+)
 _CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "chf": "CHF"}
 
 _STATUS_WORDS = {
@@ -87,9 +97,9 @@ def parse_date(value: str | None, label: str = "date") -> Parsed:
     text = clean(value)
     if text is None:
         return None, None
-    for pattern in _DATE_FORMATS:
+    for candidate, pattern in product((text, text[:10]), _DATE_FORMATS):  # 2020-01-02 10:11:12
         try:
-            return datetime.strptime(text[:10], pattern).date(), None
+            return datetime.strptime(candidate, pattern).date(), None
         except ValueError:
             continue
     return None, f"ignored unreadable {label} {text!r}"
@@ -141,7 +151,7 @@ def parse_rating(value: str | None) -> Parsed:
         return None, None
     if not 0 < number <= 5:
         return None, f"ignored rating {value!r}: must be between 0 and 5"
-    return number.quantize(Decimal("0.1")), None
+    return number.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), None
 
 
 def parse_status(value: str | None) -> Parsed:

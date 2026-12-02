@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.helpers import create_book
@@ -209,3 +210,34 @@ async def test_pdf_and_epub_are_stored_not_recompressed(
     assert compression["epub"] == zipfile.ZIP_STORED
     assert compression["txt"] == zipfile.ZIP_DEFLATED
     assert compression["jsonl"] == zipfile.ZIP_DEFLATED
+
+
+async def test_same_filename_with_different_content_gets_distinct_entries(
+    auth: httpx.AsyncClient,
+) -> None:
+    book = await create_book(auth, title="Two copies")
+    for data in (b"first edition text", b"second edition text"):
+        sent = await auth.post(f"{API}/books/{book['id']}/files", files={"file": ("README", data)})
+        assert sent.status_code == 201
+    await auth.post(
+        f"{API}/books/{book['id']}/files", files={"file": ("Café Übersicht (2).txt", b"x")}
+    )
+    archive = open_archive(await export_all(auth))
+    (record,) = book_lines(archive)
+    paths = [f["path"] for f in record["files"]]
+    assert len(paths) == len(set(paths)) == 3
+    assert any(p.endswith("Café Übersicht (2).txt") for p in paths)
+    for ref in record["files"]:
+        assert sha256(archive.read(ref["path"])) == ref["sha256"]
+
+
+async def test_corrupt_stored_file_aborts_the_export(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    book = await create_book(auth, title="Damaged")
+    await auth.post(f"{API}/books/{book['id']}/files", files={"file": ("a.txt", b"hello")})
+    await session.execute(text("UPDATE book_files SET sha256 = repeat('0', 64)"))
+    await session.commit()
+    response = await auth.post(f"{API}/export", json={})
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "export_integrity_error"

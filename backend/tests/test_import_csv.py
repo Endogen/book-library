@@ -247,3 +247,80 @@ async def test_source_can_be_forced(auth: httpx.AsyncClient) -> None:
     response = await import_csv(auth, GOODREADS, source="generic")
     assert response.status_code == 200  # still parses: generic knows the common headers
     assert (await import_csv(auth, GOODREADS, source="nonsense")).status_code == 422
+
+
+async def test_generic_csv_collector_columns_and_forgiving_cells(auth: httpx.AsyncClient) -> None:
+    header = "title,price,condition,purchase date,shop,location,format,publication date,series"
+    header += ",series number,language,pages,date started,rating"
+    rows = [
+        header.split(","),
+        [
+            "Rare One",
+            "€ 1.234,50",
+            "Like New",
+            "03.04.2019",
+            "Bookshop",
+            "Shelf 2",
+            "Spiral",
+            "May 17, 2001",
+            "Saga",
+            "2.5",
+            "DE",
+            "1,024",
+            "2020/01/02",
+            "4.25",
+        ],
+        [
+            "Odd Cells",
+            "USD 9.99",
+            "shabby",
+            "someday",
+            "",
+            "",
+            "Audible Audio",
+            "circa 1850",
+            "",
+            "x",
+            "",
+            "many",
+            "",
+            "-1",
+        ],
+        [
+            "Quarter",
+            "12",
+            "poor",
+            "2020-05-06 10:11:12",
+            "",
+            "",
+            "e-book",
+            "1999-03",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+        ],
+    ]
+    result = await csv_ok(auth, to_csv(rows))
+    assert (result["imported"], result["errors"]) == (3, [])
+    books = await library(auth)
+    rare = books["Rare One"]
+    assert (rare["buy_price"], rare["buy_currency"], rare["condition"]) == (
+        1234.5,
+        "EUR",
+        "near_mint",
+    )
+    assert rare["buy_date"] == "2019-04-03" and rare["bought_at"] == "Bookshop"
+    assert rare["location"] == "Shelf 2" and rare["binding"] == "other"
+    assert rare["published_date"] == "2001-05-17" and rare["series_index"] == 2.5
+    assert (rare["language"], rare["page_count"], rare["rating"]) == ("de", 1024, 4.3)
+    assert rare["started_date"] == "2020-01-02"
+    odd = books["Odd Cells"]
+    assert odd["buy_price"] == 9.99 and odd["buy_currency"] == "USD"
+    assert odd["binding"] == "audiobook" and odd["published_date"] == "1850"
+    assert odd["condition"] is None and odd["page_count"] is None and odd["rating"] is None
+    assert len(result["warnings"]) >= 5
+    assert books["Quarter"]["buy_date"] == "2020-05-06" and books["Quarter"]["binding"] == "ebook"
+    assert books["Quarter"]["published_date"] == "1999-03"

@@ -8,6 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import PurePosixPath
 from typing import IO, Any
 
 from sqlalchemy import select, text
@@ -147,8 +148,8 @@ async def _file_rows(
 def _unique_path(book_id: uuid.UUID, filename: str, sha256: str, taken: set[str]) -> str:
     path = fmt.file_entry_path(book_id, filename)
     if path in taken:  # same name, different content: disambiguate by hash
-        stem, dot, extension = filename.rpartition(".")
-        path = fmt.file_entry_path(book_id, f"{stem or filename}-{sha256[:8]}{dot}{extension}")
+        name = PurePosixPath(filename)
+        path = fmt.file_entry_path(book_id, f"{name.stem}-{sha256[:8]}{name.suffix}")
     taken.add(path)
     return path
 
