@@ -51,7 +51,7 @@ export function edgeThickness(pageCount: number | null): number {
 }
 
 /** Maps a pointer position inside a card to tilt angles (degrees) and glare position (percent). */
-export function tiltFor(x: number, y: number, width: number, height: number, max = 13) {
+export function tiltFor(x: number, y: number, width: number, height: number, max = 14) {
   const nx = Math.max(0, Math.min(1, x / width))
   const ny = Math.max(0, Math.min(1, y / height))
   return { ry: (nx - 0.5) * 2 * max, rx: -(ny - 0.5) * 2 * max, mx: Math.round(nx * 100), my: Math.round(ny * 100) }

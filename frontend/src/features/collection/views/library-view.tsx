@@ -1,17 +1,26 @@
 "use client"
 
 import { GalleryHorizontalEnd, LayoutGrid } from "lucide-react"
-import { useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useLocalSetting } from "@/hooks/use-local-setting"
 import { ChoiceControl, OptionsBar, type Choice } from "./choice-control"
 import { LibraryGrid } from "./library/LibraryGrid"
+import { LibraryHero } from "./library/LibraryHero"
 import { LibraryRails } from "./library/LibraryRails"
+import { heroBook } from "./library/hero"
 import { DENSITIES, DENSITY_LABELS, type Density } from "./library/grid-layout"
 import { RAIL_LABELS, RAIL_MODES, buildRails, type RailMode } from "./library/rails"
 import { useTouchPeek } from "./library/use-touch-peek"
 import { useElementBox } from "./use-element-box"
 import type { CollectionViewProps } from "./types"
+
+const BANNER_MODES = ["off", "on"] as const
+type Banner = (typeof BANNER_MODES)[number]
+const BANNER_OPTIONS: Choice<Banner>[] = [
+  { value: "off", label: "Off" },
+  { value: "on", label: "On" },
+]
 
 const LAYOUTS = ["grid", "rails"] as const
 type Layout = (typeof LAYOUTS)[number]
@@ -33,18 +42,24 @@ export function LibraryView({ books, onOpen, selection, loading }: CollectionVie
   const [layout, setLayout] = useLocalSetting<Layout>("codex.library.layout", "grid", LAYOUTS)
   const [density, setDensity] = useLocalSetting<Density>("codex.library.density", "m", DENSITIES)
   const [railMode, setRailMode] = useLocalSetting<RailMode>("codex.library.rails", "smart", RAIL_MODES)
+  const [banner, setBanner] = useLocalSetting<Banner>("codex.library.banner", "off", BANNER_MODES)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { activeId, onActivate, trackPointer } = useTouchPeek(onOpen, selection)
+  const onPointerEnter = useCallback((book: { id: string }) => setHoveredId(book.id), [])
   const rails = useMemo(() => (layout === "rails" ? buildRails(books, railMode) : []), [books, layout, railMode])
 
   if (loading && books.length === 0) return <LibrarySkeleton />
-  const common = { activeId, selectedIds: selection.selected, selecting: selection.active, onActivate }
+  const showHero = banner === "on" ? heroBook(books, activeId ?? hoveredId) : undefined
+  const common = { activeId, selectedIds: selection.selected, selecting: selection.active, onActivate, ...(banner === "on" ? { onPointerEnter } : null) }
   return (
     <div>
       <OptionsBar>
         <ChoiceControl value={layout} onChange={setLayout} options={LAYOUT_OPTIONS} label="Layout" compact />
         <ChoiceControl value={density} onChange={setDensity} options={DENSITY_OPTIONS} label="Size" compact />
+        <ChoiceControl value={banner} onChange={setBanner} options={BANNER_OPTIONS} label="Banner" compact />
         {layout === "rails" && <ChoiceControl value={railMode} onChange={setRailMode} options={RAIL_OPTIONS} label="Rails" />}
       </OptionsBar>
+      {showHero && <LibraryHero book={showHero} onOpen={onOpen} />}
       <div ref={ref} onPointerDownCapture={trackPointer}>
         {!box ? (
           <LibrarySkeleton />

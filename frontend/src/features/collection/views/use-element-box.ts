@@ -24,6 +24,8 @@ export function useElementBox() {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
+    // Content inserted above the element (a banner, a wrapped toolbar) moves it without resizing it.
+    observer.observe(document.body)
     window.addEventListener("resize", measure)
     return () => {
       observer.disconnect()

@@ -34,7 +34,7 @@ interface TableRowProps {
 
 function SelectCell({ row, selected, onToggle }: { row: BookSummary; selected: boolean; onToggle: TableRowProps["onToggle"] }) {
   return (
-    <div role="cell" aria-colindex={1} style={{ width: SELECT_WIDTH, flex: `0 0 ${SELECT_WIDTH}px`, left: 0 }} className="sticky z-[2] flex items-center justify-center bg-inherit">
+    <div role="cell" aria-colindex={1} style={{ width: SELECT_WIDTH, flex: `0 0 ${SELECT_WIDTH}px`, left: 0 }} className={cn("sticky z-[2] flex items-center justify-center bg-inherit", selected && "shadow-[inset_3px_0_0_var(--primary)]")}>
       <button
         type="button"
         role="checkbox"
@@ -77,7 +77,7 @@ function TableRowView({ book, detail, index, offset, height, cells, pinned, sele
       className={cn(
         "group/row flex cursor-pointer border-b border-rule/70 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected
-          ? "bg-accent shadow-[inset_3px_0_0_var(--primary)]"
+          ? "bg-[color-mix(in_srgb,var(--primary)_12%,var(--accent))]"
           : index % 2 === 1
             ? "bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] hover:bg-accent"
             : "bg-card hover:bg-accent",

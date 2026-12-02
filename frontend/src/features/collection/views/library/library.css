@@ -5,6 +5,7 @@
  */
 .cx-poster {
   --lift: 0px;
+  --scale: 1;
   --rx: 0deg;
   --ry: 0deg;
   --mx: 50%;
@@ -42,7 +43,7 @@
   position: relative;
   display: block;
   transform-style: preserve-3d;
-  transform: translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
+  transform: translateY(var(--lift)) scale(var(--scale)) rotateX(var(--rx)) rotateY(var(--ry));
   transition: transform 0.5s var(--ease-paper);
 }
 .cx-poster[data-tracking="true"] .cx-card {
@@ -118,9 +119,9 @@
   background: linear-gradient(
     112deg,
     transparent calc(var(--mx) - 28%),
-    rgb(255 226 150 / 0.34) calc(var(--mx) - 6%),
-    rgb(255 255 255 / 0.28) var(--mx),
-    rgb(255 226 150 / 0.2) calc(var(--mx) + 8%),
+    rgb(255 226 150 / 0.46) calc(var(--mx) - 6%),
+    rgb(255 255 255 / 0.38) var(--mx),
+    rgb(255 226 150 / 0.28) calc(var(--mx) + 8%),
     transparent calc(var(--mx) + 30%)
   );
   mix-blend-mode: overlay;
@@ -145,7 +146,8 @@
 /* active = hovered (pointer devices), focused by keyboard, or tapped once (touch) */
 .cx-poster:focus-visible,
 .cx-poster[data-active="true"] {
-  --lift: -6px;
+  --lift: -10px;
+  --scale: 1.04;
 }
 .cx-poster:focus-visible .cx-info,
 .cx-poster[data-active="true"] .cx-info {
@@ -173,7 +175,8 @@
 
 @media (hover: hover) {
   .cx-poster:hover {
-    --lift: -8px;
+    --lift: -10px;
+    --scale: 1.04;
   }
   .cx-poster:hover .cx-info {
     transform: none;
@@ -203,6 +206,7 @@
   .cx-poster[data-active="true"] {
     --rx: 0deg !important;
     --ry: 0deg !important;
+    --scale: 1 !important;
   }
   .cx-sheen,
   .cx-glare {
