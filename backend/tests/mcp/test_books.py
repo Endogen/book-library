@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from mcp import Client
 
-from tests.helpers import LIBRARY, ean13
+from tests.helpers import LIBRARY, ean13, epub_bytes
 from tests.mcp.support import call, connect, payload, text_of
 
 TODAY = date.today().isoformat()
@@ -215,3 +215,17 @@ async def test_rate_and_unrate_a_book(app: FastAPI, token: str) -> None:
     assert rated["rating"] == 4.5
     assert "rating" not in cleared
     assert too_high.is_error
+
+
+async def test_delete_preview_names_the_digital_copies_that_would_go(
+    app: FastAPI, token: str, library: dict, auth
+) -> None:
+    book_id = library["Dune"]["id"]
+    uploaded = await auth.post(
+        f"/api/v1/books/{book_id}/files", files={"file": ("dune.epub", epub_bytes())}
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    async with connect(app, token) as client:
+        preview = payload(await call(client, "delete_book", book_id=book_id))
+    assert preview["digital_files"] == ["dune.epub"]
+    assert "1 digital file" in preview["summary"]

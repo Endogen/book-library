@@ -137,3 +137,19 @@ Short entry per work unit: what, why, how proven. Newest last.
   cover, 8 categories, summary), Google Books failed with its real quota error, DNB answered with no record for that English edition; the
   German ISBN 9783446234130 returned matching records from Open Library and DNB (with `merged` sources); a real candidate import downloaded the
   cover through Open Library's redirect to archive.org.
+
+## MCP server & agent API (backend)
+
+### MCP server, agent docs, lookup hardening
+- **What**: `/mcp` (streamable HTTP, stateless) and `python -m booklib.mcp_stdio` with 27 tools, 4 resources, 4 prompts; bearer-token gate over
+  `api_tokens`, per-token rate limit, request size cap, structured call logs; signed export download links; `GET /llms.txt`; an OpenAPI overlay
+  giving all 58 routes a real summary/description/tag plus request examples; `docs/MCP.md`. Coordinator decision applied: `GET /lookup/barcode/*`
+  and `GET /lookup/text` are owner-only (provider list/status stay public).
+- **Why**: agents should drive the library (catalogue a pile of ISBNs, tag, ask questions, tidy) through the same services as the web app, with
+  errors that tell them what to do next and guards that keep a leaked or runaway client harmless.
+- **Proof**: `backend/tests/mcp/` (SDK client over HTTP and stdio, embedded Postgres, fake provider web). Found by the tests: `next_offset: null`
+  vanished with the compact encoding (now documented as absent), `merge_tags` kept case-variant duplicates within one call, and requiring the same
+  first author made providers that romanise names differently look ambiguous (titles only now).
+- **Smoke**: own pgserver data dir and port 8913 (not the shared ones): SDK over HTTP and over stdio listed 27 tools, added 9780140449136 through
+  the real Open Library (cover via archive.org), reported the repeat as `duplicate`, ran `analytics_query`, rejected `bookz` with a "did you mean
+  'books'" message plus examples, previewed and confirmed a delete; no token gave a JSON-RPC 401 and the REST lookup answered 401 without login.

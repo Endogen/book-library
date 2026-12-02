@@ -300,7 +300,7 @@ async def delete_book(
     book_uuid = parse_book_id(book_id)
     async with runtime_of(ctx).session() as session:
         detail = await books.get_book_detail(session, book_uuid)
-        preview = present.full(detail, {"files"})
+        preview = present.brief(detail)
         title = f"'{detail.title}' by {present.byline(detail.authors)}"
         if not confirm:
             return reply(
@@ -309,6 +309,7 @@ async def delete_book(
                 deleted=False,
                 confirm_required=True,
                 would_delete=preview,
+                digital_files=[f.filename for f in detail.files],
             )
         await books.delete_book(session, book_uuid)
     return reply(f"Deleted {title}", deleted=True, book=preview)
