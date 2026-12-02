@@ -37,6 +37,14 @@ describe("moveFocus", () => {
     expect(moveFocus("PageDown", { row: 0, col: 0 }, rows)).toEqual({ row: 1, col: 0 })
   })
 
+  it("skips empty rows (folded rails) in both directions", () => {
+    const withGap = [[10, 40], [], [20, 70]]
+    expect(moveFocus("ArrowDown", { row: 0, col: 0 }, withGap)).toEqual({ row: 2, col: 0 })
+    expect(moveFocus("ArrowUp", { row: 2, col: 1 }, withGap)).toEqual({ row: 0, col: 1 })
+    expect(moveFocus("ArrowRight", { row: 0, col: 1 }, withGap)).toEqual({ row: 2, col: 0 })
+    expect(moveFocus("ArrowLeft", { row: 2, col: 0 }, withGap)).toEqual({ row: 0, col: 1 })
+  })
+
   it("ignores other keys and empty libraries", () => {
     expect(moveFocus("a", { row: 0, col: 0 }, rows)).toBeNull()
     expect(moveFocus("ArrowRight", { row: 0, col: 0 }, [])).toBeNull()

@@ -1,0 +1,114 @@
+"use client"
+
+import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react"
+import { BookCover } from "@/components/codex/BookCover"
+import { RatingStars } from "@/components/codex/RatingStars"
+import type { BookSummary } from "@/lib/api/schemas"
+import { clothFor } from "@/lib/book-visuals"
+import { humanize } from "@/lib/filters/codec"
+import { SelectMark, authorLine } from "../shared"
+import { edgeThickness } from "./grid-layout"
+import { FlagChips, RarityGem, StatusRibbon } from "./PosterBadges"
+import { usePosterPointer } from "./use-poster-pointer"
+import "./library.css"
+
+export interface PosterHandlers {
+  onActivate: (book: BookSummary, e: MouseEvent) => void
+  onPointerEnter?: (book: BookSummary, e: PointerEvent) => void
+  onPointerLeave?: (book: BookSummary) => void
+}
+
+interface PosterCardProps extends PosterHandlers {
+  book: BookSummary
+  /** Cover width in px (the card is as wide). */
+  width: number
+  active: boolean
+  selected: boolean
+  selecting: boolean
+  tabbable: boolean
+  row: number
+  col: number
+  /** Extra positioning for virtualised rails. */
+  style?: CSSProperties
+}
+
+const labelOf = (book: BookSummary) => `${book.title}${book.authors.length ? ` by ${authorLine(book)}` : ""}`
+
+function InfoStrip({ book }: { book: BookSummary }) {
+  return (
+    <span className="cx-info">
+      <span className="font-display line-clamp-2 block text-[0.8125rem] leading-snug font-medium">{book.title}</span>
+      {book.authors.length > 0 && <span className="mt-0.5 block truncate text-[0.6875rem] opacity-75">{authorLine(book)}</span>}
+      <span className="mt-1.5 flex items-center justify-between gap-1">
+        <RatingStars value={book.rating} size={11} />
+        <span className="small-caps text-[0.6875rem] font-semibold text-[#e1c37a]">
+          {book.rarity && book.rarity !== "common" ? humanize(book.rarity) : book.read_status ? humanize(book.read_status) : ""}
+        </span>
+      </span>
+    </span>
+  )
+}
+
+function PosterCardView({ book, width, active, selected, selecting, tabbable, row, col, style: itemStyle, ...handlers }: PosterCardProps) {
+  const pointer = usePosterPointer()
+  const cloth = clothFor(book).base
+  const style = { "--t": `${edgeThickness(book.page_count)}px`, "--cloth": cloth } as CSSProperties
+  const height = Math.round(width * 1.5)
+  return (
+    <li role="listitem" className="relative list-none" style={{ width, ...itemStyle }}>
+      <button
+        type="button"
+        data-poster=""
+        data-id={book.id}
+        data-row={row}
+        data-col={col}
+        data-active={active}
+        data-selected={selected}
+        aria-label={labelOf(book)}
+        aria-pressed={selecting ? selected : undefined}
+        tabIndex={tabbable ? 0 : -1}
+        onPointerEnter={(e) => handlers.onPointerEnter?.(book, e)}
+        onPointerMove={pointer.onPointerMove}
+        onPointerLeave={(e) => {
+          pointer.onPointerLeave(e)
+          handlers.onPointerLeave?.(book)
+        }}
+        onClick={(e) => {
+          pointer.settle(e.currentTarget)
+          handlers.onActivate(book, e)
+        }}
+        className="cx-poster"
+        style={style}
+      >
+        <span className="cx-stage">
+          <span className="cx-shadow" />
+          <span className="cx-card">
+            <span className="cx-front" style={{ height }}>
+              <BookCover book={book} layoutId={`cover-${book.id}`} alt="" elevation="none" sizes={`${Math.ceil(width * 2)}px`} className="aspect-auto size-full" />
+              <span className="cx-sheen" />
+              <span className="cx-glare" />
+              <FlagChips book={book} />
+              <InfoStrip book={book} />
+            </span>
+            <span className="cx-edge cx-edge-r" />
+            <span className="cx-edge cx-edge-l" />
+            <span className="cx-edge cx-edge-t" />
+            <span className="cx-edge cx-edge-b" />
+          </span>
+        </span>
+        <span className="mt-2.5 block min-w-0">
+          <span className="cx-caption-title font-display block truncate text-[0.875rem] leading-tight font-medium">{book.title}</span>
+          {width >= 118 && book.authors.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{authorLine(book)}</span>}
+        </span>
+      </button>
+      <span className="pointer-events-none absolute top-0 right-3 z-10 drop-shadow-[0_2px_2px_rgb(0_0_0/0.35)]">
+        <StatusRibbon status={book.read_status} />
+      </span>
+      <span className="pointer-events-none absolute top-1.5 left-1.5 z-10">
+        {selecting ? <SelectMark selected={selected} /> : <RarityGem rarity={book.rarity} />}
+      </span>
+    </li>
+  )
+}
+
+export const PosterCard = memo(PosterCardView)

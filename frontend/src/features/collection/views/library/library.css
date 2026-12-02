@@ -1,0 +1,241 @@
+/*
+ * Poster cards. All motion is CSS driven by a handful of custom properties the pointer handler
+ * writes (--rx --ry --mx --my), so hovering never re-renders React. Hover-only effects sit
+ * behind (hover: hover); touch uses the data-active attribute for the same look.
+ */
+.cx-poster {
+  --lift: 0px;
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 30%;
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  outline: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cx-stage {
+  position: relative;
+  display: block;
+  perspective: 900px;
+}
+.cx-shadow {
+  position: absolute;
+  inset: 6% 5% -1% 5%;
+  background: rgb(var(--shadow-rgb) / 0.55);
+  filter: blur(11px);
+  opacity: 0.38;
+  transform: translateY(5px) scale(0.97);
+  transition:
+    transform 0.45s var(--ease-paper),
+    opacity 0.45s var(--ease-paper);
+  pointer-events: none;
+}
+.cx-card {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  transform: translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.5s var(--ease-paper);
+}
+.cx-poster[data-tracking="true"] .cx-card {
+  transition: transform 0.09s linear;
+}
+/* the preview morphs from the flat cover */
+.cx-poster[data-opening="true"] .cx-card {
+  transition: none;
+  transform: none;
+}
+.cx-front {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  transform: translateZ(calc(var(--t) / 2));
+  box-shadow:
+    0 0 0 1px rgb(var(--shadow-rgb) / 0.3),
+    0 1px 2px rgb(var(--shadow-rgb) / 0.25);
+}
+/* thickness: the edges only show once the card tilts */
+.cx-edge {
+  position: absolute;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.cx-edge-r {
+  top: 0;
+  bottom: 0;
+  right: calc(var(--t) / -2);
+  width: var(--t);
+  transform: rotateY(90deg);
+  background: repeating-linear-gradient(90deg, #efe4c8 0 1px, #cdbf9a 1px 2px);
+}
+.cx-edge-l {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--t) / -2);
+  width: var(--t);
+  transform: rotateY(-90deg);
+  background: linear-gradient(90deg, var(--cloth), color-mix(in oklab, var(--cloth) 55%, #000));
+}
+.cx-edge-t {
+  left: 0;
+  right: 0;
+  top: calc(var(--t) / -2);
+  height: var(--t);
+  transform: rotateX(90deg);
+  background: linear-gradient(90deg, var(--cloth) 0 4%, #e8dcbc 4% 96%, var(--cloth) 96%);
+}
+.cx-edge-b {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--t) / -2);
+  height: var(--t);
+  transform: rotateX(-90deg);
+  background: linear-gradient(90deg, var(--cloth) 0 4%, #cbbd98 4% 96%, var(--cloth) 96%);
+}
+
+/* glare + foil sheen, positioned by the pointer */
+.cx-glare,
+.cx-sheen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-paper);
+}
+.cx-glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.5), transparent 52%);
+  mix-blend-mode: soft-light;
+}
+.cx-sheen {
+  background: linear-gradient(
+    112deg,
+    transparent calc(var(--mx) - 28%),
+    rgb(255 226 150 / 0.34) calc(var(--mx) - 6%),
+    rgb(255 255 255 / 0.28) var(--mx),
+    rgb(255 226 150 / 0.2) calc(var(--mx) + 8%),
+    transparent calc(var(--mx) + 30%)
+  );
+  mix-blend-mode: overlay;
+}
+
+/* the info strip slides up inside the cover */
+.cx-info {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 26px 10px 9px;
+  color: #f4ead2;
+  background: linear-gradient(0deg, rgb(12 9 5 / 0.95), rgb(12 9 5 / 0.78) 62%, transparent);
+  transform: translateY(102%);
+  transition: transform 0.34s var(--ease-paper);
+}
+
+.cx-caption-title {
+  transition: color 0.2s;
+}
+
+/* active = hovered (pointer devices), focused by keyboard, or tapped once (touch) */
+.cx-poster:focus-visible,
+.cx-poster[data-active="true"] {
+  --lift: -6px;
+}
+.cx-poster:focus-visible .cx-info,
+.cx-poster[data-active="true"] .cx-info {
+  transform: none;
+}
+.cx-poster:focus-visible .cx-glare,
+.cx-poster[data-active="true"] .cx-glare,
+.cx-poster:focus-visible .cx-sheen,
+.cx-poster[data-active="true"] .cx-sheen {
+  opacity: 1;
+}
+.cx-poster:focus-visible .cx-shadow,
+.cx-poster[data-active="true"] .cx-shadow {
+  opacity: 0.7;
+  transform: translateY(16px) scale(0.92);
+}
+.cx-poster:focus-visible .cx-front {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.cx-poster[data-active="true"] {
+  --ry: -9deg;
+  --rx: 3deg;
+}
+
+@media (hover: hover) {
+  .cx-poster:hover {
+    --lift: -8px;
+  }
+  .cx-poster:hover .cx-info {
+    transform: none;
+  }
+  .cx-poster:hover .cx-glare,
+  .cx-poster:hover .cx-sheen {
+    opacity: 1;
+  }
+  .cx-poster:hover .cx-shadow {
+    opacity: 0.7;
+    transform: translateY(16px) scale(0.92);
+  }
+  .cx-poster:hover .cx-caption-title {
+    color: var(--brass-text);
+  }
+}
+
+/* selected posters sit proud with a brass frame */
+.cx-poster[data-selected="true"] .cx-front {
+  outline: 2px solid var(--brass);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* no tilt, no sheen travelling: just the focus ring and a small lift */
+  .cx-poster,
+  .cx-poster[data-active="true"] {
+    --rx: 0deg !important;
+    --ry: 0deg !important;
+  }
+  .cx-sheen,
+  .cx-glare {
+    display: none;
+  }
+  .cx-card,
+  .cx-info,
+  .cx-shadow {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* ------------------------------------------------------------- rails */
+.cx-rail-scroller {
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.cx-rail-scroller::-webkit-scrollbar {
+  display: none;
+}
+.cx-rail-scroller[data-dragging="true"] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+.cx-rail-scroller[data-dragging="true"] * {
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------- hero */
+.cx-hero-backdrop {
+  background-size: cover;
+  background-position: center 25%;
+  filter: blur(36px) saturate(1.3);
+  transform: scale(1.3);
+}

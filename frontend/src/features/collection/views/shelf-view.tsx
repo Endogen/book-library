@@ -3,14 +3,14 @@
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useLocalSetting } from "@/hooks/use-local-setting"
-import { GroupControl } from "./group-control"
+import { GroupControl, OptionsBar } from "./choice-control"
 import { GROUP_MODES, groupBooks, type GroupMode } from "./grouping"
 import { NAV_KEYS, moveFocus } from "./roving"
+import { useElementBox } from "./use-element-box"
 import { ShelfRowView } from "./shelf/ShelfRowView"
 import { ShelfSkeleton } from "./shelf/ShelfSkeleton"
 import { packShelves, rowHeight, scaleForWidth } from "./shelf/pack"
 import { useShelfInteraction } from "./shelf/use-shelf-interaction"
-import { useShelfBox } from "./shelf/use-shelf-width"
 import type { CollectionViewProps } from "./types"
 import "./shelf/shelf.css"
 
@@ -30,7 +30,7 @@ export { ShelfSkeleton } from "./shelf/ShelfSkeleton"
  * and every book is a real button with a roving tabindex (arrow keys walk the shelves).
  */
 export function ShelfView({ books, onOpen, selection, loading }: CollectionViewProps) {
-  const { ref, box } = useShelfBox()
+  const { ref, box } = useElementBox()
   const [group, setGroup] = useLocalSetting<GroupMode>("codex.shelf.group", "none", SHELF_GROUPS)
   const [tabbableId, setTabbableId] = useState<string | null>(null)
   const { active, handlers, trackPointer } = useShelfInteraction(onOpen, selection)
@@ -73,7 +73,9 @@ export function ShelfView({ books, onOpen, selection, loading }: CollectionViewP
   const selectedIds = selection.selected
   return (
     <div>
-      <GroupControl value={group} onChange={setGroup} label="Shelve by" className="mb-4" />
+      <OptionsBar>
+        <GroupControl value={group} onChange={setGroup} label="Shelve by" />
+      </OptionsBar>
       <div ref={ref} onKeyDown={onKeyDown} onPointerDownCapture={trackPointer} role="group" aria-label="Bookshelves" className="cx-shelf">
         {!box ? (
           <ShelfSkeleton shelves={2} bare />

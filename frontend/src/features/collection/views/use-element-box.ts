@@ -3,10 +3,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 
 /**
- * Width and page offset of the element the shelf lives in. `width` is null until measured so
- * the server never renders a shelf for the wrong viewport (phones would flash a desktop layout).
+ * Width and page offset of the element a virtualised view lives in. `box` is null until measured so
+ * the server never renders a layout for the wrong viewport (phones would flash a desktop layout).
  */
-export function useShelfBox() {
+export function useElementBox() {
   const ref = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<{ width: number; top: number } | null>(null)
 

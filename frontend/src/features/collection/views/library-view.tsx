@@ -1,81 +1,71 @@
 "use client"
 
-import { BookCover } from "@/components/codex/BookCover"
-import { RatingStars } from "@/components/codex/RatingStars"
-import { Ribbon } from "@/components/codex/Ribbon"
+import { GalleryHorizontalEnd, LayoutGrid } from "lucide-react"
+import { useMemo } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { BookSummary } from "@/lib/api/schemas"
-import { cn } from "@/lib/utils"
+import { useLocalSetting } from "@/hooks/use-local-setting"
+import { ChoiceControl, OptionsBar, type Choice } from "./choice-control"
+import { LibraryGrid } from "./library/LibraryGrid"
+import { LibraryRails } from "./library/LibraryRails"
+import { DENSITIES, DENSITY_LABELS, type Density } from "./library/grid-layout"
+import { RAIL_LABELS, RAIL_MODES, buildRails, type RailMode } from "./library/rails"
+import { useTouchPeek } from "./library/use-touch-peek"
+import { useElementBox } from "./use-element-box"
 import type { CollectionViewProps } from "./types"
-import { SelectMark, activateBook, authorLine } from "./shared"
 
-const GRID = "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] sm:gap-x-6"
+const LAYOUTS = ["grid", "rails"] as const
+type Layout = (typeof LAYOUTS)[number]
 
-function StatusRibbon({ status }: { status: BookSummary["read_status"] }) {
-  if (status === "reading") return <Ribbon tone="forest" length={34} title="Currently reading" className="absolute top-0 right-3 z-10" />
-  if (status === "unread") return <Ribbon tone="oxblood" length={34} title="Unread" className="absolute top-0 right-3 z-10" />
-  return null
-}
+const LAYOUT_OPTIONS: Choice<Layout>[] = [
+  { value: "grid", label: (<><LayoutGrid className="size-3.5" aria-hidden="true" />Grid</>), title: "Grid" },
+  { value: "rails", label: (<><GalleryHorizontalEnd className="size-3.5" aria-hidden="true" />Rails</>), title: "Rails" },
+]
+const DENSITY_OPTIONS: Choice<Density>[] = DENSITIES.map((d) => ({ value: d, label: d.toUpperCase(), title: `${DENSITY_LABELS[d]} covers` }))
+const RAIL_OPTIONS: Choice<RailMode>[] = RAIL_MODES.map((m) => ({ value: m, label: RAIL_LABELS[m] }))
 
 /**
- * PLACEHOLDER (wave 1): a plain responsive cover grid. The Library wave replaces this
- * entry in views/registry.ts with the Steam-style grid (hover tilt/glare, grouping rails).
+ * The poster wall: a responsive cover grid (S/M/L) or horizontal rails, both virtualised.
+ * Hover (or a first tap on touch) lifts a poster, tilts it toward the pointer with glare
+ * and foil sheen, and slides up its info strip.
  */
 export function LibraryView({ books, onOpen, selection, loading }: CollectionViewProps) {
+  const { ref, box } = useElementBox()
+  const [layout, setLayout] = useLocalSetting<Layout>("codex.library.layout", "grid", LAYOUTS)
+  const [density, setDensity] = useLocalSetting<Density>("codex.library.density", "m", DENSITIES)
+  const [railMode, setRailMode] = useLocalSetting<RailMode>("codex.library.rails", "smart", RAIL_MODES)
+  const { activeId, onActivate, trackPointer } = useTouchPeek(onOpen, selection)
+  const rails = useMemo(() => (layout === "rails" ? buildRails(books, railMode) : []), [books, layout, railMode])
+
   if (loading && books.length === 0) return <LibrarySkeleton />
+  const common = { activeId, selectedIds: selection.selected, selecting: selection.active, onActivate }
   return (
-    <ul className={GRID} aria-label="Books">
-      {books.map((book, index) => {
-        const selected = selection.isSelected(book.id)
-        return (
-          <li key={book.id} className="group/book relative">
-            <button
-              type="button"
-              onClick={(e) => activateBook(book, e, selection, onOpen)}
-              aria-label={`${book.title}${book.authors.length ? ` by ${authorLine(book)}` : ""}`}
-              aria-pressed={selection.active ? selected : undefined}
-              className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
-            >
-              <span className="relative block">
-                <BookCover
-                  book={book}
-                  alt=""
-                  priority={index < 6}
-                  elevation="paper"
-                  className={cn(
-                    "transition-[transform,box-shadow] duration-300 ease-[var(--ease-paper)] group-hover/book:-translate-y-1.5 group-hover/book:shadow-lifted group-focus-within/book:-translate-y-1.5",
-                    selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-                  )}
-                />
-                <StatusRibbon status={book.read_status} />
-              </span>
-              <span className="mt-3 block">
-                <span className="line-clamp-2 font-display text-[0.9375rem] leading-snug font-medium">{book.title}</span>
-                <span className="mt-0.5 line-clamp-1 block text-xs text-muted-foreground">{authorLine(book) || "Unknown author"}</span>
-                {book.rating !== null && <RatingStars value={book.rating} size={12} className="mt-1.5" />}
-              </span>
-            </button>
-            <SelectMark
-              selected={selected}
-              className={cn(
-                "pointer-events-none absolute top-2 left-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100",
-                (selection.active || selected) && "opacity-100",
-              )}
-            />
-          </li>
-        )
-      })}
-    </ul>
+    <div>
+      <OptionsBar>
+        <ChoiceControl value={layout} onChange={setLayout} options={LAYOUT_OPTIONS} label="Layout" compact />
+        <ChoiceControl value={density} onChange={setDensity} options={DENSITY_OPTIONS} label="Size" compact />
+        {layout === "rails" && <ChoiceControl value={railMode} onChange={setRailMode} options={RAIL_OPTIONS} label="Rails" />}
+      </OptionsBar>
+      <div ref={ref} onPointerDownCapture={trackPointer}>
+        {!box ? (
+          <LibrarySkeleton />
+        ) : layout === "grid" ? (
+          <LibraryGrid books={books} width={box.width} top={box.top} density={density} {...common} />
+        ) : (
+          <LibraryRails rails={rails} top={box.top} density={density} {...common} />
+        )}
+      </div>
+    </div>
   )
 }
 
-export function LibrarySkeleton({ count = 12 }: { count?: number }) {
+/** Grid of ghost posters. Also the static shell for `/` while the dynamic part streams. */
+export function LibrarySkeleton() {
   return (
-    <div className={GRID} aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
         <div key={i}>
           <Skeleton className="aspect-[2/3] w-full" />
-          <Skeleton className="mt-3 h-4 w-4/5" />
+          <Skeleton className="mt-2.5 h-3.5 w-4/5" />
           <Skeleton className="mt-1.5 h-3 w-1/2" />
         </div>
       ))}

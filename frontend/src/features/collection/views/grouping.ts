@@ -20,7 +20,7 @@ export interface BookGroup {
 }
 
 const STATUS_ORDER = ["reading", "unread", "read", "abandoned"] as const
-const NONE_KEY = "~none"
+export const NONE_KEY = "~none"
 
 function keyOf(book: BookSummary, mode: GroupMode): string | null {
   switch (mode) {

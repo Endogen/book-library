@@ -19,18 +19,27 @@ function nearest(centers: readonly number[], x: number): number {
   return best
 }
 
+/** First row at or after `from` (walking in `dir`) that has items, or -1. */
+function occupiedRow(rows: Rows, from: number, dir: 1 | -1): number {
+  for (let r = from; r >= 0 && r < rows.length; r += dir) if (rows[r].length > 0) return r
+  return -1
+}
+
 function step(at: Cell, delta: 1 | -1, rows: Rows): Cell | null {
   const col = at.col + delta
   if (col >= 0 && col < rows[at.row].length) return { row: at.row, col }
-  const row = at.row + delta
-  if (row < 0 || row >= rows.length || rows[row].length === 0) return null
+  const row = occupiedRow(rows, at.row + delta, delta)
+  if (row < 0) return null
   return { row, col: delta === 1 ? 0 : rows[row].length - 1 }
 }
 
 function vertical(at: Cell, rowDelta: number, rows: Rows): Cell | null {
-  let row = at.row + rowDelta
-  row = Math.max(0, Math.min(rows.length - 1, row))
-  if (row === at.row || rows[row].length === 0) return null
+  const dir: 1 | -1 = rowDelta > 0 ? 1 : -1
+  const wanted = Math.max(0, Math.min(rows.length - 1, at.row + rowDelta))
+  // A folded (empty) target row is skipped in the direction of travel, then against it.
+  let row = occupiedRow(rows, wanted, dir)
+  if (row < 0) row = occupiedRow(rows, wanted, dir === 1 ? -1 : 1)
+  if (row < 0 || row === at.row) return null
   return { row, col: nearest(rows[row], rows[at.row][at.col]) }
 }
 
