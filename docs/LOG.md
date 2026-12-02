@@ -250,7 +250,7 @@ Short entry per work unit: what, why, how proven. Newest last.
   `data-[side=...]` variants. (3) Smallest edits to shared files: one import and one line in `command-palette.tsx`, an `enabled` option on `useAnalyticsCatalog`.
   (4) Modals that navigate wait 350ms for the sheet behind them to close (a route that streams in while the page is still inert hydrates against HTML without
   those attributes).
-- **Proof**: 150 Vitest cases for the pure layers (query merging, cross-filters, drill scope, grid layout, edit operations, saver, templates/gallery, health,
+- **Proof**: 157 Vitest cases for the pure layers (query merging, cross-filters, drill scope, grid layout, edit operations, saver, templates/gallery, health,
   goals, insights, intent parser, explorer state, tables/pivot, formats). Playwright `e2e/analytics.spec.ts`: 69 cases on desktop 1280, iPad gen 7 and Pixel 7
   (open every seed dashboard, health page, global filter, range preset, cross-filter, drill sheet, table view, Explorer query + save to dashboard, palette query,
   edit-mode drag and resize persisting across a reload (menu steps on touch layouts), add/undo/redo/delete, create from template, reorder, delete, Health
