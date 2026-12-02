@@ -29,14 +29,18 @@ def provider_http(web: FakeWeb) -> ProviderHttp:
     return ProviderHttp(transport=web.transport, sleep=web.sleep, min_interval_scale=0)
 
 
+def install_fakes(app: FastAPI, web: FakeWeb, provider_http: ProviderHttp) -> None:
+    """Swap an app's registry and cover fetcher for ones wired to the fake web."""
+    app.state.provider_registry = build_builtin_registry(provider_http)
+    app.state.provider_http = provider_http
+    app.state.remote_fetcher = RemoteFetcher(resolver=public_resolver, transport=web.transport)
+
+
 @pytest.fixture(autouse=True)
 async def builtin_providers(
     app: FastAPI, web: FakeWeb, provider_http: ProviderHttp
 ) -> AsyncIterator[None]:
-    """Swap the app's registry and cover fetcher for ones wired to the fake web."""
-    app.state.provider_registry = build_builtin_registry(provider_http)
-    app.state.provider_http = provider_http
-    app.state.remote_fetcher = RemoteFetcher(resolver=public_resolver, transport=web.transport)
+    install_fakes(app, web, provider_http)
     yield
     await provider_http.aclose()
 

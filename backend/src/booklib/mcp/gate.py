@@ -2,7 +2,7 @@
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from booklib.errors import TooManyRequests
 from booklib.mcp.caller import ANONYMOUS, BASE_URL_KEY, CALLER_KEY, Caller
@@ -37,7 +37,7 @@ def _bearer_present(header: str | None) -> bool:
 class McpGate:
     """Authenticates each HTTP request, then hands it to the MCP session manager."""
 
-    def __init__(self, rt: McpRuntime, handle) -> None:
+    def __init__(self, rt: McpRuntime, handle: ASGIApp) -> None:
         self._rt = rt
         self._handle = handle
         self._failures = LoginThrottle(FAILURES_PER_MINUTE, 60)

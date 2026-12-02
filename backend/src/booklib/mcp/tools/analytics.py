@@ -259,7 +259,7 @@ async def get_goals(
 ) -> CallToolResult:
     """Yearly reading and buying goals with progress: books read / bought / money spent against
     the targets, the pace expected by now, a projection and a status (ahead, on_track, behind,
-    done, missed). Targets are set by the owner in the web app; unset goals are null."""
+    done, missed). Targets are set by the owner in the web app; unset goals are omitted."""
     async with runtime_of(ctx).session() as session:
         progress = await goals.progress(session, year or date.today().year)
     parts = [

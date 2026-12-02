@@ -137,7 +137,7 @@ async def search_books(
     "books without a cover" (with `filter`), "everything tagged 'to-lend'". Use `query` for words
     (also partial author names), `author` only for an exact stored name. Returns `items`
     (compact rows; pass an item's `id` to get_book/update_book/...), `total`, and `next_offset`
-    (null on the last page: call again with offset=next_offset for more). For counts and sums
+    (absent on the last page; otherwise call again with offset=next_offset). For counts and sums
     over many books prefer analytics_query instead of paging through all rows."""
     arguments = {
         "q": query,

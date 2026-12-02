@@ -2,7 +2,7 @@
 
 Shared by ``add_book_by_barcode`` (one code) and ``batch_add_books_by_barcode`` (many). The
 rule is "never guess": a book is created only when exactly one provider answered, or when
-several answered with the same title and first author (then the merged best-of-all record is
+several answered with the same title (then the merged best-of-all record is
 used). Everything else comes back as candidates plus an instruction for the agent.
 """
 
@@ -66,10 +66,12 @@ class Outcome:
 
 
 def _same_book(first: BookCandidate, other: BookCandidate) -> bool:
-    def key(candidate: BookCandidate) -> tuple[str, str]:
-        return title_key(candidate.title, candidate.authors[0] if candidate.authors else None)
+    """Same barcode, so the same edition: titles agree (a subtitle may be missing on one side).
 
-    return key(first) == key(other)
+    Authors are not compared: providers romanise names differently (Dostoevsky/Dostoyevsky).
+    """
+    one, two = title_key(first.title, None)[0], title_key(other.title, None)[0]
+    return bool(one and two) and (one.startswith(two) or two.startswith(one))
 
 
 def pick_candidate(result: BarcodeLookup) -> BookCandidate | None:

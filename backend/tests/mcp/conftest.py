@@ -1,13 +1,23 @@
 """MCP tests: the real app (embedded Postgres, real providers over a fake web) driven through the
 official SDK client."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 import pytest
 from fastapi import FastAPI
 
 from booklib.services import tokens
-from tests.providers.conftest import builtin_providers, provider_http, web  # noqa: F401
+from tests.conftest import running_app
+from tests.providers.conftest import (  # noqa: F401
+    builtin_providers,
+    install_fakes,
+    provider_http,
+    web,
+)
+from tests.providers.support import FakeWeb
+
+AppFactory = Callable[..., AbstractAsyncContextManager[FastAPI]]
 
 
 @pytest.fixture
@@ -16,3 +26,23 @@ async def token(app: FastAPI) -> AsyncIterator[str]:
     async with app.state.session_factory() as session:
         _, plaintext = await tokens.create_token(session, "test agent")
     yield plaintext
+
+
+@pytest.fixture
+def make_app(pg_url: str, web: FakeWeb, provider_http) -> AppFactory:  # noqa: F811
+    """Build an extra app with other settings (``mcp_require_token=False`` ...)."""
+
+    @asynccontextmanager
+    async def build(**overrides: object) -> AsyncIterator[FastAPI]:
+        async with running_app(pg_url, **overrides) as running:
+            install_fakes(running, web, provider_http)
+            yield running
+
+    return build
+
+
+async def new_token(app: FastAPI, name: str = "extra") -> tuple[str, str]:
+    """(token id, plaintext) of one more token."""
+    async with app.state.session_factory() as session:
+        row, plaintext = await tokens.create_token(session, name)
+    return str(row.id), plaintext

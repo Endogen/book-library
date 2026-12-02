@@ -158,7 +158,7 @@ async def add_book_by_barcode(ctx: Context, **arguments: Any) -> CallToolResult:
     """Look a barcode up and add the book in ONE call (the normal way to catalogue a book).
 
     Creates the book (with cover) only when the answer is unambiguous: exactly one provider
-    answered, or several agree on title and first author. A barcode that is already owned is
+    answered, or several agree on the title. A barcode that is already owned is
     NOT added again: `status` is 'duplicate' and `book_id` points at the existing book. If the
     providers disagree (`status` 'ambiguous') or know nothing ('not_found') nothing is created and
     `how_to_continue` says what to do (candidates are listed for the ambiguous case). Optional
