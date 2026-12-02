@@ -1,0 +1,62 @@
+{
+ "total": 2,
+ "books": [
+  {
+   "title": "Crime and Punishment",
+   "title_long": "Crime and Punishment (Penguin Classics)",
+   "isbn": "0679734503",
+   "isbn13": "9780679734505",
+   "dewey_decimal": "[Fic]",
+   "binding": "Hardcover",
+   "publisher": "Vintage",
+   "language": "en",
+   "date_published": "1993",
+   "edition": "Revised",
+   "pages": 545,
+   "dimensions": "Height: 7.8 Inches, Length: 5.1 Inches, Weight: 1.1 Pounds, Width: 1.2 Inches",
+   "overview": "A short overview.",
+   "image": null,
+   "msrp": "17.00",
+   "excerpt": "",
+   "synopsis": "Raskolnikov, a destitute former student, commits a murder.",
+   "authors": [
+    "Dostoevsky, Fyodor"
+   ],
+   "subjects": [
+    "Classics",
+    "Psychological fiction",
+    "Russian literature"
+   ],
+   "reviews": []
+  },
+  {
+   "title": "Crime and Punishment",
+   "title_long": "Crime and Punishment (Penguin Classics)",
+   "isbn": "0140449132",
+   "isbn13": "9780140449136",
+   "dewey_decimal": "[Fic]",
+   "binding": "Paperback",
+   "publisher": "Penguin Classics",
+   "language": "en",
+   "date_published": "2003-02-27T00:00:01Z",
+   "edition": "Revised",
+   "pages": 720,
+   "dimensions": "Height: 7.8 Inches, Length: 5.1 Inches, Weight: 1.1 Pounds, Width: 1.2 Inches",
+   "overview": "A short overview.",
+   "image": "https://images.isbndb.com/covers/91/36/9780140449136.jpg",
+   "msrp": "17.00",
+   "excerpt": "",
+   "synopsis": "Raskolnikov, a destitute former student, commits a murder.",
+   "authors": [
+    "Dostoyevsky, Fyodor",
+    "McDuff, David (Translator)"
+   ],
+   "subjects": [
+    "Classics",
+    "Psychological fiction",
+    "Russian literature"
+   ],
+   "reviews": []
+  }
+ ]
+}

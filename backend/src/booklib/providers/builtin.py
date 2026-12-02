@@ -4,6 +4,7 @@ from booklib.providers.abstract import HttpProvider
 from booklib.providers.dnb import DnbProvider
 from booklib.providers.googlebooks import GoogleBooksProvider
 from booklib.providers.http import ProviderHttp
+from booklib.providers.isbndb import IsbndbProvider
 from booklib.providers.openlibrary import OpenLibraryProvider
 from booklib.providers.registry import ProviderRegistry
 
@@ -11,6 +12,7 @@ BUILTIN_PROVIDERS: tuple[type[HttpProvider], ...] = (
     OpenLibraryProvider,
     GoogleBooksProvider,
     DnbProvider,
+    IsbndbProvider,
 )
 
 
