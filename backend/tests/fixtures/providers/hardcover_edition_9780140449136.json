@@ -1,0 +1,81 @@
+{
+ "data": {
+  "editions": [
+   {
+    "title": "Crime and Punishment",
+    "subtitle": null,
+    "pages": 720,
+    "release_date": "2003-02-27",
+    "isbn_10": "0140449132",
+    "isbn_13": "9780140449136",
+    "edition_format": "Paperback",
+    "language": {
+     "code2": "en"
+    },
+    "publisher": {
+     "name": "Penguin Classics"
+    },
+    "image": {
+     "url": "https://assets.hardcover.app/edition/1/crime.jpg"
+    },
+    "book": {
+     "slug": "crime-and-punishment",
+     "title": "Crime and Punishment",
+     "description": "A young man commits murder and is consumed by guilt.",
+     "rating": 4.21,
+     "ratings_count": 15234,
+     "release_year": 1866,
+     "cached_tags": {
+      "Genre": [
+       {
+        "tag": "Classics",
+        "tagSlug": "classics",
+        "category": "Genre",
+        "categorySlug": "genre",
+        "spoilerRatio": 0,
+        "count": 900
+       },
+       {
+        "tag": "fiction",
+        "tagSlug": "fiction",
+        "category": "Genre",
+        "categorySlug": "genre",
+        "spoilerRatio": 0,
+        "count": 800
+       }
+      ],
+      "Mood": [
+       {
+        "tag": "dark",
+        "tagSlug": "dark",
+        "category": "Mood",
+        "categorySlug": "mood",
+        "spoilerRatio": 0,
+        "count": 50
+       }
+      ]
+     },
+     "contributions": [
+      {
+       "author": {
+        "name": "Fyodor Dostoevsky"
+       }
+      }
+     ],
+     "cached_contributors": [
+      {
+       "author": {
+        "name": "Fyodor Dostoevsky",
+        "slug": "fyodor-dostoevsky"
+       },
+       "contribution": null
+      }
+     ],
+     "image": {
+      "url": "https://assets.hardcover.app/book/1/crime.jpg"
+     }
+    }
+   }
+  ]
+ }
+}

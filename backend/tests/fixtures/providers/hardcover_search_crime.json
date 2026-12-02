@@ -1,0 +1,67 @@
+{
+ "data": {
+  "search": {
+   "results": {
+    "facet_counts": [],
+    "found": 2,
+    "hits": [
+     {
+      "document": {
+       "title": "Crime and Punishment",
+       "subtitle": "",
+       "author_names": [
+        "Fyodor Dostoevsky"
+       ],
+       "description": "Desc of Crime and Punishment",
+       "image": {
+        "url": "https://assets.hardcover.app/book/x/Cri.jpg"
+       },
+       "isbns": [
+        "9780140449136",
+        "0140449132"
+       ],
+       "pages": 720,
+       "rating": 4.1,
+       "ratings_count": 10,
+       "release_year": 1866,
+       "slug": "crime-and-punishment",
+       "genres": [
+        "Classics",
+        "Fiction"
+       ]
+      }
+     },
+     {
+      "document": {
+       "title": "Punishment Park",
+       "subtitle": "",
+       "author_names": [
+        "Peter Watkins"
+       ],
+       "description": "Desc of Punishment Park",
+       "image": {
+        "url": "https://assets.hardcover.app/book/x/Pun.jpg"
+       },
+       "isbns": [],
+       "pages": null,
+       "rating": 4.1,
+       "ratings_count": 10,
+       "release_year": 1971,
+       "slug": "punishment-park",
+       "genres": [
+        "Classics",
+        "Fiction"
+       ]
+      }
+     }
+    ],
+    "page": 1,
+    "request_params": {
+     "per_page": 10,
+     "q": "crime and punishment"
+    },
+    "search_time_ms": 3
+   }
+  }
+ }
+}
