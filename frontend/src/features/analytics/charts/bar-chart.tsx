@@ -60,7 +60,7 @@ type Inner = BarChartProps & { size: Size; helpers: TipHelpers }
 export function BarChart(props: BarChartProps) {
   const horizontal = props.orientation === "horizontal"
   return (
-    <ChartViewport selecting={(props.interaction?.selected?.size ?? 0) > 0} label={props.label} className={horizontal ? "overflow-y-auto" : undefined}>
+    <ChartViewport selecting={(props.interaction?.selected?.size ?? 0) > 0} label={props.label} className={horizontal ? "overflow-x-hidden overflow-y-auto" : undefined}>
       {(size, helpers) => (horizontal ? <Horizontal {...props} size={size} helpers={helpers} /> : <Vertical {...props} size={size} helpers={helpers} />)}
     </ChartViewport>
   )

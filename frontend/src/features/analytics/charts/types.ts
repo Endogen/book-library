@@ -44,7 +44,7 @@ export function tipFor(props: ChartProps, c: number, hint?: string): TipContent 
   }
 }
 
-export const CLICK_HINT = "Click to filter · Shift-click for more"
+export const CLICK_HINT = "Click to filter · Shift-click for actions"
 
 /** Colour of the i-th category when categories (slices, cells) carry the colour, not series. */
 export function categoryColor(label: string, i: number, colors?: string[]): string {

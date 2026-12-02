@@ -118,7 +118,7 @@ export function WidgetFrame(props: FrameProps) {
     >
       {refreshing && <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-0.5 animate-pulse bg-brass" />}
       <Header title={title} description={description} actions={actions} />
-      <div className={cn("min-h-0 flex-1", flush ? "pt-1" : "px-3 pt-1 pb-3")}>
+      <div className={cn("min-h-0 flex-1 overflow-clip", flush ? "pt-1" : "px-3 pt-1 pb-3")}>
         <Body {...props}>{props.children}</Body>
       </div>
       {state === "ready" && <Trailer legend={props.legend} footer={props.footer} />}
