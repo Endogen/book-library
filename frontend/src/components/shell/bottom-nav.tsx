@@ -58,7 +58,7 @@ export function BottomNav() {
   const { authenticated } = useAuth()
   const [adding, setAdding] = useState(false)
   // The add and edit pages have their own sticky actions; the "+" would sit on top of them.
-  const showFab = authenticated && !/^/add(/|$)|/edit$/.test(pathname)
+  const showFab = authenticated && !/^\/add(\/|$)|\/edit$/.test(pathname)
   return (
     <>
       {showFab && (
