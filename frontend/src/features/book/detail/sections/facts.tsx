@@ -3,7 +3,7 @@
 import { RarityBadge } from "@/components/codex/RarityBadge"
 import { RatingStars } from "@/components/codex/RatingStars"
 import { CopyButton } from "@/components/codex/CopyButton"
-import { useAuth, useUpdateBook } from "@/lib/api/hooks"
+import { useAuth, useRateBook } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { barsOf, ean13Modules } from "../../lib/barcode"
 import { Ledger, LedgerRow } from "../section-frame"
@@ -50,9 +50,9 @@ function Copyable({ value, label }: { value: string; label: string }) {
 
 function OwnerRating({ book }: { book: Book }) {
   const { authenticated } = useAuth()
-  const update = useUpdateBook(book.id)
+  const rate = useRateBook(book.id)
   if (book.rating === null && !authenticated) return <span className="text-muted-foreground">Not rated</span>
-  return <RatingStars value={book.rating} size={18} showNumber onChange={authenticated ? (rating) => update.mutate({ rating }) : undefined} />
+  return <RatingStars value={book.rating} size={18} showNumber onChange={authenticated ? (rating) => rate.mutate(rating) : undefined} onClear={authenticated ? () => rate.mutate(null) : undefined} />
 }
 
 function dateText(value: string | null): string | null {

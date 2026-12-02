@@ -17,6 +17,7 @@ import { PAGE_SIZE, authApi, booksApi, dataApi, facetsApi, lookupApi, providersA
 import type {
   AppSettingsUpdate,
   AuthState,
+  Book,
   BookCandidate,
   BookInput,
   BookPage,
@@ -129,6 +130,26 @@ export function useUpdateBook(id: string) {
       qc.setQueryData(qk.books.detail(id), book)
       return invalidateBooks(qc)
     },
+  })
+}
+
+/** Sets or clears the star rating. The detail cache changes at once (the stars stay where the owner clicked) and rolls back on failure. */
+export function useRateBook(id: string) {
+  const qc = useQueryClient()
+  const key = qk.books.detail(id)
+  return useMutation({
+    mutationFn: (rating: number | null) => booksApi.update(id, { rating }),
+    onMutate: async (rating) => {
+      await qc.cancelQueries({ queryKey: key })
+      const previous = qc.getQueryData<Book>(key)
+      if (previous) qc.setQueryData<Book>(key, { ...previous, rating })
+      return { previous }
+    },
+    onError: (_error, _rating, context) => {
+      if (context?.previous) qc.setQueryData(key, context.previous)
+    },
+    onSuccess: (book) => qc.setQueryData(key, book),
+    onSettled: () => invalidateBooks(qc),
   })
 }
 

@@ -8,7 +8,7 @@ import { RarityBadge } from "@/components/codex/RarityBadge"
 import { RatingStars } from "@/components/codex/RatingStars"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
-import { useAuth, useUpdateBook } from "@/lib/api/hooks"
+import { useAuth, useRateBook } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { imageSrc } from "@/lib/book-visuals"
 import { formatCurrency } from "@/lib/format"
@@ -85,12 +85,12 @@ function Labels({ book }: { book: Book }) {
 /** The star rating: editable for the owner, a read-only picture for visitors. */
 function Rating({ book }: { book: Book }) {
   const { authenticated } = useAuth()
-  const update = useUpdateBook(book.id)
+  const rate = useRateBook(book.id)
   if (!authenticated && book.rating === null) return null
   return (
     <div className="mt-3 flex items-center gap-3">
-      <RatingStars value={book.rating} size={20} showNumber onChange={authenticated ? (rating) => update.mutate({ rating }) : undefined} />
-      {authenticated && <span className="text-xs text-muted-foreground">{update.isPending ? "Saving…" : update.isError ? "Could not save" : book.rating === null ? "Tap to rate" : ""}</span>}
+      <RatingStars value={book.rating} size={20} showNumber onChange={authenticated ? (rating) => rate.mutate(rating) : undefined} onClear={authenticated ? () => rate.mutate(null) : undefined} />
+      {authenticated && <span className="text-xs text-muted-foreground">{rate.isPending ? "Saving…" : rate.isError ? "Could not save" : book.rating === null ? "Tap to rate" : ""}</span>}
     </div>
   )
 }

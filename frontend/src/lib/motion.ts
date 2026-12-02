@@ -4,7 +4,8 @@
  * Durations stay within 150-400 ms (ARCHITECTURE section 8).
  */
 import type { Transition, Variants } from "motion/react"
-import { useReducedMotion } from "motion/react"
+import { MotionConfigContext, useReducedMotion } from "motion/react"
+import { useContext } from "react"
 
 export const ease = {
   /** Gentle, paper-like deceleration. Mirrors --ease-paper in globals.css. */
@@ -74,3 +75,15 @@ export function useMotionPreset(name: VariantName): Variants {
 
 export const hoverLift = { y: -4, transition: spring.snappy } as const
 export const press = { scale: 0.98, transition: spring.snappy } as const
+
+/**
+ * Whether decorative motion may play: false for `prefers-reduced-motion` and for the Settings > Appearance override
+ * ("reduce"), true for the "full" override. (`useReducedMotion` alone only knows the system setting.)
+ */
+export function useMotionAllowed(): boolean {
+  const { reducedMotion } = useContext(MotionConfigContext)
+  const system = useReducedMotion()
+  if (reducedMotion === "always") return false
+  if (reducedMotion === "never") return true
+  return !system
+}

@@ -73,12 +73,7 @@ function RatingField() {
         <div className="space-y-1.5">
           <span className="text-[0.8125rem] font-medium">Your rating</span>
           <div className="flex items-center gap-3">
-            <RatingStars value={field.value} size={26} onChange={(v) => field.onChange(v)} showNumber />
-            {field.value !== null && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange(null)}>
-                Clear
-              </Button>
-            )}
+            <RatingStars value={field.value} size={26} onChange={(v) => field.onChange(v)} onClear={() => field.onChange(null)} showNumber />
           </div>
         </div>
       )}
