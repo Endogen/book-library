@@ -90,19 +90,29 @@ function frameGrabber(video: HTMLVideoElement): () => Frame | null {
   }
 }
 
+/** Full-resolution JPEG of the current video frame. */
+function stillOf(video: HTMLVideoElement): Promise<Blob | null> {
+  if (video.readyState < 2 || video.videoWidth === 0) return Promise.resolve(null)
+  const canvas = document.createElement("canvas")
+  canvas.width = video.videoWidth
+  canvas.height = video.videoHeight
+  canvas.getContext("2d")?.drawImage(video, 0, 0)
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92))
+}
+
 export interface LiveFrameSource extends FrameSource {
   track: MediaStreamTrack | undefined
 }
 
 /** The real camera: rear-facing preferred, played in the visible <video>, frames read from it. */
 export const liveCamera: CameraSource = {
-  async open(video) {
+  async open(video, options) {
     assertCameraAvailable()
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: "environment" }, ...(options?.quality === "photo" ? { width: { ideal: 2560 }, height: { ideal: 1440 } } : { width: { ideal: 1280 }, height: { ideal: 720 } }) },
       })
     } catch (error) {
       throw classifyCameraError(error)
@@ -122,6 +132,7 @@ export const liveCamera: CameraSource = {
     const source: LiveFrameSource = {
       track,
       grab: frameGrabber(owned),
+      still: () => stillOf(owned),
       torch: torchOf(track),
       stop() {
         stream.getTracks().forEach((t) => t.stop())

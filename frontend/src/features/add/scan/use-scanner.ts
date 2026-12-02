@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react"
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react"
 import { focusAt } from "./camera"
 import { scanFeedback } from "./feedback"
 import { startScanLoop } from "./scan-loop"
@@ -23,7 +23,8 @@ export interface UseScannerOptions {
 export interface ScannerState {
   status: ScannerStatus
   error: CameraError | null
-  videoRef: RefObject<HTMLVideoElement | null>
+  /** Callback ref for the preview <video>. */
+  attachVideo: (element: HTMLVideoElement | null) => void
   torch: { supported: boolean; on: boolean; toggle: () => void }
   /** Last tap-to-focus point in element-relative percent, for the focus ring animation. */
   focusPoint: { x: number; y: number; key: number } | null
@@ -42,7 +43,7 @@ interface Held {
  */
 export function useScanner({ active, accept, onCode, onRejected, warmMs = 45_000 }: UseScannerOptions): ScannerState {
   const services = useScannerServices()
-  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [video, attachVideo] = useState<HTMLVideoElement | null>(null)
   const [status, setStatus] = useState<ScannerStatus>("idle")
   const [error, setError] = useState<CameraError | null>(null)
   const [held, setHeld] = useState<Held | null>(null)
@@ -56,13 +57,13 @@ export function useScanner({ active, accept, onCode, onRejected, warmMs = 45_000
 
   // Open the camera (and the decoder) when the scanner becomes active; keep it while warm.
   useEffect(() => {
-    if (!active || held) return
+    if (!active || held || !video) return
     let cancelled = false
     const open = async () => {
       setStatus("starting")
       setError(null)
       try {
-        const [source, decoder] = await Promise.all([services.camera.open(videoRef.current), services.createDecoder()])
+        const [source, decoder] = await Promise.all([services.camera.open(video), services.createDecoder()])
         if (cancelled) source.stop()
         else {
           setHeld({ source, decoder })
@@ -78,7 +79,7 @@ export function useScanner({ active, accept, onCode, onRejected, warmMs = 45_000
     return () => {
       cancelled = true
     }
-  }, [active, held, services, attempt])
+  }, [active, held, services, attempt, video])
 
   // Decode while active.
   useEffect(() => {
@@ -135,7 +136,7 @@ export function useScanner({ active, accept, onCode, onRejected, warmMs = 45_000
   return {
     status,
     error,
-    videoRef,
+    attachVideo,
     torch: { supported: !!held?.source.torch?.supported, on: torchOn, toggle: toggleTorch },
     focusPoint,
     onPreviewPointerDown,

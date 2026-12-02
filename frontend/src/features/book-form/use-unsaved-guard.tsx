@@ -14,6 +14,44 @@ function internalHref(anchor: HTMLAnchorElement): string | null {
   return url.pathname + url.search + url.hash
 }
 
+const isPlainClick = (event: MouseEvent): boolean => event.button === 0 && !event.defaultPrevented && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+
+function clickedHref(event: MouseEvent): string | null {
+  const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
+  return anchor ? internalHref(anchor) : null
+}
+
+/** Wires the three ways of leaving a page (tab close, in-app link, back button) to `ask` while `guarded.current`. */
+function installGuard(guarded: { current: boolean }, ask: (href: string | null) => void): () => void {
+  const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (!guarded.current) return
+    event.preventDefault()
+    event.returnValue = ""
+  }
+  const onClick = (event: MouseEvent) => {
+    if (!guarded.current || !isPlainClick(event)) return
+    const href = clickedHref(event)
+    if (!href) return
+    event.preventDefault()
+    event.stopPropagation()
+    ask(href)
+  }
+  const onPopState = () => {
+    if (!guarded.current) return
+    // Undo the back step, then ask.
+    window.history.pushState(window.history.state, "", window.location.href)
+    ask(null)
+  }
+  window.addEventListener("beforeunload", onBeforeUnload)
+  document.addEventListener("click", onClick, true)
+  window.addEventListener("popstate", onPopState)
+  return () => {
+    window.removeEventListener("beforeunload", onBeforeUnload)
+    document.removeEventListener("click", onClick, true)
+    window.removeEventListener("popstate", onPopState)
+  }
+}
+
 /**
  * Warns before the owner loses unsaved work: tab close/reload (beforeunload), in-app links (captured clicks) and the
  * browser back button. Returns the confirmation dialog to render and `release()` to call right before an intentional
@@ -31,38 +69,12 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; release: (
 
   useEffect(() => {
     if (!dirty) return
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!guarded.current) return
-      event.preventDefault()
-      event.returnValue = ""
-    }
-    const onClick = (event: MouseEvent) => {
-      if (!guarded.current || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
-      const href = anchor ? internalHref(anchor) : null
-      if (!href) return
-      event.preventDefault()
-      event.stopPropagation()
-      setPending({ href })
-    }
-    const onPopState = () => {
-      if (!guarded.current) return
-      // Undo the back step, then ask.
-      window.history.pushState(window.history.state, "", window.location.href)
-      setPending({ href: null })
-    }
     if (!pushed.current) {
+      // One extra history entry so the back button can be intercepted.
       window.history.pushState(window.history.state, "", window.location.href)
       pushed.current = true
     }
-    window.addEventListener("beforeunload", onBeforeUnload)
-    document.addEventListener("click", onClick, true)
-    window.addEventListener("popstate", onPopState)
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload)
-      document.removeEventListener("click", onClick, true)
-      window.removeEventListener("popstate", onPopState)
-    }
+    return installGuard(guarded, (href) => setPending({ href }))
   }, [dirty])
 
   const release = useCallback(() => {

@@ -148,7 +148,7 @@ export function ScannerView({ scanner, lastScan, onPhoto, onType, className }: S
     >
       <div className="relative aspect-[4/5] max-h-[66dvh] min-h-64 w-full sm:aspect-[16/10]" onPointerDown={scanner.onPreviewPointerDown}>
         {/* Always mounted so the stream can attach; hidden while there is nothing to show. */}
-        <video ref={scanner.videoRef} playsInline muted autoPlay aria-hidden="true" className={cn("absolute inset-0 size-full object-cover", scanner.status !== "live" && "invisible")} />
+        <video ref={scanner.attachVideo} playsInline muted autoPlay aria-hidden="true" className={cn("absolute inset-0 size-full object-cover", scanner.status !== "live" && "invisible")} />
         {failed && <div className="absolute inset-0 text-foreground"><Problem scanner={scanner} onPhoto={onPhoto} onType={onType} /></div>}
         {scanner.status === "starting" && (
           <div className="absolute inset-0 flex items-center justify-center bg-ink/80 text-sm text-white/80" role="status">

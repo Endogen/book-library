@@ -134,10 +134,10 @@ export function ResultStep({ code, session, allowDuplicate, onAllowDuplicate, on
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="order-2 min-w-0 space-y-5 lg:order-1">
-        {session.duplicateId && <DuplicateWarning duplicateId={session.duplicateId} allow={allowDuplicate} onAllow={onAllowDuplicate} />}
         <ComparePanel session={session} />
       </div>
       <div className="order-1 space-y-4 lg:sticky lg:top-24 lg:order-2">
+        {session.duplicateId && <DuplicateWarning duplicateId={session.duplicateId} allow={allowDuplicate} onAllow={onAllowDuplicate} />}
         <CandidatePreview resolved={session.resolved} coverUrl={session.coverUrl} choice={session.choice} names={session.names} barcode={code} />
         <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
           <Button size="lg" variant="brass" className="min-h-12 flex-1" disabled={blocked} onClick={onContinue}>

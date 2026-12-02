@@ -24,40 +24,53 @@ async function refresh(qc: QueryClient, book: Book): Promise<void> {
   await Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
 }
 
-/** Creates the book with the cover route that fits the cover kind, then attaches queued digital copies. */
-export async function createBookFromForm(
-  qc: QueryClient,
-  values: BookFormValues,
-  cover: CoverState,
-  files: QueuedFile[],
-  opts: { metadataSource?: string | null; progress?: SaveProgress; signal?: AbortSignal } = {},
-): Promise<CreateResult> {
-  const { progress, signal } = opts
-  const payload: BookInput = { ...toPayload(values), ...(opts.metadataSource ? { metadata_source: opts.metadataSource } : {}) } as BookInput
-  let book: Book
-  if (cover.kind === "remote") {
-    progress?.("book")
-    const candidate = { title: payload.title, provider: cover.provider ?? opts.metadataSource ?? "manual", cover_url: cover.url, barcode: payload.barcode ?? null }
-    book = await lookupApi.importCandidate(candidate as Parameters<typeof lookupApi.importCandidate>[0], payload)
-  } else {
-    let coverId: string | undefined
-    if (cover.kind === "file") {
-      progress?.("cover")
-      const image = await uploadFile({ path: "/images", file: cover.blob, filename: cover.name, schema: imageUploadSchema, signal, onProgress: (p) => progress?.("cover", { fraction: p.fraction }) })
-      coverId = image.id
-    } else if (cover.kind === "existing") coverId = cover.imageId
-    progress?.("book")
-    book = await booksApi.create(coverId ? { ...payload, cover_image_id: coverId } : payload)
-  }
-  const fileFailures: string[] = []
-  for (const queued of files) {
-    progress?.("files", { name: queued.file.name, fraction: 0 })
+interface StepOptions {
+  metadataSource?: string | null
+  progress?: SaveProgress
+  signal?: AbortSignal
+}
+
+/** Provider or pasted-address covers are fetched by the server, in the same call that creates the book. */
+function importWithRemoteCover(payload: BookInput, cover: Extract<CoverState, { kind: "remote" }>, opts: StepOptions): Promise<Book> {
+  opts.progress?.("book")
+  const candidate = { title: payload.title, provider: cover.provider ?? opts.metadataSource ?? "manual", cover_url: cover.url, barcode: payload.barcode ?? null }
+  return lookupApi.importCandidate(candidate as Parameters<typeof lookupApi.importCandidate>[0], payload)
+}
+
+async function coverIdOf(cover: CoverState, opts: StepOptions): Promise<string | undefined> {
+  if (cover.kind === "existing") return cover.imageId
+  if (cover.kind !== "file") return undefined
+  opts.progress?.("cover")
+  const image = await uploadFile({ path: "/images", file: cover.blob, filename: cover.name, schema: imageUploadSchema, signal: opts.signal, onProgress: (p) => opts.progress?.("cover", { fraction: p.fraction }) })
+  return image.id
+}
+
+async function createWithCover(payload: BookInput, cover: CoverState, opts: StepOptions): Promise<Book> {
+  if (cover.kind === "remote") return importWithRemoteCover(payload, cover, opts)
+  const coverId = await coverIdOf(cover, opts)
+  opts.progress?.("book")
+  return booksApi.create(coverId ? { ...payload, cover_image_id: coverId } : payload)
+}
+
+/** Attaches the queued digital copies one by one; a failed file never undoes the book. */
+async function attachFiles(book: Book, files: QueuedFile[], opts: StepOptions): Promise<string[]> {
+  const failures: string[] = []
+  for (const { file } of files) {
+    opts.progress?.("files", { name: file.name, fraction: 0 })
     try {
-      await uploadFile({ path: `/books/${book.id}/files`, file: queued.file, signal, onProgress: (p) => progress?.("files", { name: queued.file.name, fraction: p.fraction }) })
+      await uploadFile({ path: `/books/${book.id}/files`, file, signal: opts.signal, onProgress: (p) => opts.progress?.("files", { name: file.name, fraction: p.fraction }) })
     } catch {
-      fileFailures.push(queued.file.name)
+      failures.push(file.name)
     }
   }
+  return failures
+}
+
+/** Creates the book with the cover route that fits the cover kind, then attaches queued digital copies. */
+export async function createBookFromForm(qc: QueryClient, values: BookFormValues, cover: CoverState, files: QueuedFile[], opts: StepOptions = {}): Promise<CreateResult> {
+  const payload = { ...toPayload(values), ...(opts.metadataSource ? { metadata_source: opts.metadataSource } : {}) } as BookInput
+  const book = await createWithCover(payload, cover, opts)
+  const fileFailures = await attachFiles(book, files, opts)
   await refresh(qc, book)
   return { book, fileFailures, coverMissing: cover.kind === "remote" && !book.cover_image_id }
 }

@@ -23,6 +23,13 @@ export interface FrameSource {
   stop(): void
   /** Present for live cameras only. */
   torch?: TorchControl
+  /** Full-resolution still (JPEG) for "take a photo"; sources without it are read through `grab()`. */
+  still?(): Promise<Blob | null>
+}
+
+export interface OpenOptions {
+  /** `photo` asks for the camera's best resolution (cover photos); `scan` keeps frames small and fast. */
+  quality?: "scan" | "photo"
 }
 
 /**
@@ -30,7 +37,7 @@ export interface FrameSource {
  * preview); tests inject sources that ignore the element and replay fixture frames.
  */
 export interface CameraSource {
-  open(video: HTMLVideoElement | null): Promise<FrameSource>
+  open(video: HTMLVideoElement | null, options?: OpenOptions): Promise<FrameSource>
 }
 
 export type CameraErrorKind = "insecure" | "unsupported" | "denied" | "no-camera" | "busy" | "unknown"

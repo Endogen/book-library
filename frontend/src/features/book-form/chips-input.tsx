@@ -35,22 +35,28 @@ export function ChipsInput({ label, value, onChange, options = [], placeholder, 
     setActive(0)
   }
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault()
-      setOpen(true)
-      const step = event.key === "ArrowDown" ? 1 : -1
-      setActive((a) => (suggestions.length ? (a + step + suggestions.length) % suggestions.length : 0))
-    } else if (event.key === "Enter" || event.key === ",") {
-      if (event.key === "Enter" && !text.trim()) return
-      event.preventDefault()
-      commit(suggestions[active]?.value ?? text)
-    } else if (event.key === "Backspace" && text === "" && value.length > 0) {
-      onChange(value.slice(0, -1))
-    } else if (event.key === "Escape") {
-      setOpen(false)
-    }
+  const move = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.preventDefault()
+    setOpen(true)
+    const step = event.key === "ArrowDown" ? 1 : -1
+    setActive((a) => (suggestions.length ? (a + step + suggestions.length) % suggestions.length : 0))
   }
+
+  const accept = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !text.trim()) return
+    event.preventDefault()
+    commit(suggestions[active]?.value ?? text)
+  }
+
+  const handlers: Record<string, (event: KeyboardEvent<HTMLInputElement>) => void> = {
+    ArrowDown: move,
+    ArrowUp: move,
+    Enter: accept,
+    ",": accept,
+    Backspace: () => text === "" && value.length > 0 && onChange(value.slice(0, -1)),
+    Escape: () => setOpen(false),
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => handlers[event.key]?.(event)
 
   return (
     <div className="relative min-w-0 space-y-1.5" data-testid={testId}>

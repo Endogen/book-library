@@ -63,9 +63,7 @@ export function ScanPanel({ hidden, scanner, method, onMethod, batch, onBatch, l
         {/* The scanner (and its <video>) stays mounted; only visibility changes. */}
         <div hidden={method !== "camera"} className="space-y-3">
           <ScannerView scanner={scanner} lastScan={lastScan} onPhoto={onPhoto} onType={() => onMethod("type")} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <BarcodePhotoButton onPhoto={onPhoto} />
-          </div>
+          {scanner.status !== "error" && <BarcodePhotoButton onPhoto={onPhoto} />}
         </div>
         {method === "type" && (
           <div className="space-y-4 border border-border bg-card p-4 sm:p-5">
