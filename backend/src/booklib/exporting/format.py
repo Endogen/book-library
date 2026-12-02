@@ -74,7 +74,7 @@ class Manifest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     format: Literal["codex-library"]
-    version: int
+    version: int | str  # major number; "1.2" style strings are tolerated
     exported_at: AwareDatetime
     generator: str
     scope: Literal["all", "selection"] = "all"
