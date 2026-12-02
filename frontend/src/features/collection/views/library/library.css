@@ -164,10 +164,6 @@
   opacity: 0.7;
   transform: translateY(16px) scale(0.92);
 }
-.cx-poster:focus-visible .cx-front {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
 .cx-poster[data-active="true"] {
   --ry: -9deg;
   --rx: 3deg;
@@ -194,10 +190,36 @@
   }
 }
 
-/* selected posters sit proud with a brass frame */
-.cx-poster[data-selected="true"] .cx-front {
-  outline: 2px solid var(--brass);
-  outline-offset: 3px;
+/*
+ * Focus and selection ring: an element with exactly the cover's box, in the cover's plane inside .cx-card, so it
+ * has the cover's transform on every frame of the hover animation. The visible frame is its ::after, 3px outside.
+ */
+.cx-ring,
+.cx-mark {
+  position: absolute;
+  pointer-events: none;
+  transform: translateZ(calc(var(--t) / 2));
+}
+.cx-ring {
+  inset: 0;
+  opacity: 0;
+}
+.cx-ring::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--ring);
+}
+.cx-poster:focus-visible .cx-ring,
+.cx-poster[data-selected="true"] .cx-ring {
+  opacity: 1;
+}
+.cx-poster[data-selected="true"] .cx-ring::after {
+  border-color: var(--brass);
+}
+.cx-mark {
+  top: 6px;
+  left: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

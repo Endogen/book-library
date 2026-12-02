@@ -74,7 +74,8 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
           handlers.onPointerLeave?.(book)
         }}
         onClick={(e) => {
-          pointer.settle(e.currentTarget)
+          // flatten for the preview morph only when this click opens it; selecting keeps the hover pose
+          if (!selecting && !(e.shiftKey || e.metaKey || e.ctrlKey)) pointer.settle(e.currentTarget)
           handlers.onActivate(book, e)
         }}
         className="cx-poster"
@@ -94,6 +95,9 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
             <span className="cx-edge cx-edge-l" />
             <span className="cx-edge cx-edge-t" />
             <span className="cx-edge cx-edge-b" />
+            {/* selection ring and badge live in the card's own transform (the cover's plane): they lift, scale and tilt with it */}
+            <span className="cx-ring" data-selection-ring="" />
+            <span className="cx-mark">{selecting ? <SelectMark selected={selected} /> : <RarityGem rarity={book.rarity} />}</span>
           </span>
         </span>
         <span className="mt-2.5 block min-w-0">
@@ -103,9 +107,6 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
       </button>
       <span className="pointer-events-none absolute top-0 right-3 z-10 drop-shadow-[0_2px_2px_rgb(0_0_0/0.35)]">
         <StatusRibbon status={book.read_status} />
-      </span>
-      <span className="pointer-events-none absolute top-1.5 left-1.5 z-10">
-        {selecting ? <SelectMark selected={selected} /> : <RarityGem rarity={book.rarity} />}
       </span>
     </li>
   )
