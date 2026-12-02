@@ -77,6 +77,11 @@ class PriceQuote(BaseModel):
 ProviderConfig = Mapping[str, Any]
 
 
+def secret_values(schema: Sequence[ConfigField], config: ProviderConfig) -> list[str]:
+    """The configured values of secret fields (for redacting them from messages)."""
+    return [str(config[f.field]) for f in schema if f.secret and config.get(f.field)]
+
+
 @runtime_checkable
 class Provider(Protocol):
     key: str

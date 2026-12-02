@@ -19,7 +19,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import NotFoundError, ValidationFailed
-from booklib.providers.base import BookCandidate, Capability, Provider, ProviderConfig
+from booklib.providers.base import (
+    BookCandidate,
+    Capability,
+    Provider,
+    ProviderConfig,
+    secret_values,
+)
 from booklib.providers.http import ProviderError, redact
 from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.lookup import BarcodeLookup, ProviderResult, TextGroup, TextLookup
@@ -48,14 +54,6 @@ class Attempt:
         return self.error is None
 
 
-def _secret_values(state: ProviderState) -> list[str]:
-    return [
-        str(state.config[f.field])
-        for f in state.provider.config_schema
-        if f.secret and state.config.get(f.field)
-    ]
-
-
 async def attempt(state: ProviderState, call: ProviderCall, timeout_s: float) -> Attempt:
     """Run one provider call with a timeout; never raises (cancellation excepted)."""
     key = state.provider.key
@@ -65,7 +63,9 @@ async def attempt(state: ProviderState, call: ProviderCall, timeout_s: float) ->
     except TimeoutError:
         return Attempt(key, error=f"The provider did not answer within {timeout_s:g} s")
     except ProviderError as error:
-        return Attempt(key, error=redact(str(error), _secret_values(state)))
+        return Attempt(
+            key, error=redact(str(error), secret_values(state.provider.config_schema, state.config))
+        )
     except Exception as error:  # a buggy provider must not break the others
         logger.exception("Provider %s failed unexpectedly", key)
         return Attempt(key, error=f"Unexpected provider failure ({type(error).__name__})")

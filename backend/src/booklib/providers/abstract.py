@@ -8,6 +8,7 @@ from booklib.providers.base import (
     ConfigField,
     PriceQuote,
     ProviderConfig,
+    secret_values,
 )
 from booklib.providers.http import ProviderHttp
 
@@ -39,9 +40,7 @@ class HttpProvider:
     # --- helpers for subclasses -------------------------------------------------------------
 
     def secrets(self, config: ProviderConfig) -> list[str]:
-        return [
-            str(config[f.field]) for f in self.config_schema if f.secret and config.get(f.field)
-        ]
+        return secret_values(self.config_schema, config)
 
     def options(self, config: ProviderConfig, **extra: Any) -> dict[str, Any]:
         """Keyword options shared by every ProviderHttp call of this provider."""

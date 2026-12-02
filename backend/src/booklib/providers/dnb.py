@@ -61,7 +61,7 @@ def _identifiers(record: MarcRecord) -> list[str]:
 
 def _candidate(provider: str, record: MarcRecord, code: str | None = None) -> BookCandidate | None:
     identifiers = _identifiers(record)
-    own_code = code or next((c for i in identifiers if (c := barcode_of(i))), None)
+    own_code = next((c for i in identifiers if (c := barcode_of(i))), code)
     price, currency = _price(record)
     idn = record.control("001")
     return make_candidate(
