@@ -153,3 +153,35 @@ Short entry per work unit: what, why, how proven. Newest last.
 - **Smoke**: own pgserver data dir and port 8913 (not the shared ones): SDK over HTTP and over stdio listed 27 tools, added 9780140449136 through
   the real Open Library (cover via archive.org), reported the repeat as `duplicate`, ran `analytics_query`, rejected `bookz` with a "did you mean
   'books'" message plus examples, previewed and confirmed a delete; no token gave a JSON-RPC 401 and the REST lookup answered 401 without login.
+
+## Collection views (frontend)
+
+### Shelf, Library and List views, view switching
+- **What**: the three views behind `views/registry.ts` (contract unchanged). **Shelf**: spines on walnut shelves with per-book CSS perspective
+  (hover pulls a book forward and turns it, neighbours shift, peek card), grouping with brass plates (author / category / series / status),
+  touch tap-to-peek then open, roving keyboard focus. **Library**: poster grid S/M/L with pointer tilt, glare, foil sheen and page-thickness
+  edges (CSS custom properties written per frame, no React re-render), badges, collapsible snap-scrolling rails (arrows, mouse drag),
+  optional featured banner over a blurred spine-colour wash. **List**: ledger on TanStack Table v9 with every book field offered as a column,
+  picker (show/hide, drag or arrow-button reordering), resize by pointer or keyboard, server-side sort through `?sort=`, three row densities,
+  zebra rules, cover thumbnails, stars, tag chips, currency/date formatting, checkbox + shift-range selection, row keyboard navigation,
+  pinned checkbox + title and a sticky heading that mirrors sideways scroll on tablets, cards below 768px, CSV export of the visible
+  columns; the column set is saved to `settings.ui.columns` when signed in and to localStorage always (widths/density: this device only).
+  Switcher: tooltips with shortcut keys, keys 1/2/3 when not typing, each view remembers its scroll position.
+- **Why**: the views are what the owner looks at all day; each had to feel physical (shelf, posters) or precise (ledger) and stay smooth
+  with thousands of books, so all three are window-virtualised (`useWindowVirtualizer`, rails and cards use their own virtualisers).
+- **Deviations**: (1) `BookSummary` now also carries series, created_at, publisher, language, condition, signed/first-edition flags and buy/live
+  price (backend schema + zod + mock) so views need no request per book; columns that only exist on the full book (ISBN-10, summary, notes,
+  location, dates, live source...) are fetched only for the rows on screen and only while such a column is shown. (2) `lib/book-columns.ts`
+  (shared with Settings) lists all 42 fields instead of 14. (3) The preview morph (`layoutId`) exists for posters, not for shelf spines or table
+  rows. (4) Infinite loading stays the page's sentinel; views do not call `onEndReached`. (5) Smoke test relaxed: a virtualised view does not mount
+  every book, and below 768px the list is cards, not a table. (6) The `?view=list` default columns and server default are unchanged.
+- **Proof**: 151 Vitest cases for collection/hooks/fixtures (packers, grouping, roving focus, column reducer and persistence resolution,
+  CSV, sort, row keys, pinned columns, shortcuts, hero, `useColumnConfig` device-vs-account, picker, heading row); Playwright
+  `collection-views.spec.ts` + smoke on desktop 1280 / iPad gen 7 / Pixel 7: 77 passed, 16 skipped by design, 3 failed in
+  `navigates with the primary navigation` (analytics heading text, not this work). 2,000-book fixture (`MOCK_BOOKS=2000`), production build,
+  headless Chromium, 70px scroll per frame over 240 frames: list 17.1ms average (p95 16.8), library 20.0 (p95 33.4), shelf 29.5 (p95 50);
+  DOM stays under 3.6k nodes while scrolling 50,000 to 128,000px pages (list 25 rows mounted, library 48 posters, shelf 78 spines).
+  Screenshots reviewed at 360/768/1280/1920, light and dark, including hover, selection, picker and the preview morph.
+- **Open**: shelf frames are raster-bound (many 3D layers; about 7ms of main-thread work per frame, the rest is software rasterisation in
+  headless Chromium) and were not measured on a GPU; with the OS reduced-motion setting the motion library prints a dev-only console notice
+  (fix belongs in `Providers`: `<MotionConfig reducedMotion="user">`).
