@@ -3,6 +3,7 @@
 import { BookOpen, Gem, HeartPulse, LayoutDashboard, LayoutGrid, Microscope, Sparkles, Target, Users, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useDashboards } from "@/lib/api/analytics"
 import type { Dashboard } from "@/lib/api/schemas/analytics"
 import { cn } from "@/lib/utils"
@@ -35,14 +36,17 @@ function useActiveDashboard(list: Dashboard[] | undefined, pathname: string): st
 /** Dashboards (from the API, in the owner's order) and the analytics tools: the left rail, also the content of the mobile sheet. */
 export function AnalyticsNav({ onNavigate, footer }: { onNavigate?: () => void; footer?: React.ReactNode }) {
   const pathname = usePathname()
-  const { data } = useDashboards()
+  // Other parts of the app may already have the list cached; render it only after hydration so server and client HTML agree.
+  const data = useDashboards().data
+  const hydrated = useHydrated()
+  const dashboards = hydrated ? data : undefined
   const active = useActiveDashboard(data, pathname)
   return (
     <nav aria-label="Analytics" className="space-y-5">
       <div>
         <p className="eyebrow mb-1.5 px-3">Dashboards</p>
         <ul>
-          {(data ?? []).map((d) => {
+          {(dashboards ?? []).map((d) => {
             const Icon = DASHBOARD_ICONS[d.icon ?? ""] ?? LayoutGrid
             const current = d.id === active
             return (
@@ -54,7 +58,7 @@ export function AnalyticsNav({ onNavigate, footer }: { onNavigate?: () => void; 
               </li>
             )
           })}
-          {!data && [0, 1, 2, 3].map((i) => <li key={i} className="mx-3 my-2 h-5 animate-pulse bg-muted" aria-hidden="true" />)}
+          {!dashboards && [0, 1, 2, 3].map((i) => <li key={i} className="mx-3 my-2 h-5 animate-pulse bg-muted" aria-hidden="true" />)}
         </ul>
         {footer}
       </div>

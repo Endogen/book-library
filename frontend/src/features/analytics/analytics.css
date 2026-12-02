@@ -59,6 +59,14 @@
   stroke-dasharray: 1;
   animation: chart-draw 0.9s var(--ease-paper) both;
 }
+@keyframes gauge-fill {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.a-gauge {
+  animation: gauge-fill 0.9s var(--ease-paper) both;
+}
 .a-widget {
   animation: widget-in 0.42s var(--ease-paper) both;
   animation-delay: calc(var(--i, 0) * 45ms);
