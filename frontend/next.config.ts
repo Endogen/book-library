@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },
       { source: "/mcp/:path*", destination: `${BACKEND}/mcp/:path*` },
+      { source: "/llms.txt", destination: `${BACKEND}/llms.txt` },
     ]
   },
   async redirects() {
