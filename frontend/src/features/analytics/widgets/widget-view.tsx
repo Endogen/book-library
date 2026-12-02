@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 import { DataTable } from "../charts/data-table"
 import type { ChartInteraction } from "../charts/kit"
 import { RowCover } from "../charts/leaderboard"
-import { colorOf } from "../charts/types"
 import { buildOptionsFor } from "../model/catalog-index"
 import { dimensionColumns, measureColumns, type SeriesData } from "../model/chart-data"
 import { drillScope } from "../model/drill"
@@ -17,7 +16,7 @@ import { isIssueQuery } from "../model/issue"
 import { markTarget } from "../model/mark-target"
 import { describeQueryError } from "../model/query-error"
 import { readSparkline, resolveWidgetQuery, sparkQuery } from "../model/widget-query"
-import { ChartBody, useSeriesData } from "./chart-body"
+import { ChartBody, legendItems, useSeriesData } from "./chart-body"
 import { WidgetFrame, type FrameState } from "./frame"
 import type { WidgetHost } from "./host"
 import { InsightList } from "./insight-cards"
@@ -40,11 +39,7 @@ const num = (v: unknown, fallback: number) => (typeof v === "number" ? v : fallb
 
 export const exploreHrefFor = (query: AnalyticsQuery | undefined, type: ChartType): string | null => (query ? `/analytics/explore?${serializeExplorer({ ...fromQuery(query), chart: type }).toString()}` : null)
 
-function legendFor(widget: Widget, data: SeriesData) {
-  if (!LEGEND_TYPES.includes(widget.type) || widget.viz.show_legend === false || data.series.length < 2) return undefined
-  const colors = Array.isArray(widget.viz.colors) ? (widget.viz.colors as string[]) : undefined
-  return data.series.map((s, i) => ({ label: s.label, color: colorOf(data, i, colors) }))
-}
+const legendFor = (widget: Widget, data: SeriesData) => (LEGEND_TYPES.includes(widget.type) ? legendItems(data, widget.viz) : undefined)
 
 function frameState(widget: Widget, result: AnalyticsQueryResult): FrameState {
   const empty = result.rows.length === 0

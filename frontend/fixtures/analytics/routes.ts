@@ -23,6 +23,34 @@ export interface AnalyticsDeps {
   fail: (status: number, code: string, message: string, details?: unknown) => Res
 }
 
+const DAY = 86_400_000
+const dayOf = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null)
+const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10)
+const spread = (id: string, mod: number) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0) % mod
+
+/**
+ * The fixture books carry no reading or purchase dates, which would leave every time chart empty. Derive stable ones
+ * from the date each book was added (read books finished a few weeks later, priced books bought just before).
+ */
+export function enrichBooks(books: Book[]): Book[] {
+  return books.map((b) => {
+    const added = dayOf(b.created_at)
+    if (!added) return b
+    return {
+      ...b,
+      read_date: b.read_date ?? (b.read_status === "read" ? shift(added, 14 + spread(b.id, 40)) : null),
+      buy_date: b.buy_date ?? (b.buy_price ? shift(added, -spread(b.id, 9)) : null),
+    }
+  })
+}
+
+/** "Today" for the mock: just after the newest fixture date, so rolling ranges (last 12 months) show data. MOCK_TODAY overrides. */
+export function mockToday(books: Book[]): Date {
+  if (process.env.MOCK_TODAY) return new Date(`${process.env.MOCK_TODAY}T12:00:00Z`)
+  const latest = books.flatMap((b) => [dayOf(b.created_at), dayOf(b.read_date), dayOf(b.buy_date)]).reduce<string>((m, d) => (d && d > m ? d : m), "2024-01-01")
+  return new Date(`${shift(latest, 30)}T12:00:00Z`)
+}
+
 const DEFAULT_GOALS: StoredGoals = { reading_target: 12, buying_target: 10, buying_budget: 400 }
 
 export function createAnalyticsRoutes(deps: AnalyticsDeps) {
@@ -40,7 +68,8 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
     const parsed = analyticsQuerySchema.safeParse(req.body ?? {})
     if (!parsed.success) return invalid("Invalid analytics query.", { errors: parsed.error.issues.map((i) => ({ loc: i.path, message: i.message, type: i.code })) })
     try {
-      return json(runQuery(deps.books(), parsed.data))
+      const books = enrichBooks(deps.books())
+      return json(runQuery(books, parsed.data, mockToday(books)))
     } catch (e) {
       return queryFailure(e)
     }
@@ -51,8 +80,9 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
     const filter = filterGroupSchema.safeParse(body.filter ?? emptyGroup())
     if (!filter.success) return invalid("Invalid filter.", {})
     try {
-      let matched = filterBooks(deps.books(), filter.data)
-      const window = resolveRange(body.date_range, new Date().toISOString().slice(0, 10))
+      const books = enrichBooks(deps.books())
+      let matched = filterBooks(books, filter.data)
+      const window = resolveRange(body.date_range, mockToday(books).toISOString().slice(0, 10))
       const field = body.date_field ?? "added_at"
       if (window) matched = matched.filter((b) => { const v = DIM.get(field)?.raw(b)[0]; return typeof v === "string" && v >= window.from && v <= window.to })
       const [limit, offset] = [Math.min(200, body.limit ?? 50), body.offset ?? 0]
@@ -107,16 +137,18 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
 
   const find = (id: string) => dashboards.find((d) => d.id === id)
   const guarded = (fn: Handler): Handler => (r, ...g) => needAuth(r) ?? fn(r, ...g)
-  const goalsYear = (r: Req) => ({ year: Number(r.search?.get("year") ?? new Date().getUTCFullYear()) })
+  const data = () => enrichBooks(deps.books())
+  const goalsNow = () => mockToday(data())
+  const goalsBody = () => goals(data(), storedGoals, goalsNow())
 
   const routes: AnalyticsRoute[] = [
     ["GET", /^\/analytics\/catalog$/, () => json(catalog())],
     ["POST", /^\/analytics\/query$/, query],
     ["POST", /^\/analytics\/books$/, drilldown],
-    ["GET", /^\/analytics\/insights$/, (r) => json(insights(deps.books(), Number(r.search?.get("limit") ?? 12)))],
-    ["GET", /^\/analytics\/health$/, () => json(healthReport(deps.books()))],
-    ["GET", /^\/analytics\/goals$/, (r) => json({ ...goals(deps.books(), storedGoals), ...goalsYear(r) })],
-    ["PUT", /^\/analytics\/goals$/, guarded((r) => ((storedGoals = { ...storedGoals, ...(r.body as Partial<StoredGoals>) }), json(goals(deps.books(), storedGoals))))],
+    ["GET", /^\/analytics\/insights$/, (r) => json(insights(data(), Number(r.search?.get("limit") ?? 12)))],
+    ["GET", /^\/analytics\/health$/, () => json(healthReport(data()))],
+    ["GET", /^\/analytics\/goals$/, () => json(goalsBody())],
+    ["PUT", /^\/analytics\/goals$/, guarded((r) => ((storedGoals = { ...storedGoals, ...(r.body as Partial<StoredGoals>) }), json(goalsBody())))],
     ["GET", /^\/dashboards$/, () => json(dashboards)],
     ["POST", /^\/dashboards$/, (r) => saveDashboard(r)],
     ["PUT", /^\/dashboards\/order$/, guarded(reorder)],

@@ -2,7 +2,7 @@
 
 import { scaleBand } from "d3-scale"
 import { useMemo } from "react"
-import { axisLabel, fitText, labelEvery, linearScale, textWidth } from "./axis"
+import { axisLabel, fitText, isIntegerData, labelEvery, linearScale, textWidth } from "./axis"
 import { ChartViewport, HatchDefs, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
 import { CLICK_HINT, colorOf, tipFor, type ChartProps } from "./types"
@@ -15,6 +15,7 @@ export interface BarChartProps extends ChartProps {
 }
 
 const MIN_ROW = 24
+const MAX_ROW = 44
 const UNKNOWN = "Unknown"
 const style = (i: number) => ({ ["--i" as string]: i })
 
@@ -100,10 +101,11 @@ function Horizontal(props: Inner) {
   const cmp = data.compare?.[0] ?? []
   const labelPx = Math.min(size.width * 0.38, Math.max(60, ...data.categories.map((c) => textWidth(c.label, 12))) + 8)
   const valuePx = showValues ? Math.max(...shown.map((v) => textWidth(fmt(0, v, true), 11)), 20) + 10 : 8
-  const height = Math.max(size.height, data.categories.length * MIN_ROW + 8)
+  const n = data.categories.length
+  const height = Math.max(Math.min(size.height, n * MAX_ROW + 8), n * MIN_ROW + 8)
   const innerW = Math.max(10, size.width - labelPx - valuePx)
   const y = scaleBand<number>().domain(data.categories.map((_, i) => i)).range([4, height - 4]).paddingInner(0.28).paddingOuter(0.1)
-  const { scale: x } = linearScale([...shown, ...cmp], [labelPx, labelPx + innerW])
+  const { scale: x } = linearScale([...shown, ...cmp], [labelPx, labelPx + innerW], { integer: isIntegerData(props.data) })
   const grouped = data.series.length > 1 && !stacked
   const sub = scaleBand<number>().domain(data.series.map((_, i) => i)).range([0, y.bandwidth()]).paddingInner(0.1)
   const barH = grouped ? sub.bandwidth() : y.bandwidth()
@@ -141,7 +143,7 @@ function Vertical(props: Inner) {
   const { data, fmt, size, histogram = false, showValues } = props
   const { stacked, segs, shown } = useBarModel(props)
   const cmp = data.compare?.[0] ?? []
-  const { scale: y0, ticks } = linearScale([...shown, ...cmp], [0, 1])
+  const { scale: y0, ticks } = linearScale([...shown, ...cmp], [0, 1], { integer: isIntegerData(props.data) })
   const left = Math.max(...ticks.map((t) => textWidth(fmt(0, t, true), 11)), 16) + 10
   const top = 14
   const bottom = 26

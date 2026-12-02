@@ -71,7 +71,7 @@ export function DateRangeControl({ value, fallback, onChange }: RangeProps) {
     onChange(range)
     setOpen(false)
   }
-  const label = value ? rangeLabel(value) : fallback ? rangeLabel(fallback) : "All time"
+  const label = value ? rangeLabel(value) : fallback ? rangeLabel(fallback) : "Widget ranges"
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="outline" size="sm" aria-label={`Date range: ${label}`} className={cn(value && "border-brass")} />}>
@@ -81,7 +81,7 @@ export function DateRangeControl({ value, fallback, onChange }: RangeProps) {
       <PopoverContent align="start" className="w-72">
         <ul className="space-y-0.5" aria-label="Date range presets">
           <li>
-            <RangeOption selected={value === null} onClick={() => pick(null)} hint={fallback ? rangeLabel(fallback) : "All time"}>
+            <RangeOption selected={value === null} onClick={() => pick(null)} hint={fallback ? rangeLabel(fallback) : "each widget's own"}>
               Dashboard default
             </RangeOption>
           </li>

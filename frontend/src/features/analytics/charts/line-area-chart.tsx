@@ -3,7 +3,7 @@
 import { scalePoint, type ScaleLinear, type ScalePoint } from "d3-scale"
 import { area as d3area, curveMonotoneX, line as d3line, stack as d3stack } from "d3-shape"
 import { useId, useMemo, useState } from "react"
-import { axisLabel, fitText, labelEvery, linearScale, textWidth } from "./axis"
+import { axisLabel, fitText, isIntegerData, labelEvery, linearScale, textWidth } from "./axis"
 import { ChartViewport, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
 import { CLICK_HINT, colorOf, tipFor, type ChartProps } from "./types"
@@ -63,7 +63,7 @@ function geometry(props: Inner): Geo {
   const stacked = (props.stacked ?? false) && area && data.series.length > 1
   const layer = layers(props, stacked)
   const { endLabels, right } = endLabelSpace(props)
-  const { scale, ticks } = linearScale([...layer.flatMap((l) => l.hi), ...(data.compare ?? []).flat()], [0, 1])
+  const { scale, ticks } = linearScale([...layer.flatMap((l) => l.hi), ...(data.compare ?? []).flat()], [0, 1], { integer: isIntegerData(data) })
   const left = Math.max(...ticks.map((t) => textWidth(fmt(0, t, true), 11)), 16) + 10
   const top = 12
   const innerH = Math.max(10, size.height - top - 28)

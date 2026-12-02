@@ -141,7 +141,7 @@ export function DonutChart(props: DonutProps) {
   const diameter = Math.max(80, Math.min(wide ? size.width * 0.46 : size.width, wide ? size.height : size.height * 0.5, 280))
   const selecting = (props.interaction?.selected?.size ?? 0) > 0
   return (
-    <div ref={ref} role="group" aria-label={props.label} data-selecting={selecting ? "true" : undefined} className={cn("a-chart flex h-full min-h-0 w-full gap-4", wide ? "items-center" : "flex-col items-center")}>
+    <div ref={ref} role="group" aria-label={props.label} data-selecting={selecting ? "true" : undefined} className={cn("a-chart flex h-full min-h-0 w-full gap-4", wide ? "items-center" : "flex-col items-center justify-center")}>
       {size.width > 0 && (
         <>
           <Ring {...props} diameter={diameter} active={active} setActive={setActive} />

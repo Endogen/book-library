@@ -34,16 +34,20 @@ interface Placed {
   r: number
 }
 
-/** Labels the biggest points first and skips any label that would overlap one already placed. */
-function labelled(placed: Placed[], maxLabels: number): Set<number> {
+type Side = "right" | "left"
+
+/** Labels the biggest points first and skips any label that would overlap one already placed; near the right edge it flips left. */
+function labelled(placed: Placed[], maxLabels: number, width: number): Map<number, Side> {
   const taken: { x0: number; x1: number; y0: number; y1: number }[] = []
-  const shown = new Set<number>()
+  const shown = new Map<number, Side>()
   for (const q of [...placed].sort((a, b) => b.r - a.r)) {
     const w = textWidth(fitText(q.p.label, 90, 10), 10)
-    const box = { x0: q.cx + q.r + 3, x1: q.cx + q.r + 3 + w, y0: q.cy - 6, y1: q.cy + 6 }
+    const side: Side = q.cx + q.r + 3 + w <= width - 4 ? "right" : "left"
+    const x0 = side === "right" ? q.cx + q.r + 3 : q.cx - q.r - 3 - w
+    const box = { x0, x1: x0 + w, y0: q.cy - 6, y1: q.cy + 6 }
     const clash = taken.some((t) => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)
     if (!clash && shown.size < maxLabels) {
-      shown.add(q.p.row)
+      shown.set(q.p.row, side)
       taken.push(box)
     }
   }
@@ -64,7 +68,7 @@ function Plot(props: Inner) {
   const sizes = points.flatMap((p) => (p.size === null ? [] : [p.size]))
   const radius = scaleSqrt().domain([0, Math.max(...sizes, 1)]).range([4, Math.min(22, innerW / 14)])
   const placed: Placed[] = points.map((p) => ({ p, cx: x(p.x), cy: y(p.y), r: p.size === null ? 6 : radius(p.size) }))
-  const names = labelled(placed, size.width < 520 ? 6 : 14)
+  const names = labelled(placed, size.width < 520 ? 6 : 14, size.width)
   return (
     <svg width={size.width} height={size.height} role="img" aria-label={props.label} className="block">
       {yTicks.ticks.map((t) => (
@@ -109,7 +113,7 @@ function Plot(props: Inner) {
         >
           <circle cx={cx} cy={cy} r={r} fill={categorical(0)} fillOpacity={0.55} stroke={categorical(0)} strokeWidth={1.5} className="a-pop" style={{ ["--i" as string]: i }} />
           {names.has(p.row) && (
-            <text x={cx + r + 3} y={cy} dominantBaseline="central" className="a-halo fill-foreground text-[10px]" pointerEvents="none">
+            <text x={names.get(p.row) === "left" ? cx - r - 3 : cx + r + 3} y={cy} textAnchor={names.get(p.row) === "left" ? "end" : "start"} dominantBaseline="central" className="a-halo fill-foreground text-[10px]" pointerEvents="none">
               {fitText(p.label, 90, 10)}
             </text>
           )}

@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react"
 import type { AnalyticsQueryResult, CompareMode } from "@/lib/api/schemas/analytics"
+import type { LegendItem } from "@/components/codex"
 import { BarChart } from "../charts/bar-chart"
 import { DataTable, PivotTable } from "../charts/data-table"
 import { DonutChart } from "../charts/donut-chart"
@@ -12,11 +13,17 @@ import { Leaderboard } from "../charts/leaderboard"
 import { RadarChart } from "../charts/radar-chart"
 import { ScatterChart } from "../charts/scatter-chart"
 import { TreemapChart } from "../charts/treemap-chart"
-import type { ChartProps } from "../charts/types"
+import { colorOf, type ChartProps } from "../charts/types"
 import { buildHeatmap, buildScatter, buildSeriesData, dimensionColumns, measureColumns, type BuildOptions, type SeriesData } from "../model/chart-data"
 import { formatValue } from "../model/format"
 import type { ChartType } from "../model/explorer-state"
 import { buildLeaderboard } from "../model/table-model"
+
+/** Swatches for a multi-series chart (undefined when a legend would add nothing). */
+export function legendItems(data: SeriesData, viz: Record<string, unknown>): LegendItem[] | undefined {
+  if (viz.show_legend === false || data.series.length < 2) return undefined
+  return data.series.map((s, i) => ({ label: s.label, color: colorOf(data, i, colorsOf(viz)) }))
+}
 
 export const COMPARE_LABEL: Record<CompareMode, string> = { previous_period: "previous period", previous_year: "previous year" }
 

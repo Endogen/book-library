@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUpRight, Info, Lightbulb, TriangleAlert, TrendingUp, type LucideIcon } from "lucide-react"
+import { ArrowUpRight, CircleCheck, Info, Lightbulb, TriangleAlert, TrendingUp, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useInsights } from "@/lib/api/analytics"
 import type { Insight, InsightSeverity } from "@/lib/api/schemas/analytics"
@@ -41,6 +41,17 @@ export function InsightCard({ insight, className }: { insight: Insight; classNam
   )
 }
 
+function NoInsights({ health }: { health: boolean }) {
+  return health ? (
+    <p role="status" className="flex items-center gap-2 p-2 text-sm font-medium text-success">
+      <CircleCheck className="size-4" aria-hidden="true" /> All clear
+      <span className="font-normal text-muted-foreground">· no data-quality issues to report</span>
+    </p>
+  ) : (
+    <p className="p-2 text-sm text-muted-foreground">Nothing notable right now. Insights appear as your library grows.</p>
+  )
+}
+
 export interface InsightListProps {
   kinds?: string[]
   limit?: number
@@ -53,7 +64,7 @@ export function InsightList({ kinds, limit = 6, columns = true }: InsightListPro
   if (isPending) return <div className="h-24 animate-pulse bg-muted/60" aria-busy="true" />
   if (isError) return <p className="text-sm text-muted-foreground">Insights could not be loaded.</p>
   const items = data.items.filter((i) => !kinds?.length || kinds.includes(i.kind)).slice(0, limit)
-  if (items.length === 0) return <p className="p-2 text-sm text-muted-foreground">Nothing notable right now. Insights appear as your library grows.</p>
+  if (items.length === 0) return <NoInsights health={kinds?.length === 1 && kinds[0] === "health"} />
   return (
     <ul className={cn("grid gap-2", columns && "@md:grid-cols-2")}>
       {items.map((i) => (

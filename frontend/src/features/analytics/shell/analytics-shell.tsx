@@ -3,7 +3,7 @@
 import { LayoutGrid } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState, type ReactNode } from "react"
+import { Suspense, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
@@ -47,9 +47,14 @@ function MobileTabs() {
 export function AnalyticsShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1680px] px-4 pt-3 pb-10 sm:px-6 lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:pt-6">
-      <MobileTabs />
+      {/* Path-aware navigation reads the URL at request time, so it streams in behind a static placeholder. */}
+      <Suspense fallback={<div className="h-12 lg:hidden" aria-hidden="true" />}>
+        <MobileTabs />
+      </Suspense>
       <aside className="sticky top-[4.5rem] hidden max-h-[calc(100dvh-5.5rem)] self-start overflow-y-auto lg:block">
-        <AnalyticsNav footer={<ManageDashboards />} />
+        <Suspense fallback={<div className="h-64" aria-hidden="true" />}>
+          <AnalyticsNav footer={<ManageDashboards />} />
+        </Suspense>
       </aside>
       <div className="min-w-0 pt-4 lg:pt-0">{children}</div>
     </div>

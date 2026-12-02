@@ -105,7 +105,7 @@ export function FilterBar(props: FilterBarProps) {
   const { catalog, filter, onFilter, range, defaultRange, onRange, compare, onCompare, cross, onRemoveCross, onClear } = props
   const fields = useMemo(() => (catalog ? buildFieldIndex(catalog) : new Map<string, FieldMeta>()), [catalog])
   const effective = range ?? defaultRange
-  const canCompare = !!effective && effective !== "all"
+  const canCompare = effective !== "all"
   const active = flattenConditions(filter).length + cross.length
   return (
     <div className="space-y-2" role="region" aria-label="Dashboard filters">
