@@ -145,3 +145,21 @@ async def test_every_mutating_route_requires_authentication(
             assert response.status_code == 401, f"{method.upper()} {path} is not protected"
             checked += 1
     assert checked >= 10
+
+
+async def test_throttle_uses_forwarded_ip_only_when_proxy_is_trusted(pg_url: str) -> None:
+    async with running_client(pg_url, login_max_attempts=2, trust_proxy=True) as http:
+        attacker = {"X-Forwarded-For": "203.0.113.9, 10.0.0.1"}
+        for _ in range(2):
+            await http.post(LOGIN, json={"password": "bad"}, headers=attacker)
+        blocked = await http.post(LOGIN, json={"password": ADMIN_PASSWORD}, headers=attacker)
+        assert blocked.status_code == 429
+        other = {"X-Forwarded-For": "198.51.100.7"}
+        assert (
+            await http.post(LOGIN, json={"password": ADMIN_PASSWORD}, headers=other)
+        ).status_code == 200
+    async with running_client(pg_url, login_max_attempts=2) as http:  # header ignored by default
+        for _ in range(2):
+            await http.post(LOGIN, json={"password": "bad"}, headers={"X-Forwarded-For": "1.1.1.1"})
+        spoofed = {"X-Forwarded-For": "9.9.9.9"}
+        assert (await http.post(LOGIN, json={"password": "x"}, headers=spoofed)).status_code == 429

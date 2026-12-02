@@ -21,6 +21,11 @@ def _ean13_check_digit(first12: str) -> int:
     return (10 - total % 10) % 10
 
 
+def with_check_digit(first12: str) -> str:
+    """Complete a 12-digit EAN/ISBN-13 body with its check digit."""
+    return first12 + str(_ean13_check_digit(first12))
+
+
 def _isbn10_check_digit(first9: str) -> str:
     total = sum(int(d) * (10 - i) for i, d in enumerate(first9))
     remainder = (11 - total % 11) % 11

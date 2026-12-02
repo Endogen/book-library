@@ -3,8 +3,11 @@
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from tests.conftest import run_alembic
 
 
 async def test_health_reports_database(client: httpx.AsyncClient) -> None:
@@ -54,3 +57,19 @@ async def test_migration_creates_search_and_default_provider_machinery(
             text("INSERT INTO provider_settings (key, is_default) VALUES ('b', true)")
         )
     await session.rollback()
+
+
+async def test_migration_is_reversible_and_repeatable(engine, pg_url: str) -> None:
+    """upgrade -> downgrade base -> upgrade on a scratch database leaves a working schema."""
+    scratch = "migration_roundtrip"
+    async with engine.connect() as conn:
+        autocommit = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await autocommit.execute(text(f"DROP DATABASE IF EXISTS {scratch}"))
+        await autocommit.execute(text(f"CREATE DATABASE {scratch}"))
+    url = make_url(pg_url).set(database=scratch).render_as_string(hide_password=False)
+    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "downgrade", "base")
+    run_alembic(url, "upgrade", "head")
+    async with engine.connect() as conn:
+        autocommit = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await autocommit.execute(text(f"DROP DATABASE {scratch}"))

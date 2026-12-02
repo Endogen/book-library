@@ -30,21 +30,16 @@ TABLES = (
 )
 
 
-def _migrate(uri: str) -> None:
-    env = {**os.environ, "BOOKLIB_DATABASE_URL": uri}
-    subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
-        cwd=BACKEND_DIR,
-        env=env,
-        check=True,
-    )
+def run_alembic(url: str, *args: str) -> None:
+    env = {**os.environ, "BOOKLIB_DATABASE_URL": url}
+    subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND_DIR, env=env, check=True)
 
 
 @pytest.fixture(scope="session")
 def pg_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     server = pgserver.get_server(tmp_path_factory.mktemp("pgdata"), cleanup_mode="stop")
     url = to_asyncpg_url(server.get_uri())
-    _migrate(url)
+    run_alembic(url, "upgrade", "head")
     yield url
     server.cleanup()
 

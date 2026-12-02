@@ -1,0 +1,47 @@
+# Codex production-style stack. Copy .env.example to .env and set the secrets first.
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: codex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: codex
+    volumes:
+      - codex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codex -d codex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BOOKLIB_DATABASE_URL: postgresql://codex:${POSTGRES_PASSWORD}@db:5432/codex
+      BOOKLIB_ADMIN_PASSWORD: ${BOOKLIB_ADMIN_PASSWORD:-}
+      BOOKLIB_SECRET_KEY: ${BOOKLIB_SECRET_KEY:-}
+      BOOKLIB_MAX_UPLOAD_MB: ${BOOKLIB_MAX_UPLOAD_MB:-200}
+      BOOKLIB_CORS_ORIGINS: ${BOOKLIB_CORS_ORIGINS:-http://localhost:3000}
+      BOOKLIB_COOKIE_SECURE: ${BOOKLIB_COOKIE_SECURE:-false}
+      BOOKLIB_TRUST_PROXY: "true"  # the frontend/reverse proxy sets X-Forwarded-For
+    ports:
+      - "8000:8000"
+
+  # frontend:   # enabled once the Next.js app ships a Dockerfile
+  #   build: ./frontend
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - backend
+  #   environment:
+  #     BOOKLIB_BACKEND_URL: http://backend:8000
+  #   ports:
+  #     - "3000:3000"
+
+volumes:
+  codex-db:

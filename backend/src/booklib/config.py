@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     def _asyncpg(cls, value: str) -> str:
         return to_asyncpg_url(value)
 
+    @field_validator("admin_password", "secret_key", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        """docker-compose passes empty strings for unset variables."""
+        return None if isinstance(value, str) and not value.strip() else value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
