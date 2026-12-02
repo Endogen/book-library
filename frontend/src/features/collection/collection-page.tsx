@@ -19,6 +19,7 @@ import { FilterPanel } from "./filter-panel"
 import { SelectionProvider, useSelection, useSelectionStore } from "./selection"
 import { useCollectionFilters, usePreviewParam } from "./use-collection-url"
 import { useView } from "./view-switcher"
+import type { ViewMode } from "./view"
 import { useViewShortcuts } from "./view-shortcuts"
 import { VIEW_ATTR, useViewScroll } from "./use-view-scroll"
 import { viewRegistry } from "./views/registry"
@@ -83,9 +84,16 @@ function Results({ books, loading, filters, onClear }: { books: BookSummary[]; l
   return null
 }
 
-function CollectionBody({ initialFilters, initialPage }: { initialFilters: BookFilters; initialPage?: BookPage }) {
+interface CollectionPageProps {
+  initialFilters: BookFilters
+  initialPage?: BookPage
+  /** The account's default view as the server fetched it (what a fresh device opens with). */
+  defaultView?: ViewMode
+}
+
+function CollectionBody({ initialFilters, initialPage, defaultView }: CollectionPageProps) {
   const { filters, setFilters } = useCollectionFilters()
-  const { view, setView } = useView()
+  const { view, setView } = useView(defaultView)
   useViewShortcuts(setView)
   useViewScroll(view)
   const preview = usePreviewParam()
@@ -160,7 +168,7 @@ function CollectionBody({ initialFilters, initialPage }: { initialFilters: BookF
 }
 
 /** Client half of `/`. Receives the SSR-fetched first page so first paint needs no round trip. */
-export function CollectionPage(props: { initialFilters: BookFilters; initialPage?: BookPage }) {
+export function CollectionPage(props: CollectionPageProps) {
   return (
     <SelectionProvider>
       <CollectionBody {...props} />

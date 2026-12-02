@@ -1,16 +1,16 @@
-import type { AppSettings, AppSettingsUpdate, ViewMode } from "@/lib/api/schemas"
+import type { AppSettings, AppSettingsUpdate } from "@/lib/api/schemas"
 import { normaliseColumns } from "@/lib/book-columns"
 import { moveItem } from "../providers/provider-rules"
 
+/** The default view is not part of this draft: its cards save on click (see `default-view.tsx`). */
 export interface LibraryDraft {
-  default_view: ViewMode
   columns: string[]
   currency: string
   locale: string
 }
 
 export function draftFromSettings(s: AppSettings): LibraryDraft {
-  return { default_view: s.ui.default_view, columns: normaliseColumns(s.ui.columns), currency: s.currency, locale: s.locale }
+  return { columns: normaliseColumns(s.ui.columns), currency: s.currency, locale: s.locale }
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i])
@@ -18,7 +18,6 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 /** `PUT /settings` is a partial merge: send only what differs from what is saved. */
 export function settingsPatch(draft: LibraryDraft, saved: AppSettings): AppSettingsUpdate | null {
   const ui: NonNullable<AppSettingsUpdate["ui"]> = {}
-  if (draft.default_view !== saved.ui.default_view) ui.default_view = draft.default_view
   if (!sameList(draft.columns, normaliseColumns(saved.ui.columns))) ui.columns = draft.columns
   const patch: AppSettingsUpdate = {}
   if (Object.keys(ui).length > 0) patch.ui = ui

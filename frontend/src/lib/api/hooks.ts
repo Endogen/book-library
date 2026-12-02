@@ -15,6 +15,7 @@ import type { BookFilters } from "@/lib/filters/codec"
 import { qk } from "./keys"
 import { PAGE_SIZE, authApi, booksApi, dataApi, facetsApi, lookupApi, providersApi, settingsApi, tokensApi } from "./resources"
 import type {
+  AppSettings,
   AppSettingsUpdate,
   AuthState,
   Book,
@@ -24,6 +25,7 @@ import type {
   BookPatch,
   BookSummary,
   ProviderUpdate,
+  ViewMode,
 } from "./schemas"
 
 /* ------------------------------------------------------------------ books */
@@ -207,6 +209,24 @@ export const useTestProvider = () => useMutation({ mutationFn: providersApi.test
 export function useUpdateSettings() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (s: AppSettingsUpdate) => settingsApi.put(s), onSuccess: (s) => qc.setQueryData(qk.settings, s) })
+}
+
+/** Saves the account's default collection view. The cached settings change at once and roll back if the save fails. */
+export function useSetDefaultView() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (view: ViewMode) => settingsApi.put({ ui: { default_view: view } }),
+    onMutate: async (view) => {
+      await qc.cancelQueries({ queryKey: qk.settings })
+      const previous = qc.getQueryData<AppSettings>(qk.settings)
+      if (previous) qc.setQueryData<AppSettings>(qk.settings, { ...previous, ui: { ...previous.ui, default_view: view } })
+      return { previous }
+    },
+    onError: (_error, _view, context) => {
+      if (context?.previous) qc.setQueryData(qk.settings, context.previous)
+    },
+    onSuccess: (settings) => qc.setQueryData(qk.settings, settings),
+  })
 }
 
 export function useCreateToken() {

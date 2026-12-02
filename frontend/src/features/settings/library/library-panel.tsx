@@ -9,47 +9,11 @@ import { Label } from "@/components/ui/label"
 import { EmptyState } from "@/components/codex/EmptyState"
 import { Button } from "@/components/ui/button"
 import { useSettings, useUpdateSettings } from "@/lib/api/hooks"
-import type { AppSettings, ViewMode } from "@/lib/api/schemas"
+import type { AppSettings } from "@/lib/api/schemas"
 import { BOOK_COLUMNS, columnByKey, type BookColumn } from "@/lib/book-columns"
-import { ChoiceGroup, FieldGroup, FieldSelect, SaveBar, type Choice } from "../ui"
+import { FieldGroup, FieldSelect, SaveBar } from "../ui"
+import { DefaultViewField } from "./default-view"
 import { CURRENCIES, LOCALES, draftFromSettings, moveColumn, settingsPatch, toggleColumn, withCurrent, type LibraryDraft } from "./library-form"
-
-const VIEW_CHOICES: { value: ViewMode; label: string; hint: string }[] = [
-  { value: "shelf", label: "Shelf", hint: "Spines on wooden shelves" },
-  { value: "library", label: "Library", hint: "A grid of covers" },
-  { value: "list", label: "List", hint: "A ledger of columns" },
-]
-
-function ViewGlyph({ view }: { view: ViewMode }) {
-  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.4 } as const
-  return (
-    <svg viewBox="0 0 48 32" className="h-8 w-12 text-brass-text" aria-hidden="true">
-      {view === "shelf" && (
-        <g {...common}>
-          <path d="M3 29h42M6 29V10h5v19M13 29V5h4v24M19 29V9h6v20M27 29V7h4v22M33 29V12h5v17" />
-        </g>
-      )}
-      {view === "library" && (
-        <g {...common}>
-          <rect x="4" y="4" width="10" height="14" />
-          <rect x="19" y="4" width="10" height="14" />
-          <rect x="34" y="4" width="10" height="14" />
-          <rect x="4" y="21" width="10" height="8" />
-          <rect x="19" y="21" width="10" height="8" />
-          <rect x="34" y="21" width="10" height="8" />
-        </g>
-      )}
-      {view === "list" && (
-        <g {...common}>
-          <path d="M4 7h40M4 15h40M4 23h40M4 31h40" />
-          <path d="M4 4h6v6H4zM4 12h6v6H4zM4 20h6v6H4z" strokeWidth={1} />
-        </g>
-      )}
-    </svg>
-  )
-}
-
-const VIEW_OPTIONS: Choice<ViewMode>[] = VIEW_CHOICES.map((c) => ({ ...c, glyph: <ViewGlyph view={c.value} /> }))
 
 function ColumnRow({ columnKey, index, count, onMove, onRemove }: { columnKey: string; index: number; count: number; onMove: (d: -1 | 1) => void; onRemove: () => void }) {
   const column = columnByKey(columnKey)
@@ -133,9 +97,7 @@ function Editor({ saved }: { saved: AppSettings }) {
   const localeId = useId()
   return (
     <div className="grid grid-cols-1 gap-6">
-      <FieldGroup title="Default view" description="How the collection opens on a fresh device. Each device remembers the view you last chose.">
-        <ChoiceGroup name="default-view" label="Default view" value={draft.default_view} options={VIEW_OPTIONS} onChange={(v) => set("default_view", v)} />
-      </FieldGroup>
+      <DefaultViewField current={saved.ui.default_view} />
       <FieldGroup title="List columns" description="Which columns the list view shows, and in what order. The title is always shown.">
         <ColumnPicker draft={draft} onChange={(c) => set("columns", c)} />
       </FieldGroup>
@@ -180,6 +142,8 @@ export function LibraryPanel() {
   if (query.isError) {
     return <EmptyState role="alert" title="Settings could not be loaded" description={query.error.message} action={<Button onClick={() => query.refetch()}>Try again</Button>} />
   }
-  // Remount the editor when the saved values change underneath it (another tab, an import).
-  return <Editor saved={query.data} key={JSON.stringify(query.data)} />
+  // Remount the editor when the saved values change underneath it (another tab, an import). The default view is
+  // left out of the key: its cards save on their own and must not throw away a half-edited column list.
+  const { default_view: _, ...ui } = query.data.ui
+  return <Editor saved={query.data} key={JSON.stringify({ ...query.data, ui })} />
 }

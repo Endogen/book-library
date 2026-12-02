@@ -1,5 +1,7 @@
-import { booksApi, PAGE_SIZE } from "@/lib/api/resources"
-import type { BookPage } from "@/lib/api/schemas"
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query"
+import { qk } from "@/lib/api/keys"
+import { booksApi, PAGE_SIZE, settingsApi } from "@/lib/api/resources"
+import type { AppSettings, BookPage } from "@/lib/api/schemas"
 import { parseFilters, type BookFilters } from "@/lib/filters/codec"
 import { CollectionPage } from "./collection-page"
 import { CollectionSkeleton } from "./collection-skeleton"
@@ -18,8 +20,16 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 /** Server component for `/`: parses the URL, prefetches page one, hands both to the client. */
 export async function CollectionServer({ searchParams }: { searchParams: SearchParams }) {
   const filters = parseFilters(await searchParams)
-  const initialPage = await fetchInitialBooks(filters)
-  return <CollectionPage initialFilters={filters} initialPage={initialPage} />
+  // The account's default view is public and decides what a fresh device opens with: prefetch it so the first paint
+  // already shows that view instead of the app fallback.
+  const queries = new QueryClient()
+  const [initialPage] = await Promise.all([fetchInitialBooks(filters), queries.prefetchQuery({ queryKey: qk.settings, queryFn: settingsApi.get })])
+  const defaultView = queries.getQueryData<AppSettings>(qk.settings)?.ui.default_view
+  return (
+    <HydrationBoundary state={dehydrate(queries)}>
+      <CollectionPage initialFilters={filters} initialPage={initialPage} defaultView={defaultView} />
+    </HydrationBoundary>
+  )
 }
 
 export { CollectionSkeleton }

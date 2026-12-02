@@ -10,8 +10,14 @@ describe("settingsPatch", () => {
   })
 
   it("sends only the changed keys, nesting ui fields", () => {
-    const draft = { ...draftFromSettings(saved), default_view: "list" as const, currency: "CHF" }
-    expect(settingsPatch(draft, saved)).toEqual({ ui: { default_view: "list" }, currency: "CHF" })
+    const draft = { ...draftFromSettings(saved), columns: ["title"], currency: "CHF" }
+    expect(settingsPatch(draft, saved)).toEqual({ ui: { columns: ["title"] }, currency: "CHF" })
+  })
+
+  it("leaves the default view to its own saving cards", () => {
+    expect(draftFromSettings(saved)).not.toHaveProperty("default_view")
+    const other = settingsSchema.parse({ ui: { columns: ["cover", "title", "authors"], default_view: "list" }, currency: "EUR", locale: "en" })
+    expect(settingsPatch(draftFromSettings(saved), other)).toBeNull()
   })
 
   it("treats a reordered column list as a change", () => {

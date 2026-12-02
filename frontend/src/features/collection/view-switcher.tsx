@@ -7,24 +7,28 @@ import { useCallback } from "react"
 import { Kbd } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useHydrated } from "@/hooks/use-hydrated"
+import { useSettings } from "@/lib/api/hooks"
 import { spring } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { VIEW_KEYS } from "./view-shortcuts"
-import { VIEWS, VIEW_LABELS, readStoredView, resolveView, storeView, withView, type ViewMode } from "./view"
+import { FALLBACK_VIEW, VIEWS, VIEW_LABELS, readStoredView, resolveView, storeView, withView, type ViewMode } from "./view"
 
 const ICONS: Record<ViewMode, LucideIcon> = { list: Rows3, shelf: StretchHorizontal, library: LayoutGrid }
 
 /**
- * Current collection view + setter. URL `?view=` wins, then the remembered view
- * (localStorage), then the default. Setting also persists, and always lands on `/`.
+ * Current collection view + setter. URL `?view=` wins, then the view this device remembers (localStorage),
+ * then the account's default view (`GET /settings`, public, so visitors get it too), then the app default.
+ * Setting also persists on this device, and always lands on `/`.
  */
-export function useView() {
+export function useView(serverDefault?: ViewMode) {
   const params = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
   // localStorage is only readable after hydration; before that the default (or URL) view renders.
   const hydrated = useHydrated()
-  const view = resolveView(params.get("view"), hydrated ? readStoredView() : null)
+  // `serverDefault` is the default the server already fetched: the settings query has no data yet while rendering on the server.
+  const accountDefault = useSettings().data?.ui.default_view ?? serverDefault ?? FALLBACK_VIEW
+  const view = resolveView(params.get("view"), hydrated ? readStoredView() : null, accountDefault)
 
   const setView = useCallback(
     (next: ViewMode) => {
