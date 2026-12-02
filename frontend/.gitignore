@@ -48,3 +48,6 @@ next-env.d.ts
 
 # add wizard agent dev dirs
 /.next-add-*/
+
+# pdf.js runtime data copied by scripts/prepare-pdfjs.mjs
+/public/pdfjs/

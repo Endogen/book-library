@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prepare:pdfjs": "node scripts/prepare-pdfjs.mjs",
+    "postinstall": "node scripts/prepare-pdfjs.mjs",
+    "prebuild": "node scripts/prepare-pdfjs.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
