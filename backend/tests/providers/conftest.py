@@ -2,12 +2,14 @@
 
 from collections.abc import AsyncIterator
 
+import httpx
 import pytest
 from fastapi import FastAPI
 
 from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
 from booklib.services.remote_fetch import RemoteFetcher
+from tests.conftest import ADMIN_PASSWORD, client_for
 from tests.providers.support import FakeWeb
 
 PUBLIC_IP = "93.184.216.34"
@@ -37,3 +39,12 @@ async def builtin_providers(
     app.state.remote_fetcher = RemoteFetcher(resolver=public_resolver, transport=web.transport)
     yield
     await provider_http.aclose()
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    """The owner: lookups are owner-only. Use ``anonymous`` for logged-out behaviour."""
+    async with client_for(app) as http:
+        response = await http.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
+        assert response.status_code == 200
+        yield http

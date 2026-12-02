@@ -12,8 +12,8 @@ def check(http: httpx.AsyncClient, key: str):
     return http.post(f"/api/v1/providers/{key}/test")
 
 
-async def test_requires_login(client: httpx.AsyncClient) -> None:
-    assert (await check(client, "openlibrary")).status_code == 401
+async def test_requires_login(anonymous: httpx.AsyncClient) -> None:
+    assert (await check(anonymous, "openlibrary")).status_code == 401
 
 
 async def test_unknown_provider_is_404(auth: httpx.AsyncClient) -> None:

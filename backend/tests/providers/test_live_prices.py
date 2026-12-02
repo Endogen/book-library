@@ -32,8 +32,9 @@ async def enable_amazon(http: httpx.AsyncClient) -> None:
     await http.put("/api/v1/providers/amazon", json={"enabled": True, "config": AMAZON_CONFIG})
 
 
-async def test_refresh_requires_login(client: httpx.AsyncClient) -> None:
-    response = await client.post("/api/v1/books/00000000-0000-0000-0000-000000000000/live/refresh")
+async def test_refresh_requires_login(anonymous: httpx.AsyncClient) -> None:
+    unknown = "00000000-0000-0000-0000-000000000000"
+    response = await anonymous.post(f"/api/v1/books/{unknown}/live/refresh")
     assert response.status_code == 401
 
 

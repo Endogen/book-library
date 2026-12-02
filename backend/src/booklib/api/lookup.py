@@ -30,7 +30,7 @@ ProviderQuery = Annotated[
 ]
 
 
-@router.get("/lookup/barcode/{code}", response_model=BarcodeLookup)
+@router.get("/lookup/barcode/{code}", response_model=BarcodeLookup, dependencies=[AuthDep])
 async def lookup_barcode(
     code: str,
     session: SessionDep,
@@ -38,13 +38,14 @@ async def lookup_barcode(
     settings: SettingsDep,
     provider: ProviderQuery = None,
 ) -> BarcodeLookup:
-    """Look an ISBN/EAN up. `provider=all` asks every active provider in parallel."""
+    """Look an ISBN/EAN up (owner only: it spends provider quota). `provider=all` asks every
+    active provider in parallel."""
     return await lookup.lookup_barcode(
         session, registry, code, provider, settings.provider_timeout_s
     )
 
 
-@router.get("/lookup/text", response_model=TextLookup)
+@router.get("/lookup/text", response_model=TextLookup, dependencies=[AuthDep])
 async def lookup_text(
     session: SessionDep,
     registry: ProviderRegistryDep,
@@ -53,7 +54,8 @@ async def lookup_text(
     author: Annotated[str | None, Query(max_length=200)] = None,
     provider: ProviderQuery = None,
 ) -> TextLookup:
-    """Search by (OCR) title and author; candidates are ranked by fuzzy-match confidence."""
+    """Search by (OCR) title and author (owner only); candidates are ranked by fuzzy-match
+    confidence."""
     return await lookup.lookup_text(
         session, registry, title, author, provider, settings.provider_timeout_s
     )

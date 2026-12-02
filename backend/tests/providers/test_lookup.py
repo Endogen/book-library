@@ -310,3 +310,27 @@ async def test_text_lookup_all_runs_every_searchable_provider(
 async def test_text_lookup_requires_a_title(client: httpx.AsyncClient) -> None:
     assert (await client.get("/api/v1/lookup/text")).status_code == 422
     assert (await client.get("/api/v1/lookup/text", params={"title": ""})).status_code == 422
+
+
+# ---- owner-only: lookups spend the owner's provider quota (decided 2026-12-02)
+
+
+async def test_lookup_routes_need_login_but_provider_list_stays_public(
+    anonymous: httpx.AsyncClient,
+) -> None:
+    barcode = await anonymous.get(f"{BARCODE}{ISBN}")
+    text = await anonymous.get("/api/v1/lookup/text", params={"title": "Dune"})
+    assert [barcode.status_code, text.status_code] == [401, 401]
+    assert barcode.json()["error"]["code"] == "unauthorized"
+    assert (await anonymous.get("/api/v1/providers")).status_code == 200
+
+
+async def test_lookup_accepts_an_api_token(
+    auth: httpx.AsyncClient, anonymous: httpx.AsyncClient, web: FakeWeb
+) -> None:
+    ol_hit(web)
+    created = await auth.post("/api/v1/tokens", json={"name": "agent"})
+    headers = {"Authorization": f"Bearer {created.json()['token']}"}
+    assert (await anonymous.get(f"{BARCODE}{ISBN}", headers=headers)).status_code == 200
+    bad = {"Authorization": "Bearer cdx_wrong"}
+    assert (await anonymous.get(f"{BARCODE}{ISBN}", headers=bad)).status_code == 401

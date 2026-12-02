@@ -15,8 +15,8 @@ async def looked_up_candidate(http: httpx.AsyncClient) -> dict:
     return response.json()["results"][0]["candidate"]
 
 
-async def test_import_requires_login(client: httpx.AsyncClient) -> None:
-    response = await client.post(IMPORT, json={"candidate": {"title": "x", "provider": "p"}})
+async def test_import_requires_login(anonymous: httpx.AsyncClient) -> None:
+    response = await anonymous.post(IMPORT, json={"candidate": {"title": "x", "provider": "p"}})
     assert response.status_code == 401
 
 
