@@ -1,0 +1,54 @@
+"""Environment-driven settings (prefix ``BOOKLIB_``)."""
+
+from typing import Annotated
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEFAULT_DATABASE_URL = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/booklib"
+
+
+def to_asyncpg_url(url: str) -> str:
+    """Accept plain ``postgresql://`` URLs (docker-compose, pgserver) and force asyncpg."""
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+asyncpg://" + url[len(prefix) :]
+    return url
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="BOOKLIB_", env_file=("../.env", ".env"), extra="ignore"
+    )
+
+    database_url: str = DEFAULT_DATABASE_URL
+    admin_password: SecretStr | None = None
+    secret_key: SecretStr | None = None
+    max_upload_mb: int = Field(default=200, ge=1)
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+    cookie_secure: bool = False
+    trust_proxy: bool = False
+    session_days: int = Field(default=30, ge=1)
+    login_max_attempts: int = Field(default=5, ge=1)
+    login_window_s: int = Field(default=900, ge=1)
+    login_fail_delay_s: float = Field(default=0.5, ge=0)
+    thumbnail_cache_mb: int = Field(default=64, ge=1)
+
+    @field_validator("database_url")
+    @classmethod
+    def _asyncpg(cls, value: str) -> str:
+        return to_asyncpg_url(value)
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
+        return value
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024

@@ -1,0 +1,61 @@
+"""FastAPI dependencies: settings, DB session, authentication."""
+
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from booklib.config import Settings
+from booklib.errors import UnauthorizedError
+from booklib.services import auth as auth_service
+from booklib.services.auth import AuthState, Principal
+
+
+def get_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    return request.app.state.session_factory
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """One session per request. Services commit their own writes."""
+    async with request.app.state.session_factory() as session:
+        yield session
+
+
+def get_auth_state(request: Request) -> AuthState:
+    return request.app.state.auth
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
+AuthStateDep = Annotated[AuthState, Depends(get_auth_state)]
+
+
+async def optional_principal(
+    request: Request, session: SessionDep, state: AuthStateDep
+) -> Principal | None:
+    return await auth_service.authenticate_request(
+        session,
+        state,
+        authorization=request.headers.get("authorization"),
+        cookie=request.cookies.get(auth_service.COOKIE_NAME),
+    )
+
+
+async def require_auth(
+    principal: Annotated[Principal | None, Depends(optional_principal)],
+) -> Principal:
+    if principal is None:
+        raise UnauthorizedError(
+            "Authentication required: log in or send 'Authorization: Bearer <api token>'",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return principal
+
+
+AuthDep = Depends(require_auth)
