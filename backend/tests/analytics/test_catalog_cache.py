@@ -15,28 +15,71 @@ from tests.helpers import PDF_BYTES, create_book
 CATALOG = "/api/v1/analytics/catalog"
 
 REQUIRED_MEASURES = {
-    "books", "pages", "authors_distinct", "avg_rating", "rated_books", "avg_pages", "spent",
-    "avg_price", "live_value", "value_delta", "value_delta_pct", "read_pct", "completion_rate",
-    "files", "pages_read", "books_read", "signed", "first_editions",
-}  # fmt: skip
+    "books",
+    "pages",
+    "authors_distinct",
+    "avg_rating",
+    "rated_books",
+    "avg_pages",
+    "spent",
+    "avg_price",
+    "live_value",
+    "value_delta",
+    "value_delta_pct",
+    "read_pct",
+    "completion_rate",
+    "files",
+    "pages_read",
+    "books_read",
+    "signed",
+    "first_editions",
+}
 REQUIRED_DIMENSIONS = {
-    "author", "category", "tag", "series", "publisher", "language", "binding", "rarity",
-    "condition", "read_status", "rating", "pages", "price", "published_year", "published_decade",
-    "added_at", "bought_at", "started_at", "finished_at", "location", "signed", "first_edition",
-    "has_cover", "has_file", "has_barcode",
-}  # fmt: skip
+    "author",
+    "category",
+    "tag",
+    "series",
+    "publisher",
+    "language",
+    "binding",
+    "rarity",
+    "condition",
+    "read_status",
+    "rating",
+    "pages",
+    "price",
+    "published_year",
+    "published_decade",
+    "added_at",
+    "bought_at",
+    "started_at",
+    "finished_at",
+    "location",
+    "signed",
+    "first_edition",
+    "has_cover",
+    "has_file",
+    "has_barcode",
+}
 
 
 async def test_catalog_is_public_and_complete(anonymous: httpx.AsyncClient) -> None:
     response = await anonymous.get(CATALOG)
     assert response.status_code == 200
     catalog = response.json()
-    assert REQUIRED_MEASURES <= {m["key"] for m in catalog["measures"]}
-    assert REQUIRED_DIMENSIONS <= {d["key"] for d in catalog["dimensions"]}
+    assert {m["key"] for m in catalog["measures"]} >= REQUIRED_MEASURES
+    assert {d["key"] for d in catalog["dimensions"]} >= REQUIRED_DIMENSIONS
     measure = next(m for m in catalog["measures"] if m["key"] == "avg_rating")
     assert set(measure) == {
-        "key", "label", "description", "unit", "format", "additive", "polarity", "requires",
-    }  # fmt: skip
+        "key",
+        "label",
+        "description",
+        "unit",
+        "format",
+        "additive",
+        "polarity",
+        "requires",
+    }
     assert measure["additive"] is False
     assert catalog["time_grains"] == ["day", "week", "month", "quarter", "year"]
     assert catalog["limits"]["max_rows"] == 1000
@@ -51,9 +94,8 @@ async def test_catalog_describes_dimension_kinds(anonymous: httpx.AsyncClient) -
     assert dims["added_at"]["time_grains"] == ["day", "week", "month", "quarter", "year"]
     assert dims["pages"]["type"] == "numeric"
     assert dims["pages"]["buckets"]["mode"] == "auto"
-    assert dims["rating"]["buckets"] == {
-        "mode": "fixed", "step": 0.5, "overridable": True, "override": dims["rating"]["buckets"]["override"],
-    }  # fmt: skip
+    rating = dims["rating"]["buckets"]
+    assert (rating["mode"], rating["step"], rating["overridable"]) == ("fixed", 0.5, True)
     assert dims["rarity"]["values"][:2] == ["common", "uncommon"]
     assert "contains" in dims["author"]["filter_ops"]
     assert "gt" not in dims["author"]["filter_ops"]

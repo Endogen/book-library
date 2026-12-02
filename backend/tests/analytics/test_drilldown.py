@@ -118,12 +118,36 @@ async def test_book_filters_select_exactly_what_the_books_endpoint_selects(
 
 
 DIMENSIONS = [
-    "author", "category", "tag", "series", "publisher", "language", "location", "shop",
-    "binding", "rarity", "condition", "read_status", "rating", "pages", "price",
-    "published_year", "published_decade", "added_at", "bought_at", "started_at",
-    "finished_at", "added_weekday", "added_month", "finished_month", "signed",
-    "first_edition", "has_cover", "has_file", "has_barcode",
-]  # fmt: skip
+    "author",
+    "category",
+    "tag",
+    "series",
+    "publisher",
+    "language",
+    "location",
+    "shop",
+    "binding",
+    "rarity",
+    "condition",
+    "read_status",
+    "rating",
+    "pages",
+    "price",
+    "published_year",
+    "published_decade",
+    "added_at",
+    "bought_at",
+    "started_at",
+    "finished_at",
+    "added_weekday",
+    "added_month",
+    "finished_month",
+    "signed",
+    "first_edition",
+    "has_cover",
+    "has_file",
+    "has_barcode",
+]
 
 
 @pytest.mark.parametrize("dimension", DIMENSIONS)

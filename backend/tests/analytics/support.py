@@ -42,21 +42,44 @@ def day(year: int, month: int, day_of_month: int) -> date:
 
 SMALL_LIBRARY: list[dict[str, Any]] = [
     {
-        "title": "A1", "authors": ["X"], "tags": ["t1", "t2", "t3"], "categories": ["Fiction"],
-        "page_count": 100, "rating": 4, "buy_price": 10, "read_status": "read", "language": "en",
-        "publisher": "P1", "rarity": "common",
+        "title": "A1",
+        "authors": ["X"],
+        "tags": ["t1", "t2", "t3"],
+        "categories": ["Fiction"],
+        "page_count": 100,
+        "rating": 4,
+        "buy_price": 10,
+        "read_status": "read",
+        "language": "en",
+        "publisher": "P1",
+        "rarity": "common",
     },
     {
-        "title": "A2", "authors": ["X", "Y"], "tags": ["t1"], "categories": ["Fiction", "Classic"],
-        "page_count": 300, "rating": 5, "buy_price": 30, "read_status": "read", "language": "en",
-        "publisher": "P1", "rarity": "rare",
+        "title": "A2",
+        "authors": ["X", "Y"],
+        "tags": ["t1"],
+        "categories": ["Fiction", "Classic"],
+        "page_count": 300,
+        "rating": 5,
+        "buy_price": 30,
+        "read_status": "read",
+        "language": "en",
+        "publisher": "P1",
+        "rarity": "rare",
     },
     {"title": "A3", "authors": ["Y"], "language": "de"},
     {
-        "title": "A4", "tags": ["t2"], "categories": ["Fiction"], "page_count": 250, "rating": 3,
-        "buy_price": 20, "language": "en", "publisher": "P2", "rarity": "common",
+        "title": "A4",
+        "tags": ["t2"],
+        "categories": ["Fiction"],
+        "page_count": 250,
+        "rating": 3,
+        "buy_price": 20,
+        "language": "en",
+        "publisher": "P2",
+        "rarity": "common",
     },
-]  # fmt: skip
+]
 
 
 async def small_library(http: httpx.AsyncClient) -> dict[str, dict[str, Any]]:

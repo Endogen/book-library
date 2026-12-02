@@ -94,6 +94,10 @@ def _authors_distinct() -> ColumnElement:
     )
 
 
+def _distinct(column: ColumnElement) -> ColumnElement:
+    return func.count(distinct(g.clean_text(column)))
+
+
 _PRICED_BOTH = (Book.live_price.is_not(None), Book.buy_price.is_not(None))
 _STARTED = Book.read_status.in_([ReadStatus.read, ReadStatus.reading, ReadStatus.abandoned])
 _RARE = Book.rarity.in_([Rarity.rare, Rarity.very_rare, Rarity.legendary])
@@ -142,6 +146,30 @@ _MEASURE_LIST: tuple[Measure, ...] = (
         build=_authors_distinct,
         additive=True,
         description="Number of distinct authors across the books",
+    ),
+    Measure(
+        key="series_distinct",
+        label="Series",
+        unit="series",
+        format="integer",
+        build=lambda: _distinct(Book.series_name),
+        description="Number of distinct series",
+    ),
+    Measure(
+        key="publishers_distinct",
+        label="Publishers",
+        unit="publishers",
+        format="integer",
+        build=lambda: _distinct(Book.publisher),
+        description="Number of distinct publishers",
+    ),
+    Measure(
+        key="languages_distinct",
+        label="Languages",
+        unit="languages",
+        format="integer",
+        build=lambda: _distinct(Book.language),
+        description="Number of distinct languages",
     ),
     Measure(
         key="avg_rating",
@@ -538,6 +566,14 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
         lambda: Book.read_date,
         "month",
         MONTHS,
+    ),
+    _part(
+        "finished_weekday",
+        "Finished on weekday",
+        "Weekday a book was finished (Mon=1)",
+        lambda: Book.read_date,
+        "isodow",
+        WEEKDAYS,
     ),
     _flag("signed", "Signed", "Is the copy signed", lambda: Book.is_signed),
     _flag("first_edition", "First edition", "Is it a first edition", lambda: Book.is_first_edition),
