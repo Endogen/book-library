@@ -37,7 +37,7 @@ async def apply_budget(session: AsyncSession, timeout_ms: int | None = None) -> 
     await session.execute(text(f"SET LOCAL statement_timeout = {budget}"))
 
 
-def _timed_out(error: DBAPIError) -> bool:
+def is_timeout(error: DBAPIError) -> bool:
     return type(error.orig).__name__ == "QueryCanceledError" or "statement timeout" in str(
         error.orig
     )
@@ -51,12 +51,12 @@ class Raw:
     sql_ms: float
 
 
-async def _execute(session: AsyncSession, statement: Any) -> tuple[list[Any], float]:
+async def execute_timed(session: AsyncSession, statement: Any) -> tuple[list[Any], float]:
     started = time.perf_counter()
     try:
         rows = (await session.execute(statement)).all()
     except DBAPIError as error:
-        if _timed_out(error):
+        if is_timeout(error):
             raise QueryTimeout(
                 f"The query exceeded the {STATEMENT_TIMEOUT_MS / 1000:g}s budget; narrow the "
                 "filter or date_range, or reduce the dimensions"
@@ -66,8 +66,8 @@ async def _execute(session: AsyncSession, statement: Any) -> tuple[list[Any], fl
 
 
 async def fetch(session: AsyncSession, plan: Plan) -> Raw:
-    rows, rows_ms = await _execute(session, compiler.compile_rows(plan))
-    totals, totals_ms = await _execute(session, compiler.compile_totals(plan))
+    rows, rows_ms = await execute_timed(session, compiler.compile_rows(plan))
+    totals, totals_ms = await execute_timed(session, compiler.compile_totals(plan))
     truncated = len(rows) > plan.limit
     raw = results.to_raw(plan, rows[: plan.limit])
     if not truncated:
