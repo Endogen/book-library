@@ -9,6 +9,7 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.routing import Route
 
+from booklib.api import agent_docs
 from booklib.mcp import downloads
 from booklib.mcp.gate import McpGate
 from booklib.mcp.runtime import McpRuntime
@@ -76,5 +77,6 @@ def mount_mcp(app: FastAPI) -> None:
     gate = McpGate(runtime, server.session_manager.handle_request)
     app.router.routes.extend(Route(path, endpoint=gate) for path in MCP_PATHS)
     app.include_router(downloads.router, prefix="/api/v1")
+    agent_docs.install(app)  # documented OpenAPI + GET /llms.txt
     app.state.mcp_server = server
     _compose_lifespan(app, server.session_manager)
