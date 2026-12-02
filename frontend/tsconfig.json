@@ -39,11 +39,15 @@
     ".next-e2e/types/**/*.ts",
     ".next-e2e/dev/types/**/*.ts",
     ".next-live/types/**/*.ts",
-    ".next-live/dev/types/**/*.ts"
+    ".next-live/dev/types/**/*.ts",
+    ".next-views-small/types/**/*.ts",
+    ".next-views-small/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
     ".next-e2e",
+    ".next-live",
+    ".next-views-*",
     "playwright-report",
     "test-results"
   ]
