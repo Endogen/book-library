@@ -55,8 +55,19 @@ export function useReaderView(source: DocumentSource, fileId: string, stage: Sta
   )
   const goToPage = useCallback((p: number) => setAnchor(source.anchorOfPage(Math.max(0, Math.min(p, source.status().pageCount - 1)))), [source])
   const goToAnchor = useCallback((a: Anchor) => setAnchor(a), [])
+  useEffect(() => {
+    source.setLinkHandler?.(goToAnchor)
+    return () => source.setLinkHandler?.(null)
+  }, [source, goToAnchor])
 
   return { status, mode, box, pad, anchor, page, lead, spread, total, ready, pageCount, goToSpread, goToPage, goToAnchor }
+}
+
+/** Draws the pages around the one being read ahead of time (canvas formats only). */
+export function usePrefetch(source: DocumentSource, lead: number, ready: boolean): void {
+  useEffect(() => {
+    if (ready) void source.prefetch?.([lead + 1, lead + 2, lead + 3, lead - 1, lead - 2])
+  }, [source, lead, ready])
 }
 
 /** Bookmarks of one file, persisted. */

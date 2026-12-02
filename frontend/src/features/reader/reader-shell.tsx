@@ -16,7 +16,7 @@ import { readerStore } from "./storage"
 import { useAutoHide, useFullscreen, useReaderKeys } from "./use-chrome"
 import { useDocument } from "./use-document"
 import { useElementSize } from "./use-element-size"
-import { currentTocEntry, isBookmarked, useBookmarks, useDocumentSearch, useReaderView } from "./use-reader-state"
+import { currentTocEntry, isBookmarked, useBookmarks, useDocumentSearch, usePrefetch, useReaderView } from "./use-reader-state"
 import { useTurn } from "./use-turn"
 import { LoadingBook, ReaderMessage } from "./reader-states"
 
@@ -87,6 +87,7 @@ function OpenBook({ book, file, files, onFile, source, prefs, dispatch }: OpenPr
   const [stageRef, stage] = useElementSize<HTMLDivElement>()
   const stageNode = useRef<HTMLDivElement | null>(null)
   const view = useReaderView(source, file.id, stage, prefs)
+  usePrefetch(source, view.lead, view.ready)
   const reduced = useReducedMotion()
   const bookmarks = useBookmarks(file.id)
   const search = useDocumentSearch(source)

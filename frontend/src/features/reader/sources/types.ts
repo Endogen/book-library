@@ -53,6 +53,8 @@ export interface DocumentSource {
   pageOfAnchor(anchor: Anchor): number
   renderPage(page: number, query: string): ReactNode
   prefetch?(pages: readonly number[]): void
+  /** Documents with internal links call this to jump somewhere (set by the reader). */
+  setLinkHandler?(handler: ((anchor: Anchor) => void) | null): void
   search?(query: string, signal: AbortSignal): Promise<SearchHit[]>
   dispose(): void
 }

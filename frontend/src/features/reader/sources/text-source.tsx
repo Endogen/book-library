@@ -3,6 +3,7 @@
 import { memo, type ReactNode } from "react"
 import { pageOfAnchor, paginate, searchBlocks, type Fragment, type Page, type PageMeasurer } from "../engine/paginator"
 import { fragmentHtml, highlightPattern, parseMarkdown, parsePlainText, textHeadings, unitOffsets, type Block } from "../engine/text-model"
+import { atkinson } from "../fonts"
 import { applyVars, layoutKey, typographyVars } from "../engine/typography"
 import type { Anchor } from "../storage"
 import { SourceBase, nextFrame, nextTask } from "./base"
@@ -11,7 +12,7 @@ import type { DocumentSource, Layout, SearchHit, SourceStatus, TocEntry } from "
 /** The hidden page box the paginator measures against: same width, height and typography as a real page. */
 function createDomMeasurer(blocks: readonly Block[], layout: Layout): { measurer: PageMeasurer; dispose: () => void } {
   const box = document.createElement("div")
-  box.className = "rd-flow rd-measure"
+  box.className = `rd-flow rd-measure ${atkinson.variable}`
   box.setAttribute("aria-hidden", "true")
   box.style.width = `${layout.page.width - layout.pad.x * 2}px`
   box.style.height = `${layout.page.height - layout.pad.y * 2}px`
