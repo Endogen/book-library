@@ -5,6 +5,19 @@ const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("d
 const status = (page: Page) => page.getByTestId("reader-status")
 const READY = /^Page \d+ of \d+$/
 
+/** The page label once page turns have stopped changing it (turns animate, and the place is saved shortly after). */
+async function settledStatus(page: Page): Promise<string> {
+  let last = (await status(page).textContent()) ?? ""
+  let steady = 0
+  for (let i = 0; i < 20 && steady < 3; i++) {
+    await page.waitForTimeout(700)
+    const now = (await status(page).textContent()) ?? ""
+    steady = now === last ? steady + 1 : 0
+    last = now
+  }
+  return last
+}
+
 /** The reader plays a short opening animation; wait until the book has pages. */
 async function openReader(page: Page, path: string) {
   await page.goto(path)
@@ -106,13 +119,13 @@ test.describe("reader", () => {
     await page.keyboard.press("ArrowRight")
     await page.keyboard.press("ArrowRight")
     await expect(status(page)).toHaveText(READY)
-    const moved = await status(page).textContent()
+    const moved = await settledStatus(page)
     expect(moved).not.toBe(before)
     await page.reload()
-    await expect(status(page)).toHaveText(moved ?? "", { timeout: 20_000 })
+    await expect(status(page)).toHaveText(moved, { timeout: 20_000 })
     await page.keyboard.press("ArrowLeft") // skips the opening animation again
     await page.keyboard.press("ArrowLeft")
-    await expect(status(page)).not.toHaveText(moved ?? "")
+    await expect(status(page)).not.toHaveText(moved)
     expect(problems).toEqual([])
   })
 
