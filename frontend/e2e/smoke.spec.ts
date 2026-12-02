@@ -107,7 +107,7 @@ test.describe("shell", () => {
     const nav = page.getByRole("navigation", { name: "Primary" }).filter({ visible: true })
     await nav.getByRole("link", { name: "Analytics" }).click()
     await expect(page).toHaveURL(/\/analytics$/)
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/library, measured/i)
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/overview/i)
     void isMobile
   })
 
