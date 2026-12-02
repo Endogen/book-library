@@ -161,7 +161,7 @@ function CredentialsCollapsible({ provider }: { provider: Provider }) {
         <span>{provider.config_schema.length > 0 ? "Credentials and connection" : "Connection and details"}</span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="grid gap-4 pt-2 pb-1">
+      <CollapsibleContent className="grid grid-cols-1 gap-4 pt-2 pb-1">
         <CredentialForm provider={provider} key={credentialKey(provider)} />
         <ProviderLinks links={meta.links} />
       </CollapsibleContent>

@@ -34,7 +34,7 @@ export function BackupPanel() {
   const running = run.status === "running"
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <FieldGroup title="Back up everything" description="A single .codex file with every book, cover and digital copy, plus your settings and providers (never secrets). Keep it somewhere safe.">
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {lastExportText(last)}

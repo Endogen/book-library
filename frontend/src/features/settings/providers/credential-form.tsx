@@ -85,7 +85,7 @@ function FieldRow({ field, value, error, cleared, onChange, onClear, onUndo }: F
   const placeholder = field.saved && !cleared ? "••• saved" : ""
   const described = describedBy(id, hint, error)
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <FieldLabel id={id} field={field} title={title} />
       <Input
         id={id}
@@ -138,6 +138,7 @@ function useCredentialState(provider: Provider, onSaved: () => void) {
   const save = (e: FormEvent) => {
     e.preventDefault()
     setShowErrors(true)
+    if (Object.keys(validate(fields, values, cleared)).length > 0) return
     const config = buildUpdate(fields, values, cleared)
     if (!config) return
     update.mutate(
@@ -175,8 +176,8 @@ export function CredentialForm({ provider }: { provider: Provider }) {
   const { fields, dirty } = state
   const hint = testHint(dirty, provider.configured)
   return (
-    <form onSubmit={state.save} className="grid gap-4" noValidate aria-label={`${provider.name} credentials`}>
-      <div className={cn("grid gap-4 sm:grid-cols-2", fields.length === 0 && "hidden")}>
+    <form onSubmit={state.save} className="grid grid-cols-1 gap-4" noValidate aria-label={`${provider.name} credentials`}>
+      <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", fields.length === 0 && "hidden")}>
         {fields.map((field) => (
           <FieldRow
             key={field.field}

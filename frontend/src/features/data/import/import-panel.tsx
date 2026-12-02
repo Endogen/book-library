@@ -78,12 +78,11 @@ function ConfirmBar({ state, onConfirm, onBack }: { state: FlowState; onConfirm:
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button type="button" size="lg" onClick={onConfirm} disabled={!canConfirm(state)}>
-        Import {pluralize(changes, "book")} <ArrowRight aria-hidden="true" />
+        {changes === 0 ? "Nothing to import" : `Import ${pluralize(changes, "book")}`} <ArrowRight aria-hidden="true" />
       </Button>
       <Button type="button" variant="ghost" onClick={onBack}>
         Change file or options
       </Button>
-      {changes === 0 && <span className="text-sm text-muted-foreground">There is nothing to import.</span>}
     </div>
   )
 }
@@ -93,7 +92,7 @@ type Runner = ReturnType<typeof useImportRunner>
 function DoneStep({ state, onReset }: { state: FlowState; onReset: () => void }) {
   if (!state.result) return null
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <StepIndicator phase="done" />
       <ResultSummary result={state.result} />
       <IssueReport result={state.result} fileName={state.file?.name ?? "import"} />
@@ -139,7 +138,7 @@ function PreviewStep({ kind, runner }: { kind: ImportKind; runner: Runner }) {
       )}
       <ErrorBanner error={state.error} />
       {preview && state.phase !== "previewing" && (
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <ResultSummary result={preview} />
           <IssueReport result={preview} fileName={file.name} />
           <PreviewTable result={preview} file={file} showCovers={kind === "codex"} />
@@ -153,7 +152,7 @@ function ImportStep({ runner }: { runner: Runner }) {
   const { state, dispatch, run, cancel } = runner
   if (state.phase === "importing") {
     return (
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <UploadProgressBlock progress={state.progress} label="Importing" onCancel={cancel} />
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner /> Keep this page open until the import finishes.
@@ -172,7 +171,7 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
   if (state.phase === "done") return <DoneStep state={state} onReset={() => dispatch({ type: "reset" })} />
   const busy = state.phase === "previewing" || state.phase === "importing"
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <StepIndicator phase={state.phase} />
       <FileStep kind={kind} runner={runner} />
       {state.file && (

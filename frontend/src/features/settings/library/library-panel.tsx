@@ -74,7 +74,7 @@ function ColumnPicker({ draft, onChange }: { draft: LibraryDraft; onChange: (col
   const idBase = useId()
   const hidden = BOOK_COLUMNS.filter((c) => !draft.columns.includes(c.key))
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       <div>
         <h4 className="eyebrow mb-2">Shown, in order</h4>
         <ol className="border border-border bg-paper-raised px-3" aria-label="Shown columns">
@@ -132,7 +132,7 @@ function Editor({ saved }: { saved: AppSettings }) {
   const currencyId = useId()
   const localeId = useId()
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <FieldGroup title="Default view" description="How the collection opens on a fresh device. Each device remembers the view you last chose.">
         <ChoiceGroup name="default-view" label="Default view" value={draft.default_view} options={VIEW_OPTIONS} onChange={(v) => set("default_view", v)} />
       </FieldGroup>
@@ -140,8 +140,8 @@ function Editor({ saved }: { saved: AppSettings }) {
         <ColumnPicker draft={draft} onChange={(c) => set("columns", c)} />
       </FieldGroup>
       <FieldGroup title="Money and language" description="Used to format prices and dates across the library.">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor={currencyId}>Currency</Label>
             <FieldSelect id={currencyId} value={draft.currency} onChange={(e) => set("currency", e.target.value)}>
               {withCurrent(CURRENCIES, draft.currency).map((c) => (
@@ -151,7 +151,7 @@ function Editor({ saved }: { saved: AppSettings }) {
               ))}
             </FieldSelect>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor={localeId}>Locale</Label>
             <FieldSelect id={localeId} value={draft.locale} onChange={(e) => set("locale", e.target.value)}>
               {withCurrent(

@@ -19,7 +19,7 @@ function DataBody() {
   const [tab, setTab] = useUrlTab(parseDataTab)
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(parseDataTab(String(v)))}>
-      <TabsList variant="line" aria-label="Import and export" className="mb-6 w-full justify-start overflow-x-auto sm:w-auto">
+      <TabsList variant="line" aria-label="Import and export" className="mb-6 w-full justify-start sm:w-auto">
         {DATA_TAB_INFO.map((info) => (
           <TabsTrigger key={info.id} value={info.id} className="h-11 flex-none gap-2 px-4">
             <info.icon className="size-4 text-brass-text" aria-hidden="true" />

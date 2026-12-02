@@ -53,7 +53,7 @@ export function Dropzone({ kind, file, disabled, error, onFile, onClear }: Dropz
 
   if (file) return <FileChip file={file} kind={kind} disabled={disabled} onClear={onClear} />
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <div
         onDragOver={(e) => {
           e.preventDefault()

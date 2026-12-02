@@ -190,7 +190,9 @@ export function useUpdateSettings() {
 
 export function useCreateToken() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: tokensApi.create, onSuccess: () => qc.invalidateQueries({ queryKey: qk.tokens }) })
+  // The reply carries the one-time plaintext token: gcTime 0 drops it from the mutation cache the moment
+  // the form lets go of the mutation (it calls reset() once the reveal dialog owns the value).
+  return useMutation({ mutationFn: tokensApi.create, gcTime: 0, onSuccess: () => qc.invalidateQueries({ queryKey: qk.tokens }) })
 }
 
 export function useRevokeToken() {

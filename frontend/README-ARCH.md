@@ -74,7 +74,7 @@ Placeholder pages that exist only so navigation never 404s use `<PlannedPage/>`;
   `schemas/analytics.ts` must stay import-free except `zod`: the Node mock server executes it without a bundler.
 - **Hooks** (`lib/api/hooks.ts`, `analytics.ts`): `useBooks(filters)` (infinite, 60/page), `useBook`, `useFacets`,
   `useProviders`, `useSettings`, `useTokens`, lookups, mutations (`useCreateBook`, `useUpdateBook`, `useDeleteBooks`,
-  `useBulkTag`, `useUploadCover`, `useImport*`, `useExportBooks` ...), `useAuth()` and the analytics set
+  `useBulkTag`, `useUploadCover`, `useImportFile`, `useImportCsv` ...; export is `downloadExport` in `lib/api/transfer.ts`, not a hook), `useAuth()` and the analytics set
   (`useAnalyticsCatalog`, `useAnalyticsQuery`, `useAnalyticsBooks`, `useInsights`, `useAnalyticsHealth`, `useGoals`,
   `useDashboards`, `useDashboard`, dashboard mutations). Keys come from `qk` in `keys.ts`; invalidate by prefix.
 - **Filters have ONE codec** (`lib/filters`). `parseFilters/serializeFilters/applyFilters/toApiQuery/activeChips`
@@ -129,6 +129,30 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   (view crossfade, bulk bar).
 - **a11y**: focus rings via `focus-visible:ring-*`; dialogs/sheets come from base-ui (focus trap, Escape); every icon-only
   control has an `aria-label`; touch targets >= 44px under `touch:`.
+
+## Settings, import/export and bulk actions
+
+- **`/settings`** (`features/settings`): tabs live in `?tab=` (`useUrlTab`, `tabs.ts`); a left rail from `md` up, stacked disclosures on phones.
+  Pure rules sit beside each panel and are unit tested (`providers/provider-rules.ts` and `config-form.ts`, `library/library-form.ts`,
+  `api/snippets.ts`). The credential form is generated from the provider's `config_schema`; secrets are write-only (blank on load,
+  `buildUpdate` sends only what changed, `null` clears). The one-time API token lives only in `TokensSection` state and the reveal dialog;
+  `useCreateToken` has `gcTime: 0` so the mutation cache cannot keep it. Appearance (theme, motion override, density) is a
+  `useSyncExternalStore` store (`appearance/prefs.ts`) applied as `<html data-motion data-density>` by `AppearanceRoot`.
+- **`/data`** (`features/data`): `?tab=export|import|backup` (`?kind=csv` for the CSV importer). The import wizard is a reducer
+  (`import/import-flow.ts`): a dry run is mandatory and any change to the file or options discards the preview, so
+  `canConfirm` is only true for a fresh preview that would change something. `.codex` archives are read client-side by a small ZIP reader
+  (`archive/zip-reader.ts`, `DecompressionStream`) to show the manifest and cover thumbnails in the preview, because dry runs return no images.
+- **Transfers** (`lib/api/transfer.ts`): `downloadExport` (fetch + ReadableStream progress, cancellable, whole archive held as a Blob, so
+  very large libraries should use the CLI) and `uploadForm` (XHR for upload progress, then a "processing" phase). Import options are
+  multipart FORM fields, not query params.
+- **Bulk bar** (`features/bulk`): tag/untag, delete (typed `DELETE` above 10) and "Export selected". The collection's selection store
+  dies with the page, so export stashes the chosen books in `sessionStorage` (`stashHandoff`) and navigates to
+  `/data?tab=export&scope=selection`, which reads and clears it. `?ids=a,b` works too (capped at 50).
+- **Shared**: `lib/book-columns.ts` (list column catalogue used by the collection and by Settings > Library), `features/auth/password-field.tsx`
+  and `password-rules.ts` (login/setup and Settings > Security), `components/codex/CopyButton` and `CodeSnippet`.
+- **Live e2e**: `npm run e2e:live` (`playwright.live.config.ts`, specs in `e2e-live/`) starts two REAL backends (`scripts/live-backend.py`,
+  own embedded Postgres each) and two Next servers; A is seeded and B is empty, so export from A and import into B is proven for real.
+  The two UIs use different hostnames (`localhost` vs `127.0.0.1`) because cookies are per host, not per port.
 
 ## Fixtures, mock server, tests
 

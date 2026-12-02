@@ -62,7 +62,7 @@ interface OptionsProps {
 
 export function ImportOptionsForm({ kind, options, disabled, onChange }: OptionsProps) {
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <ChoiceGroup name={`strategy-${kind}`} label="When a book already exists" value={options.strategy} options={STRATEGIES} onChange={(strategy) => onChange({ strategy })} className="sm:grid-cols-2" />
       {kind === "codex" ? (
         <ToggleRow
@@ -73,7 +73,7 @@ export function ImportOptionsForm({ kind, options, disabled, onChange }: Options
           disabled={disabled}
         />
       ) : (
-        <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5">
           <label htmlFor="csv-source" className="text-sm font-medium">
             File format
           </label>
@@ -96,7 +96,7 @@ export function UploadProgressBlock({ progress, label, onCancel }: { progress: U
   const percent = progress && !processing && progress.total > 0 ? Math.round((progress.loaded / progress.total) * 100) : null
   const text = !progress ? "Starting…" : processing ? "Upload complete. The server is working through it…" : `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
   return (
-    <div className="grid gap-2 border border-border bg-muted/40 p-4">
+    <div className="grid grid-cols-1 gap-2 border border-border bg-muted/40 p-4">
       <p className="sr-only" role="status">
         {label}
       </p>

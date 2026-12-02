@@ -72,7 +72,7 @@ function ProviderList({ providers }: { providers: Provider[] }) {
 
   return (
     <RadioGroup value={defaultKey} onValueChange={(key) => { const next = byKey.get(String(key)); if (next && !next.is_default) makeDefault.mutate(next) }} aria-label="Default provider" className="gap-0">
-      <Reorder.Group axis="y" values={keys} onReorder={setKeys} as="ul" className="grid gap-4" aria-label="Providers in priority order">
+      <Reorder.Group axis="y" values={keys} onReorder={setKeys} as="ul" className="grid grid-cols-1 gap-4" aria-label="Providers in priority order">
         {ordered.map((provider, index) => (
           <ProviderCard
             key={provider.key}
@@ -107,8 +107,8 @@ export function ProvidersPanel() {
     )
   }
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-5">
+      <div className="grid grid-cols-1 gap-1.5">
         <p className="max-w-prose text-sm text-muted-foreground">
           Providers answer barcode and title lookups. The <strong className="font-medium text-foreground">default</strong> goes first; if it has no hit, enabled providers are tried in
           the order shown. Drag the grip (or use the arrow keys on it) to change the order.

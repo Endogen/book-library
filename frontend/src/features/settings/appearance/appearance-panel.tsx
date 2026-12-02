@@ -39,7 +39,7 @@ export function AppearancePanel() {
   const prefs = usePrefs()
   const current = (hydrated && ["system", "light", "dark"].includes(theme) ? theme : "system") as Theme
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <FieldGroup title="Theme" description="Paper is warm and light; the reading room is dark with brass accents.">
         <ChoiceGroup name="theme" label="Theme" value={current} options={THEMES} onChange={setTheme} />
       </FieldGroup>

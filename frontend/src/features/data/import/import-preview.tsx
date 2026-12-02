@@ -25,7 +25,7 @@ export function ResultSummary({ result }: { result: ImportResult }) {
   const summary = useMemo(() => summariseImport(result), [result])
   const Icon = TONE_ICON[summary.tone]
   return (
-    <section className={cn("grid gap-4 border p-4", TONE_STYLE[summary.tone])} aria-label={result.dry_run ? "Preview result" : "Import result"}>
+    <section className={cn("grid grid-cols-1 gap-4 border p-4", TONE_STYLE[summary.tone])} aria-label={result.dry_run ? "Preview result" : "Import result"}>
       <p className="flex items-start gap-2 font-display text-lg leading-snug" role="status">
         <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />
         {summary.headline}
@@ -78,7 +78,7 @@ export function PreviewTable({ result, file, showCovers }: { result: ImportResul
   const covers = useCovers(file, shown.slice(0, 24).map((r) => r.line), showCovers)
   if (rows.length === 0) return null
   return (
-    <section aria-label="Records in the file" className="grid gap-2">
+    <section aria-label="Records in the file" className="grid grid-cols-1 gap-2">
       <h3 className="font-display text-base font-medium">Records in the file</h3>
       <div className="max-h-96 overflow-auto border border-border" role="region" aria-label="Preview table" tabIndex={0}>
         <table className="w-full min-w-[32rem] text-left text-sm">
@@ -123,7 +123,7 @@ export function PreviewTable({ result, file, showCovers }: { result: ImportResul
 function IssueList({ title, tone, items }: { title: string; tone: "warning" | "danger"; items: { key: string; where: string; message: string }[] }) {
   if (items.length === 0) return null
   return (
-    <section className="grid gap-1.5" aria-label={title}>
+    <section className="grid grid-cols-1 gap-1.5" aria-label={title}>
       <h3 className={cn("font-display text-base font-medium", tone === "danger" ? "text-destructive" : "text-brass-text")}>
         {title} ({items.length})
       </h3>
@@ -154,7 +154,7 @@ export function IssueReport({ result, fileName }: { result: ImportResult; fileNa
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <IssueList title="Rejected records" tone="danger" items={result.errors.map((e, i) => ({ key: `e${i}`, where: where(e.line), message: e.message }))} />
       <IssueList title="Conflicts" tone="warning" items={result.conflicts.map((c, i) => ({ key: `c${i}`, where: "Existing", message: `${c.title}: ${c.reason}` }))} />
       <IssueList title="Warnings" tone="warning" items={result.warnings.map((w, i) => ({ key: `w${i}`, where: where(w.line), message: w.message }))} />

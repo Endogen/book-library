@@ -12,7 +12,7 @@ import type { ExportRun } from "./use-export-run"
 export function ExportProgressBlock({ progress, onCancel }: { progress: TransferProgress | null; onCancel: () => void }) {
   const percent = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null
   return (
-    <div className="grid gap-2 border border-border bg-muted/40 p-4">
+    <div className="grid grid-cols-1 gap-2 border border-border bg-muted/40 p-4">
       <p className="sr-only" role="status">
         Preparing your export
       </p>
@@ -35,7 +35,7 @@ export function ExportResultBlock({ run, onReset }: { run: Extract<ExportRun, { 
     <Alert role="status" className="border-forest/60 bg-forest/8">
       <CheckCircle2 className="text-forest" aria-hidden="true" />
       <AlertTitle>Export saved as {run.filename}</AlertTitle>
-      <AlertDescription className="grid gap-2">
+      <AlertDescription className="grid grid-cols-1 gap-2">
         <span>{summary?.headline ?? `${formatBytes(run.bytes)} downloaded.`}</span>
         {summary && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">

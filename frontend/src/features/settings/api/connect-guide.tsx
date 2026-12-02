@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
-import { PasswordField } from "../security/password-field"
+import { PasswordField } from "@/features/auth/password-field"
 import { testConnection, type CheckResult } from "./connection-test"
 import { apiBaseUrl, buildSnippets, docsUrl, llmsUrl, mcpUrl, openApiUrl, type ClientId } from "./snippets"
 
@@ -18,9 +18,9 @@ function ServerUrls({ origin }: { origin: string }) {
     { label: "REST base URL", value: apiBaseUrl(origin) },
   ]
   return (
-    <dl className="grid gap-3">
+    <dl className="grid grid-cols-1 gap-3">
       {rows.map((row) => (
-        <div key={row.label} className="grid gap-1">
+        <div key={row.label} className="grid grid-cols-1 gap-1">
           <dt className="eyebrow">{row.label}</dt>
           <dd className="flex min-w-0 flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 overflow-x-auto border border-border bg-muted/70 px-3 py-2 font-mono text-[0.8125rem] whitespace-nowrap dark:bg-sunken">{row.value}</code>
@@ -55,7 +55,7 @@ function ConnectionTest({ token }: { token: string }) {
     setPending(false)
   }
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div>
         <Button type="button" variant="outline" onClick={run} disabled={pending}>
           {pending ? <Spinner /> : <PlugZap aria-hidden="true" />} Test the connection
@@ -63,7 +63,7 @@ function ConnectionTest({ token }: { token: string }) {
       </div>
       <div role="status" aria-live="polite">
         {checks && (
-          <ul className="grid gap-2" aria-label="Connection test results">
+          <ul className="grid grid-cols-1 gap-2" aria-label="Connection test results">
             {checks.map((c) => (
               <CheckLine key={c.id} check={c} />
             ))}
@@ -80,7 +80,7 @@ export function ConnectGuide({ token, onTokenChange }: { token: string; onTokenC
   const snippets = useMemo(() => buildSnippets({ origin, token }), [origin, token])
   const [client, setClient] = useState<ClientId>("claude-code")
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <ServerUrls origin={origin} />
       <div className="max-w-md">
         <PasswordField label="Your API token (optional, fills the snippets)" value={token} onChange={onTokenChange} autoComplete="off" />
@@ -97,7 +97,7 @@ export function ConnectGuide({ token, onTokenChange }: { token: string; onTokenC
           </TabsList>
         </div>
         {snippets.map((s) => (
-          <TabsContent key={s.id} value={s.id} className="grid gap-2 pt-3">
+          <TabsContent key={s.id} value={s.id} className="grid grid-cols-1 gap-2 pt-3">
             <p className="text-xs font-medium text-muted-foreground">
               <span className="eyebrow mr-2">Where</span>
               {s.target}

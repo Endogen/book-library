@@ -11,8 +11,8 @@ import { isApiError } from "@/lib/api/errors"
 import { useAuth } from "@/lib/api/hooks"
 import { qk } from "@/lib/api/keys"
 import { FieldGroup } from "../ui"
-import { PasswordField } from "./password-field"
-import { validatePasswordChange, type PasswordChange, type PasswordErrors } from "./password-rules"
+import { PasswordField } from "@/features/auth/password-field"
+import { validatePasswordChange, type PasswordChange, type PasswordErrors } from "@/features/auth/password-rules"
 
 const EMPTY: PasswordChange = { current: "", next: "", confirm: "" }
 
@@ -67,7 +67,7 @@ function PasswordForm() {
 export function SecurityPanel() {
   const { logout } = useAuth()
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <FieldGroup title="Change password" description="One password protects every change to the library. Changing it signs out every other browser.">
         <PasswordForm />
       </FieldGroup>

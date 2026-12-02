@@ -185,3 +185,29 @@ Short entry per work unit: what, why, how proven. Newest last.
 - **Open**: shelf frames are raster-bound (many 3D layers; about 7ms of main-thread work per frame, the rest is software rasterisation in
   headless Chromium) and were not measured on a GPU; with the OS reduced-motion setting the motion library prints a dev-only console notice
   (fix belongs in `Providers`: `<MotionConfig reducedMotion="user">`).
+
+## Settings, import/export, bulk actions (frontend)
+
+### Settings, Data (import/export/backup), bulk bar, first-run setup
+- **What**: `/settings` with URL tabs (Providers with drag/keyboard reorder, rules and write-only credential forms generated from `config_schema`;
+  Library; Appearance; Security; API & MCP with one-time token reveal and a connect guide whose snippets and connection test use this site's own
+  origin and `docs/MCP.md`'s tool names). `/data` with Export (whole or selection by hand-off, `?ids=` or a searchable picker, size estimate,
+  streamed download with progress and a manifest summary), Import (`.codex` and CSV through one wizard: mandatory dry run, covers read from the
+  archive client-side, downloadable issue report), Backup (one click plus CLI commands). The collection bulk bar now tags, exports and deletes
+  (typed `DELETE` above 10). First-run setup reuses the password field with a strength hint and per-field errors.
+- **Why**: the owner needs to configure providers and API access without touching the database or env files, and must be able to get data out
+  and back in safely (nothing changes until a preview has been seen; secrets never leave the server or reappear in the UI).
+- **Proof**: Vitest for every pure rule (provider gates, config form, snippets, import flow reducer, ZIP reader and manifest, export estimate,
+  bulk policy) plus Testing Library tests for the token reveal (plaintext absent from DOM, web storage and TanStack caches once the dialog
+  closes), credential form (never echoes a secret, sends only changes), import wizard (no confirm before a preview, option change discards it),
+  export panel, bulk dialogs and first-run setup. `npm run e2e:live` runs 39 cases (13 settings/data/bulk x 3 form factors, 38 pass, the
+  phone-only skip is the list-checkbox bulk test) and 30 layout checks against TWO real backends (A seeded, B empty): export a selection from A,
+  dry-run into B (B unchanged), import (titles, tags and counts match), import again (no-op); whole-library backup restores into B; CSV via the
+  downloaded template; provider default rules against the real 422 `default_required`; token create/use/revoke with the real bearer gate and the
+  real `/mcp` handshake through the Next proxy.
+- **Found on the way**: the tests caught three real bugs: the credential form saved with a required secret missing (validation was display-only),
+  the one-time plaintext token stayed in the mutation cache for five minutes (`gcTime: 0` now), and the API & MCP tab overflowed phones by 470px
+  (grid tracks sized to the code blocks; `grid-cols-1` on stacked grids). Backend facts confirmed with curl: import options are multipart
+  form fields, `POST /providers/{key}/test` answers `{ok, message}`, token plaintext is returned once.
+- **Notes**: cookies are per host, not per port, so the two live-e2e UIs use `localhost` and `127.0.0.1`; Playwright's default `test-results/` is
+  wiped by any other run in this repo, so the live config writes to `.live-e2e/results`.

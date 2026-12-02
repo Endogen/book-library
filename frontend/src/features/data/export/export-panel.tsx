@@ -28,7 +28,7 @@ const SCOPES: readonly Choice<Scope>[] = [
 function SelectionList({ items, onRemove, onClear }: { items: readonly SelectionItem[]; onRemove: (id: string) => void; onClear: () => void }) {
   if (items.length === 0) return <p className="border border-dashed border-border p-4 text-sm text-muted-foreground">No books chosen yet. Tick some below, or select books in your collection and choose Export.</p>
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium" aria-live="polite">
           {pluralize(items.length, "book")} chosen
@@ -85,11 +85,11 @@ export function ExportPanel() {
   const request: ExportRequest = { include_files: files, include_images: images, ...(scope === "selection" ? { ids: selection.items.map((i) => i.id) } : {}) }
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <FieldGroup title="What to export" description="A .codex file is a single archive you can import into any Codex library.">
         <ChoiceGroup name="export-scope" label="Export scope" value={scope} options={SCOPES} onChange={setScope} className="sm:grid-cols-2" />
         {scope === "selection" && (
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {selection.loadingFromUrl && <p className="text-sm text-muted-foreground">Loading the books from the link…</p>}
             <SelectionList items={selection.items} onRemove={selection.remove} onClear={selection.clear} />
             <BookPicker selected={chosen} onAdd={selection.add} onRemove={selection.remove} />
@@ -98,7 +98,7 @@ export function ExportPanel() {
       </FieldGroup>
 
       <FieldGroup title="What to include" description="Covers and digital copies make up most of the file size.">
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <ToggleRow label="Cover images" description="Needed for a faithful restore." checked={images} onChange={setImages} disabled={running} />
           <ToggleRow label="Digital copies" description="EPUB, PDF and other files attached to books. Leave off for a small, metadata-only archive." checked={files} onChange={setFiles} disabled={running} />
         </div>
