@@ -1,0 +1,94 @@
+/* Analytics chart system: enter animations, mark states. Colours come from the --chart-*, --seq-*, --div-* tokens. */
+
+@keyframes chart-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes chart-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes chart-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes chart-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes widget-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.a-grow-y {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: chart-grow-y 0.55s var(--ease-paper) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
+}
+.a-grow-x {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: chart-grow-x 0.55s var(--ease-paper) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
+}
+.a-fade {
+  animation: chart-fade 0.5s var(--ease-paper) both;
+  animation-delay: calc(var(--i, 0) * 14ms + 120ms);
+}
+.a-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-pop 0.45s var(--ease-paper) both;
+  animation-delay: calc(var(--i, 0) * 12ms);
+}
+.a-draw {
+  stroke-dasharray: 1;
+  animation: chart-draw 0.9s var(--ease-paper) both;
+}
+.a-widget {
+  animation: widget-in 0.42s var(--ease-paper) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+/* Marks: hairline outline on keyboard focus, dimming of unselected marks while a selection exists. */
+.a-mark {
+  cursor: pointer;
+  outline: none;
+  transition:
+    opacity 0.18s,
+    filter 0.18s;
+}
+.a-mark:focus-visible {
+  stroke: var(--foreground);
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+.a-mark:hover {
+  filter: brightness(1.08) saturate(1.1);
+}
+.a-chart[data-selecting="true"] .a-mark:not([data-selected="true"]) {
+  opacity: 0.38;
+}
+.a-halo {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.a-hatch {
+  fill: url(#a-hatch);
+}
