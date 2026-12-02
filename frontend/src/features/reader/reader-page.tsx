@@ -6,21 +6,14 @@ import { useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { useHydrated } from "@/hooks/use-hydrated"
 import { useBook } from "@/lib/api/hooks"
-import type { Book, BookFileMeta } from "@/lib/api/schemas"
+import type { Book } from "@/lib/api/schemas"
 import { formatBytes } from "@/lib/format"
 import { DEFAULT_PREFS } from "./engine/prefs"
 import { ReaderFrame } from "./reader-frame"
 import { ReaderShell } from "./reader-shell"
 import { NoDigitalCopy } from "./reader-states"
-import { isReadableKind } from "./sources/open"
+import { pickFile } from "./pick-file"
 import { readerStore } from "./storage"
-
-/** Which file to open: `?file=`, else the one read last, else the only readable one; null means "ask". */
-export function pickFile(files: readonly BookFileMeta[], requested: string | null, remembered: string | null): BookFileMeta | null {
-  const byId = (id: string | null) => files.find((f) => f.id === id) ?? null
-  const readable = files.filter((f) => isReadableKind(f.kind))
-  return byId(requested) ?? byId(remembered) ?? (readable.length === 1 ? readable[0] : files.length === 1 ? files[0] : null)
-}
 
 function Chooser({ book, onPick }: { book: Book; onPick: (id: string) => void }) {
   return (

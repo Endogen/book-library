@@ -1,0 +1,157 @@
+import type { Page } from "@playwright/test"
+import { expect, expectNoHorizontalScroll, test } from "./support/test"
+
+const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
+const status = (page: Page) => page.getByTestId("reader-status")
+const READY = /^Page \d+ of \d+$/
+
+/** The reader plays a short opening animation; wait until the book has pages. */
+async function openReader(page: Page, path: string) {
+  await page.goto(path)
+  await hydrated(page)
+  await expect(page.getByRole("region", { name: /^Reading / })).toBeVisible()
+  await expect(status(page)).toHaveText(READY, { timeout: 20_000 })
+}
+
+test.describe("preview", () => {
+  test("opens from the collection, steps to the next book and closes with Escape", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    await page.getByRole("list", { name: "Books" }).getByRole("button").first().click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible()
+    const title = dialog.locator("h2:not(.sr-only)")
+    const first = await title.textContent()
+    await expect(dialog.getByRole("link", { name: "Open details" })).toHaveAttribute("href", /\/books\//)
+    await dialog.getByRole("button", { name: "Next book" }).click()
+    await expect(title).not.toHaveText(first ?? "")
+    await expect(page).toHaveURL(/[?&]book=/)
+    await page.keyboard.press("ArrowLeft")
+    await expect(title).toHaveText(first ?? "")
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    expect(problems).toEqual([])
+  })
+
+  test("offers Read online only for books with a readable copy, and no owner actions to visitors", async ({ page, mock }) => {
+    void mock
+    await page.goto("/?book=b01")
+    const dialog = page.getByRole("dialog")
+    await expect(dialog.getByRole("link", { name: "Read online" })).toHaveAttribute("href", "/books/b01/read")
+    await expect(dialog.getByRole("link", { name: "Edit" })).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Delete" })).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: /Copy link/ })).toBeVisible()
+  })
+
+  test("the owner can edit and must confirm before deleting", async ({ page, mock }) => {
+    mock.session.authed = true
+    await page.goto("/?book=b01")
+    const dialog = page.getByRole("dialog")
+    await expect(dialog.getByRole("link", { name: "Edit" })).toBeVisible()
+    await dialog.getByRole("button", { name: "Delete" }).click()
+    const confirm = page.getByRole("alertdialog")
+    await expect(confirm).toContainText("Delete")
+    await confirm.getByRole("button", { name: "Keep it" }).click()
+    await expect(confirm).toBeHidden()
+    await expect(dialog).toBeVisible()
+  })
+})
+
+test.describe("detail page", () => {
+  test("deep link renders the book with its sections, no errors and no horizontal scroll", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/books/b01")
+    await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible()
+    for (const name of ["About", "Digital copies"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    expect(problems).toEqual([])
+  })
+
+  test("hides owner controls from visitors and shows them to the owner", async ({ page, mock }) => {
+    await page.goto("/books/b01")
+    await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0)
+    await expect(page.getByText("Choose files")).toHaveCount(0)
+    await expect(page.getByRole("slider", { name: "Rating" })).toHaveCount(0)
+
+    mock.session.authed = true
+    await page.reload()
+    await hydrated(page)
+    await expect(page.getByRole("link", { name: "Edit" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Delete", exact: true }).first()).toBeVisible()
+    await expect(page.getByRole("button", { name: "Choose files" })).toBeAttached()
+    await expect(page.getByRole("slider", { name: "Rating" }).first()).toBeVisible()
+  })
+
+  test("Read online leads to the reader", async ({ page, mock }) => {
+    void mock
+    await page.goto("/books/b04")
+    await hydrated(page)
+    await page.getByRole("link", { name: "Read online" }).first().click()
+    await expect(page).toHaveURL(/\/books\/b04\/read/)
+    await expect(page.getByRole("region", { name: /^Reading / })).toBeVisible()
+  })
+})
+
+test.describe("reader", () => {
+  test("turns pages with the keyboard and remembers the place after a reload (TXT)", async ({ page, mock, problems }) => {
+    void mock
+    await openReader(page, "/books/b03/read?file=f03b")
+    await page.keyboard.press("ArrowRight") // the first key press skips the opening animation
+    const before = await status(page).textContent()
+    await page.keyboard.press("ArrowRight")
+    await expect(status(page)).not.toHaveText(before ?? "")
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight")
+    await expect(status(page)).toHaveText(READY)
+    const moved = await status(page).textContent()
+    expect(moved).not.toBe(before)
+    await page.reload()
+    await expect(status(page)).toHaveText(moved ?? "", { timeout: 20_000 })
+    await page.keyboard.press("ArrowLeft") // skips the opening animation again
+    await page.keyboard.press("ArrowLeft")
+    await expect(status(page)).not.toHaveText(moved ?? "")
+    expect(problems).toEqual([])
+  })
+
+  test("opens a Markdown file", async ({ page, mock }) => {
+    void mock
+    await openReader(page, "/books/b04/read")
+    await expect(page.getByRole("region", { name: /Reading Neuromancer/ })).toBeVisible()
+  })
+
+  test("opens an EPUB and lists its chapters", async ({ page, mock, problems }) => {
+    void mock
+    await openReader(page, "/books/b01/read")
+    await page.mouse.move(300, 300) // the toolbar fades away while reading; moving the pointer brings it back
+    await page.getByRole("button", { name: /Contents/i }).first().click()
+    await expect(page.getByRole("dialog").getByText(/Chapter 1/).first()).toBeVisible()
+    expect(problems).toEqual([])
+  })
+
+  test("opens a PDF and draws the page", async ({ page, mock, problems }) => {
+    void mock
+    await openReader(page, "/books/b03/read?file=f03a")
+    await expect(page.locator("canvas").first()).toBeVisible()
+    await page.keyboard.press("ArrowRight")
+    expect(problems).toEqual([])
+  })
+
+  test("asks which copy to open when a book has several", async ({ page, mock }) => {
+    void mock
+    await page.goto("/books/b03/read")
+    await hydrated(page)
+    await expect(page.getByText("Choose a copy")).toBeVisible()
+    await page.getByRole("button", { name: /pride-and-prejudice\.txt/ }).click()
+    await expect(page).toHaveURL(/file=f03b/)
+  })
+
+  test("closing returns to the book", async ({ page, mock }) => {
+    void mock
+    await openReader(page, "/books/b04/read")
+    await page.keyboard.press("Escape")
+    await expect(page).toHaveURL(/\/books\/b04$/)
+  })
+})

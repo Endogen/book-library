@@ -37,8 +37,9 @@ function useArrowKeys(onStep: (to: "next" | "previous") => void) {
       if (e.key === "ArrowRight") onStep("next")
       else if (e.key === "ArrowLeft") onStep("previous")
     }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    // Capture phase: the dialog's own key handling would otherwise swallow the arrows first.
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
   }, [onStep])
 }
 

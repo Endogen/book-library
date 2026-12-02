@@ -4,6 +4,8 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { formatCurrency } from "@/lib/format"
 import type { SeriesPoint } from "../../lib/price"
 
+const HEIGHT = 220
+
 interface Props {
   points: readonly SeriesPoint[]
   currency: string | null
@@ -32,8 +34,8 @@ export default function MarketChart({ points, currency, paid }: Props) {
   const hi = Math.max(...prices)
   const pad = Math.max((hi - lo) * 0.25, hi * 0.02, 0.5)
   return (
-    <div role="img" aria-label={`Price history, ${points.length} quotes, from ${formatCurrency(points[0]?.price ?? null, currency)} to ${formatCurrency(points.at(-1)?.price ?? null, currency)}`} className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div role="img" aria-label={`Price history, ${points.length} quotes, from ${formatCurrency(points[0]?.price ?? null, currency)} to ${formatCurrency(points.at(-1)?.price ?? null, currency)}`} style={{ height: HEIGHT }}>
+      <ResponsiveContainer width="100%" height={HEIGHT} minWidth={0}>
         <AreaChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="market-fill" x1="0" y1="0" x2="0" y2="1">

@@ -205,7 +205,7 @@ function OpenBook({ book, file, files, onFile, source, prefs, dispatch }: OpenPr
         bookmarks={bookmarkRows}
         onRemoveBookmark={bookmarks.remove}
       />
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
+      <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="reader-status">
         {view.ready ? `Page ${view.lead + 1} of ${view.pageCount}` : ""}
       </div>
     </ReaderFrame>
