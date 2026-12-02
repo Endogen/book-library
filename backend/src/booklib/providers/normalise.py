@@ -135,7 +135,7 @@ def page_count(value: Any) -> int | None:
 
 def author_name(raw: str) -> str:
     """'Tolkien, J.R.R.' -> 'J.R.R. Tolkien'; other spellings only get whitespace cleaned."""
-    text = " ".join(raw.split())
+    text = " ".join(nfc(raw).split())
     last, comma, first = text.partition(",")
     if comma and first.strip() and "," not in first:
         return f"{first.strip()} {last.strip()}"
@@ -167,42 +167,29 @@ def clean_categories(values: Iterable[Any], limit: int = MAX_CATEGORIES) -> list
         if not isinstance(value, str):
             continue
         for part in re.split(r"\s+/\s+|;", value):
-            text = _title_case(part.strip())
+            text = _title_case(nfc(part).strip())
             if not _is_category_noise(text):
                 seen.setdefault(text.casefold(), text)
     return list(seen.values())[:limit]
 
 
-_BINDINGS = (
-    (("audio",), Binding.audiobook),
-    (("ebook", "e-book", "kindle", "epub", "digital"), Binding.ebook),
-    (
-        ("hardcover", "hardback", "gebunden", "pappband", "leinen", "cloth", "gb.", "pp.", "lw."),
-        Binding.hardcover,
+_BINDING_WORDS = {  # checked in order: 'audio' before 'ebook' before print formats
+    Binding.audiobook: "audio",
+    Binding.ebook: "ebook e-book kindle epub digital online-ressource",
+    Binding.hardcover: "hardcover hardback gebunden pappband leinen cloth gb. pp. lw.",
+    Binding.paperback: (
+        "paperback taschenbuch softcover kartoniert broschur broschiert mass-market "
+        "trade-paper kt. br."
     ),
-    (
-        (
-            "paperback",
-            "taschenbuch",
-            "softcover",
-            "kartoniert",
-            "broschur",
-            "mass market",
-            "trade paper",
-            "kt.",
-            "br.",
-        ),
-        Binding.paperback,
-    ),
-)
+}
 
 
 def binding_of(value: Any) -> Binding | None:
     if not isinstance(value, str):
         return None
     text = value.casefold()
-    for words, binding in _BINDINGS:
-        if any(word in text for word in words):
+    for binding, words in _BINDING_WORDS.items():
+        if any(word in text for word in words.split()):
             return binding
     return Binding.other if text.strip() else None
 
@@ -222,8 +209,13 @@ def money(value: Any) -> Decimal | None:
 def clean_text(value: Any, limit: int = 20000) -> str | None:
     if not isinstance(value, str):
         return None
-    text = value.replace("\r\n", "\n").strip()
+    text = nfc(value).replace("\r\n", "\n").strip()
     return text[:limit] or None
+
+
+def nfc(text: str) -> str:
+    """Composed form: catalogues (DNB) deliver 'a' + combining diaeresis, users type 'ä'."""
+    return unicodedata.normalize("NFC", text)
 
 
 def ascii_fold(text: str) -> str:
@@ -237,7 +229,7 @@ def make_candidate(provider: str, **raw: Any) -> BookCandidate | None:
     title = clean_text(raw.get("title"), 500)
     if not title:
         return None
-    code = _barcode(raw.get("barcode")) or _barcode(raw.get("isbn10"))
+    code = barcode_of(raw.get("barcode")) or barcode_of(raw.get("isbn10"))
     return BookCandidate(
         title=title,
         provider=provider,
@@ -262,7 +254,7 @@ def make_candidate(provider: str, **raw: Any) -> BookCandidate | None:
     )
 
 
-def _barcode(value: Any) -> str | None:
+def barcode_of(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     try:
