@@ -54,3 +54,17 @@ Short entry per work unit: what, why, how proven. Newest last.
 - **Note**: contract drift handled in ARCHITECTURE.md section 10 (settings shape, `started_date`, trigram SQL,
   extra endpoints). The analytics contract change (`/analytics`, dashboards) was received mid-task; it targets
   the stats/frontend agents and was not implemented here beyond keeping `BookFilters`/`build_conditions` reusable.
+
+### Import / export, CSV import, transfer CLI (backend)
+- **What**: `.codex` archive (ZIP: manifest with per-entry sha256, `books.jsonl`, `images/<sha256>`, `files/<book>/<name>`,
+  settings documents in whole exports) via `POST|GET /export` (streamed, deterministic, same format for whole and
+  selection); `POST /import` (streaming reader, zip-slip / bomb / version / hash guards, strict per-record validation with
+  line-numbered errors, dedupe by id / barcode / normalised title+author, `skip` and `update` (never null over value, newer
+  `updated_at` wins), dry run, savepoint per book + commit per batch); `POST /import/csv` (+ template) with Goodreads and
+  generic adapters; `python -m booklib.transfer export|import|import-csv`. Spec: `docs/EXPORT_FORMAT.md`.
+- **Why**: backup/restore/migration must be one file, safe against hostile input, and re-runnable (import twice = same state).
+- **Proof**: `test_export.py`, `test_import.py` (round trip incl. image/file bytes and price history, restored library
+  re-exports byte-identical, non-empty library, idempotency, merge rules, crash + rerun), `test_import_safety.py`,
+  `test_import_csv.py`, `test_transfer_settings.py` (no secret ever in the bytes), `test_transfer_cli.py` (incl. subprocess),
+  `test_transfer_scale.py` (300 books + 36 MB of files: export peak < 12 MiB, import < 5x the largest file via tracemalloc).
+  Manual smoke against `run_dev.py` recorded in the final report of this unit.

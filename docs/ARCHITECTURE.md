@@ -104,7 +104,8 @@ Built-in providers (keys): `openlibrary` (default, keyless), `googlebooks` (keyl
 
 **Import / export**
 - `POST /export` (public read? **no — auth**) body `{ids?: uuid[], include_files: bool=true, include_images: bool=true}` → single file download `codex-export-<date>.codex` (see §6). `GET /export?ids=a,b` convenience for small selections.
-- `POST /import` (auth, multipart `file`, `dry_run=false|true`, `strategy=skip|update`) → `{imported, skipped, updated, conflicts:[{title, reason}], errors:[...]}`. Dedupe key: barcode if present, else exact (normalised title + first author). Idempotent.
+- `POST /import` (auth, multipart `file`, `dry_run=false|true`, `strategy=skip|update`, `include_settings=false|true`) → `{imported, skipped, updated, conflicts:[{title, reason, existing_id}], errors:[{line, message}], warnings:[{line, message}], dry_run, items_preview?, settings_imported?}`. Dedupe key: preserved id, barcode if present, else exact (normalised title + first author). Idempotent. Details: `docs/EXPORT_FORMAT.md`.
+- `POST /import/csv` (auth, multipart `file`, `dry_run`, `strategy`, `source=auto|goodreads|generic`, `mapping?` JSON) → same result shape; `GET /import/csv/template` (public) → CSV download. CLI: `python -m booklib.transfer export|import|import-csv`.
 
 **Settings / tokens**: `GET/PUT /settings` (auth to PUT), `GET/POST/DELETE /tokens` (auth), `POST /auth/change-password`.
 **Health**: `GET /health` → `{status, db}`.
@@ -112,13 +113,13 @@ Built-in providers (keys): `openlibrary` (default, keyless), `googlebooks` (keyl
 ## 6. Export format (`.codex`)
 One ZIP container (stored/deflate), identical for whole-collection and selection exports:
 ```
-manifest.json        {format:"codex-library", version:1, exported_at, generator, counts:{books,images,files}, include_files}
-books.jsonl          one Book JSON per line (full fields, ids preserved, cover/spine as image refs "images/<sha256>")
+manifest.json        {format:"codex-library", version:1, exported_at, generator, scope, counts:{books,images,files}, include_files, include_images, entries:{name:{sha256,size}}}  (written last)
+books.jsonl          one Book JSON per line (full fields, ids preserved, cover/spine as image refs "images/<sha256>", price_history, files[])
 images/<sha256>.<ext>
 files/<book_id>/<filename>   (digital copies; omitted if include_files=false)
-provider_settings.json (only in full export; secrets excluded)
+provider_settings.json, settings.json, dashboards.json (only in full export; secrets excluded; dashboards only if the table exists)
 ```
-Importer rejects unknown major version, tolerates unknown fields, validates every record, and streams (does not load whole archive in RAM).
+Importer rejects unknown major version, tolerates unknown fields, validates every record, and streams (does not load whole archive in RAM). **The exact specification (field table, example, limits, merge rules) is `docs/EXPORT_FORMAT.md`.**
 
 ## 7. MCP server (`/mcp`, FastMCP) & agent design
 Auth: `Authorization: Bearer <api token>` (writes need token; reads allowed without when the web is public — configurable `BOOKLIB_MCP_REQUIRE_TOKEN`, default true).
@@ -187,3 +188,5 @@ Source of truth is the OpenAPI at `/api/docs`; this section records decisions th
 **Providers**: `GET /providers` is public and ordered by priority. Extra field `config` echoes non-secret values only; `has_secrets` covers secret fields. `PUT /providers/{key}`: config values merge (null/blank clears); a provider with missing required fields cannot be enabled; `is_default:true` auto-enables and demotes the previous default; the default cannot be un-defaulted or disabled directly (choose another default first). Until one is chosen explicitly, the first active provider by priority is the implicit default. Not yet implemented here (other agents): `POST /providers/{key}/test`, lookup routes, `POST /books/{id}/live/refresh`.
 
 **Ops**: `scripts/run_dev.py` (embedded Postgres in `backend/.pgdata`, migrate, seed if empty, serve :8000; admin password `codex-dev-password`), `scripts/dev_db.py`, `scripts/seed_demo.py`, `backend/Dockerfile`, `docker-compose.yml`, `.env.example`.
+
+**Import / export** (`backend/src/booklib/exporting/`, spec: `docs/EXPORT_FORMAT.md`): `format.py` (manifest + `BookRecord`, a subclass of `BookCreate` so the editor's validation applies) · `writer.py` / `export.py` (deterministic ZIP built into a `SpooledTemporaryFile` from one repeatable-read snapshot; digital copies are streamed from the DB in 1 MiB slices) · `reader.py` (zip-slip / bomb / version / hash checks, line-streaming) · `matching.py` (id / barcode / normalised title+author) · `merge.py` (pure update rules) · `importer.py` (savepoint per book, commit per 50, dry run, idempotent) · `settings_io.py` (provider settings without secrets, public settings, dashboards by generic row dump when the table exists) · `sources/` (CSV adapters: `Adapter` = fixed columns + prepare/finish hooks; Goodreads + generic). Entry points: `services/transfer.py` (`export_archive`, `import_archive`, `import_csv`), `api/transfer.py`, CLI `python -m booklib.transfer`. Deviations/additions to section 5: the import result also carries `warnings` (record imported with a caveat, e.g. missing cover), `existing_id` on conflicts, `items_preview` (dry runs) and `settings_imported`; error codes `invalid_archive`, `unsupported_format_version`, `archive_integrity_error`, `invalid_csv`, `export_integrity_error` (500). Memory: export peak is ~constant (spool 8 MiB + 1 MiB slices); import holds one digital copy at a time (peak about 4x the largest single file, like the single-file upload route). The upload size is checked after the framework has spooled the multipart body to disk (no early abort on Content-Length).
