@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { bookSchema } from "./book"
-import { decimal, nullableString, stringList } from "./common"
+import { decimal, nullableDecimal, nullableString, stringList } from "./common"
 
 export const capabilitySchema = z.enum(["metadata", "cover", "price", "search_by_text"])
 
@@ -65,6 +65,11 @@ export const bookCandidateSchema = bookSchema
     provider_url: nullableString,
     confidence: decimal.default(0),
     tags: stringList,
+    /** Backend extras: list price, community rating and (merged candidate only) which provider each field came from. */
+    list_price: nullableDecimal,
+    currency: nullableString,
+    community_rating: nullableDecimal,
+    field_sources: z.record(z.string(), z.string()).default({}),
   })
 export type BookCandidate = z.infer<typeof bookCandidateSchema>
 
@@ -81,10 +86,12 @@ export const barcodeLookupSchema = z.object({
   ),
   default_provider: z.string().nullable().default(null),
   duplicate_book_id: z.string().nullable().default(null),
+  /** Best-of-all candidate (default provider preferred) with `field_sources`; absent on older backends. */
+  merged: bookCandidateSchema.nullable().default(null),
 })
 export type BarcodeLookup = z.infer<typeof barcodeLookupSchema>
 
 export const textLookupSchema = z.object({
-  results: z.array(z.object({ provider: z.string(), candidates: z.array(bookCandidateSchema).default([]) })),
+  results: z.array(z.object({ provider: z.string(), ok: z.boolean().default(true), error: z.string().nullable().default(null), candidates: z.array(bookCandidateSchema).default([]) })),
 })
 export type TextLookup = z.infer<typeof textLookupSchema>

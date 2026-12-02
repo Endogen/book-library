@@ -34,6 +34,7 @@ export async function mockApi(page: Page, options: MockApiOptions & { authed?: b
       body: isJson && body ? JSON.parse(body.toString("utf8")) : null,
       session,
     })
+    if (res.delayMs) await new Promise((r) => setTimeout(r, res.delayMs))
     await route.fulfill({
       status: res.status,
       headers: res.headers,

@@ -53,6 +53,7 @@ const server = createServer(async (req, resp) => {
     body: await readBody(req),
     session,
   })
+  if (result.delayMs) await new Promise((r) => setTimeout(r, result.delayMs))
   const { headers, payload } = serialize(result)
   resp.writeHead(result.status, headers)
   resp.end(payload)

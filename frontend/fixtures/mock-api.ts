@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Book, BookSummary } from "../src/lib/api/schemas"
 import { decodeDataUrl } from "./covers.ts"
+import { createLookupRoutes, lookupProviders, validateBookInput } from "./lookup.ts"
 import { createAnalyticsRoutes } from "./analytics/routes.ts"
 import { FIXTURE_BOOKS, toApiBook, type FixtureBook } from "./books.ts"
 
@@ -28,6 +29,8 @@ export interface MockResponse {
   json?: unknown
   body?: Uint8Array
   headers?: Record<string, string>
+  /** Simulated latency; honoured by the standalone server and Playwright's route handler. */
+  delayMs?: number
 }
 
 export interface MockApiOptions {
@@ -58,6 +61,8 @@ const sampleBytes = (name: string): Uint8Array => new Uint8Array(readFileSync(jo
 const SUMMARY_KEYS = [
   "id", "title", "subtitle", "authors", "barcode", "cover_image_id", "spine_color", "spine_image_id", "dimensions",
   "page_count", "rating", "rarity", "tags", "categories", "read_status", "has_file", "published_date", "binding",
+  "series_name", "series_index", "created_at", "publisher", "language", "condition", "is_signed", "is_first_edition",
+  "buy_price", "buy_currency", "live_price", "live_currency",
 ] as const
 
 function summarize(book: Book): BookSummary {
@@ -142,11 +147,7 @@ export function createMockApi(options: MockApiOptions = {}) {
   const password = options.password ?? "codex"
   let setupRequired = options.setupRequired ?? false
   let books: FixtureBook[] = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
-  const providers = [
-    { key: "openlibrary", name: "Open Library", enabled: true, is_default: true, priority: 1, configured: true, capabilities: ["metadata", "cover", "search_by_text"], config_schema: [], has_secrets: {} },
-    { key: "googlebooks", name: "Google Books", enabled: true, is_default: false, priority: 2, configured: true, capabilities: ["metadata", "cover", "price"], config_schema: [{ field: "api_key", label: "API key", secret: true, required: false }], has_secrets: { api_key: false } },
-    { key: "isbndb", name: "ISBNdb", enabled: false, is_default: false, priority: 3, configured: false, capabilities: ["metadata", "price"], config_schema: [{ field: "api_key", label: "API key", secret: true, required: true }], has_secrets: { api_key: false } },
-  ]
+  const providers = lookupProviders()
   let settings = { ui: { columns: ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"], default_view: "library" }, currency: "EUR", locale: "en" }
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
 
@@ -166,9 +167,10 @@ export function createMockApi(options: MockApiOptions = {}) {
     const denied = needAuth(req)
     if (denied) return denied
     const input = (req.body ?? {}) as Partial<Book>
-    if (!input.title) return fail(422, "validation_error", "title: Field required")
+    const invalid = validateBookInput(input as Record<string, unknown>, fail)
+    if (invalid) return invalid
     const base = FIXTURE_BOOKS[0]
-    const book: FixtureBook = { ...base, ...input, id: `b${Date.now()}`, title: input.title, authors: input.authors ?? [], cover_image_id: null, coverDataUrl: null, files: [], price_history: [], has_file: false }
+    const book: FixtureBook = { ...base, ...input, id: `b${Date.now()}`, title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
     books = [book, ...books]
     return json(toApiBook(book), 201)
   }
@@ -178,6 +180,8 @@ export function createMockApi(options: MockApiOptions = {}) {
     if (denied) return denied
     const book = find(id)
     if (!book) return notFound()
+    const invalid = validateBookInput((req.body ?? {}) as Record<string, unknown>, fail, true)
+    if (invalid) return invalid
     Object.assign(book, req.body as object, { updated_at: new Date().toISOString() })
     return json(toApiBook(book))
   }
@@ -197,17 +201,6 @@ export function createMockApi(options: MockApiOptions = {}) {
     return { status: 200, body: bytes, headers: { "content-type": mime, "cache-control": "public, max-age=31536000, immutable" } }
   }
 
-  const lookupBarcode = (code: string): MockResponse => {
-    const hit = FIXTURE_BOOKS.find((b) => b.barcode === code)
-    const candidate = hit && { ...pick(toApiBook(hit)), cover_url: null, provider: "openlibrary", provider_url: `https://openlibrary.org/isbn/${code}`, confidence: 0.96 }
-    return json({
-      code,
-      normalised_code: code.replace(/\D/g, ""),
-      results: [{ provider: "openlibrary", ok: !!candidate, error: candidate ? null : "No match", candidate: candidate ?? null }],
-      default_provider: "openlibrary",
-      duplicate_book_id: books.find((b) => b.barcode === code)?.id ?? null,
-    })
-  }
 
   const login = (req: MockRequest): MockResponse => {
     const given = (req.body as { password?: string } | null)?.password
@@ -269,7 +262,17 @@ export function createMockApi(options: MockApiOptions = {}) {
   const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail })
 
   type Route = [method: string, pattern: RegExp, handler: (req: MockRequest, ...groups: string[]) => MockResponse]
+  const lookup = createLookupRoutes({
+    json,
+    fail,
+    needAuth,
+    providers: () => providers,
+    findByBarcode: (code) => books.find((b) => b.barcode === code),
+    createBook: (req) => createBook(req),
+  })
+
   const routes: Route[] = [
+    ...(lookup.routes as Route[]),
     ["GET", /^\/health$/, () => json({ status: "ok", db: "ok" })],
     ["GET", /^\/auth\/me$/, (r) => json({ authenticated: r.session.authed, setup_required: setupRequired })],
     ["POST", /^\/auth\/login$/, login],
@@ -297,7 +300,6 @@ export function createMockApi(options: MockApiOptions = {}) {
     ["GET", /^\/providers$/, () => json(providers)],
     ["PUT", /^\/providers\/([^/]+)$/, (r, key) => (needAuth(r) ?? ((Object.assign(providers.find((p) => p.key === key) ?? {}, r.body)), { status: 204 }))],
     ["POST", /^\/providers\/([^/]+)\/test$/, (r) => needAuth(r) ?? json({ ok: true, message: "Connection works." })],
-    ["GET", /^\/lookup\/barcode\/([^/]+)$/, (_r, code) => lookupBarcode(code)],
     ["GET", /^\/settings$/, () => json(settings)],
     ["PUT", /^\/settings$/, (r) => needAuth(r) ?? json((settings = mergeSettings(settings, r.body)))],
     ["GET", /^\/tokens$/, (r) => needAuth(r) ?? json(tokens)],
@@ -306,10 +308,6 @@ export function createMockApi(options: MockApiOptions = {}) {
     ...(analytics.routes as Route[]),
   ]
 
-  function pick(book: Book) {
-    const keys = ["title", "subtitle", "authors", "barcode", "isbn10", "publisher", "published_date", "language", "page_count", "summary", "series_name", "series_index", "edition", "binding", "categories", "tags", "live_price", "live_currency"] as const
-    return Object.fromEntries(keys.map((k) => [k, book[k]]))
-  }
 
   return {
     handle(req: MockRequest): MockResponse {

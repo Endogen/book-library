@@ -121,6 +121,19 @@ class BookSummary(BaseModel):
     has_file: bool = False
     published_date: str | None
     binding: Binding | None
+    # Fields the collection views and list columns need without one request per book.
+    series_name: str | None
+    series_index: OutNumber | None
+    created_at: datetime
+    publisher: str | None
+    language: str | None
+    condition: Condition | None
+    is_signed: bool
+    is_first_edition: bool
+    buy_price: OutMoney | None
+    buy_currency: str | None
+    live_price: OutMoney | None
+    live_currency: str | None
 
 
 class BookFileMeta(BaseModel):
@@ -152,32 +165,20 @@ class BookOut(BookSummary):
     """Full book record (``Book`` in ARCHITECTURE.md §5)."""
 
     isbn10: str | None
-    publisher: str | None
-    language: str | None
     summary: str | None
-    series_name: str | None
-    series_index: OutNumber | None
     edition: str | None
-    condition: Condition | None
-    buy_price: OutMoney | None
-    buy_currency: str | None
     buy_date: date | None
     bought_at: str | None
-    is_signed: bool
-    is_first_edition: bool
     started_date: date | None
     read_date: date | None
     location: str | None
     lent_to: str | None
     notes: str | None
-    live_price: OutMoney | None
-    live_currency: str | None
     live_availability: Availability | None
     live_source: str | None
     live_url: str | None
     live_checked_at: datetime | None
     metadata_source: str | None
-    created_at: datetime
     updated_at: datetime
     files: list[BookFileMeta] = []
     price_history: list[PricePoint] = []

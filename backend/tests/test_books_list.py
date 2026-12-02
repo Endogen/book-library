@@ -52,6 +52,19 @@ async def test_list_is_public_and_returns_summaries(
         "has_file",
         "published_date",
         "binding",
+        # list columns and the collection views read these without a request per book
+        "series_name",
+        "series_index",
+        "created_at",
+        "publisher",
+        "language",
+        "condition",
+        "is_signed",
+        "is_first_edition",
+        "buy_price",
+        "buy_currency",
+        "live_price",
+        "live_currency",
     }
     assert item["has_file"] is False
     assert "notes" not in item
