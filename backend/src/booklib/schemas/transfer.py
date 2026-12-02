@@ -12,6 +12,9 @@ class Strategy(StrEnum):
     update = "update"  # books that already exist receive the non-empty fields of the import
 
 
+CsvFlavour = Literal["auto", "goodreads", "generic"]
+
+
 class ExportRequest(BaseModel):
     """``ids`` omitted = whole collection (which also carries the settings)."""
 

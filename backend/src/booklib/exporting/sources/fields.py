@@ -1,0 +1,191 @@
+"""Forgiving parsers for spreadsheet cells. Each returns ``(value, warning)``; never raises."""
+
+import html
+import re
+from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
+
+from booklib.models.enums import Binding, Condition, ReadStatus
+from booklib.services import isbn
+
+Parsed = tuple[object | None, str | None]
+
+_LIST_SEPARATORS = re.compile(r"[;|\n]")
+_TAG_SEPARATORS = re.compile(r"[,;|\n]")
+_WRAPPED = re.compile(r'^=?\s*"?(.*?)"?\s*$', re.DOTALL)
+_YEAR = re.compile(r"\b(1\d{3}|20\d{2})\b")
+_DATE_FORMATS = ("%Y-%m-%d", "%Y/%m/%d", "%d.%m.%Y", "%Y.%m.%d")
+_CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "chf": "CHF"}
+
+_STATUS_WORDS = {
+    ReadStatus.read: {"read", "finished", "completed", "done", "gelesen"},
+    ReadStatus.reading: {"reading", "currently reading", "currently-reading", "in progress"}
+    | {"lese ich", "am lesen"},
+    ReadStatus.unread: {
+        "unread",
+        "to read",
+        "to-read",
+        "want to read",
+        "tbr",
+        "ungelesen",
+        "owned",
+    },
+    ReadStatus.abandoned: {"abandoned", "dnf", "did not finish", "did-not-finish", "abgebrochen"},
+}
+_STATUS = {word: status for status, words in _STATUS_WORDS.items() for word in words}
+_BINDING_WORDS = (
+    ("audio", Binding.audiobook),
+    ("kindle", Binding.ebook),
+    ("ebook", Binding.ebook),
+    ("e-book", Binding.ebook),
+    ("nook", Binding.ebook),
+    ("hardcover", Binding.hardcover),
+    ("gebunden", Binding.hardcover),
+    ("paperback", Binding.paperback),
+    ("taschenbuch", Binding.paperback),
+)
+_CONDITION_WORDS = {
+    "new": Condition.mint,
+    "as new": Condition.near_mint,
+    "like new": Condition.near_mint,
+}
+
+
+def clean(value: str | None) -> str | None:
+    stripped = (value or "").strip()
+    return stripped or None
+
+
+def split_authors(value: str | None) -> list[str]:
+    parts = _LIST_SEPARATORS.split(value or "")
+    if len(parts) == 1 and " & " in parts[0]:
+        parts = parts[0].split(" & ")
+    return [part.strip() for part in parts if part.strip()]
+
+
+def split_tags(value: str | None) -> list[str]:
+    return [part.strip() for part in _TAG_SEPARATORS.split(value or "") if part.strip()]
+
+
+def unwrap_excel_text(value: str | None) -> str | None:
+    """Goodreads writes ISBNs as ``="9780547928227"`` so spreadsheets keep the leading zeros."""
+    match = _WRAPPED.match(value or "")
+    return clean(match.group(1)) if match else None
+
+
+def parse_barcode(value: str | None, label: str = "ISBN") -> Parsed:
+    code = unwrap_excel_text(value)
+    if code is None:
+        return None, None
+    try:
+        return isbn.normalise_barcode(code).code, None
+    except isbn.InvalidBarcode:
+        return None, f"ignored invalid {label} {code!r}"
+
+
+def parse_date(value: str | None, label: str = "date") -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    for pattern in _DATE_FORMATS:
+        try:
+            return datetime.strptime(text[:10], pattern).date(), None
+        except ValueError:
+            continue
+    return None, f"ignored unreadable {label} {text!r}"
+
+
+def parse_published(value: str | None) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    parsed, _ = parse_date(text)
+    if isinstance(parsed, date):
+        return parsed.isoformat(), None
+    if re.fullmatch(r"\d{4}(-\d{2})?", text):
+        return text, None
+    year = _YEAR.search(text)
+    if year:
+        return year.group(1), None
+    return None, f"ignored unreadable publication date {text!r}"
+
+
+def parse_int(value: str | None, label: str) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    digits = re.sub(r"[.,\s]", "", text)
+    if digits.isdigit():
+        return int(digits), None
+    return None, f"ignored unreadable {label} {text!r}"
+
+
+def parse_decimal(value: str | None, label: str) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    number = re.sub(r"[^\d,.\-]", "", text).replace(",", ".")
+    number = re.sub(r"\.(?=.*\.)", "", number)  # 1.234,50 -> 1234.50
+    try:
+        return Decimal(number), None
+    except InvalidOperation:
+        return None, f"ignored unreadable {label} {text!r}"
+
+
+def parse_rating(value: str | None) -> Parsed:
+    """0 means 'not rated' (Goodreads convention); the scale is 0-5 with one decimal."""
+    number, warning = parse_decimal(value, "rating")
+    if not isinstance(number, Decimal):
+        return None, warning
+    if number == 0:
+        return None, None
+    if not 0 < number <= 5:
+        return None, f"ignored rating {value!r}: must be between 0 and 5"
+    return number.quantize(Decimal("0.1")), None
+
+
+def parse_status(value: str | None) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    status = _STATUS.get(text.lower().replace("_", " "))
+    if status is None:
+        return None, f"ignored unknown status {text!r}; used 'unread'"
+    return status, None
+
+
+def parse_binding(value: str | None) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    lowered = text.lower()
+    return next((b for word, b in _BINDING_WORDS if word in lowered), Binding.other), None
+
+
+def parse_condition(value: str | None) -> Parsed:
+    text = clean(value)
+    if text is None:
+        return None, None
+    key = text.lower().replace("-", " ").replace("_", " ")
+    known = {c.value.replace("_", " "): c for c in Condition}
+    found = known.get(key) or _CONDITION_WORDS.get(key)
+    return (found, None) if found else (None, f"ignored unknown condition {text!r}")
+
+
+def currency_of(value: str | None) -> str | None:
+    lowered = (value or "").lower()
+    for symbol, code in _CURRENCY_SYMBOLS.items():
+        if symbol in lowered:
+            return code
+    match = re.search(r"\b([A-Za-z]{3})\b", value or "")
+    return match.group(1).upper() if match else None
+
+
+def strip_markup(value: str | None) -> str | None:
+    """Goodreads reviews are HTML fragments (``<br/>`` for line breaks)."""
+    text = re.sub(r"<br\s*/?>", "\n", value or "", flags=re.IGNORECASE)
+    return clean(html.unescape(re.sub(r"<[^>]+>", "", text)))
+
+
+def midnight_utc(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)

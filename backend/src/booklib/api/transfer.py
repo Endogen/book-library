@@ -1,11 +1,12 @@
 """Export / import endpoints (ARCHITECTURE.md section 5, format: docs/EXPORT_FORMAT.md)."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from typing import IO, Annotated
 
 from fastapi import APIRouter, Form, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from booklib.api.deps import (
     AuthDep,
@@ -15,11 +16,13 @@ from booklib.api.deps import (
     SettingsDep,
 )
 from booklib.api.http import content_disposition
-from booklib.errors import PayloadTooLarge
+from booklib.errors import PayloadTooLarge, ValidationFailed
 from booklib.exporting.export import ExportOptions, download_name
 from booklib.exporting.importer import ImportOptions
 from booklib.exporting.reader import ArchiveLimits
-from booklib.schemas.transfer import ExportRequest, ImportResult, Strategy
+from booklib.exporting.sources.columns import parse_mapping
+from booklib.exporting.sources.csv_source import template_csv
+from booklib.schemas.transfer import CsvFlavour, ExportRequest, ImportResult, Strategy
 from booklib.services import transfer
 
 router = APIRouter(tags=["transfer"])
@@ -99,3 +102,42 @@ async def import_archive(
     options = ImportOptions(strategy, dry_run, include_settings)
     limits = ArchiveLimits.from_settings(settings)
     return await transfer.import_archive(session, file.file, options, limits, registry)
+
+
+def _parse_mapping(raw: str | None) -> dict[str, str] | None:
+    if raw is None or not raw.strip():
+        return None
+    try:
+        return parse_mapping(json.loads(raw))
+    except ValueError as error:
+        if isinstance(error, ValidationFailed):
+            raise
+        raise ValidationFailed("'mapping' is not valid JSON") from error
+
+
+@router.post("/import/csv", dependencies=[AuthDep])
+async def import_csv(
+    file: UploadFile,
+    session: SessionDep,
+    settings: SettingsDep,
+    dry_run: Annotated[bool, Form()] = False,
+    strategy: Annotated[Strategy, Form()] = Strategy.skip,
+    source: Annotated[CsvFlavour, Form()] = "auto",
+    mapping: Annotated[str | None, Form(description="JSON {csv header: book field}")] = None,
+) -> ImportResult:
+    """Import a Goodreads export or a generic CSV (``GET /import/csv/template``)."""
+    _ensure_within_limit(file, settings.max_upload_bytes)
+    options = ImportOptions(strategy, dry_run)
+    flavour = None if source == "auto" else source
+    return await transfer.import_csv(
+        session, file.file, options, flavour=flavour, mapping=_parse_mapping(mapping)
+    )
+
+
+@router.get("/import/csv/template")
+async def csv_template() -> Response:
+    """A ready-to-fill CSV with every column the generic importer understands."""
+    headers = {
+        "Content-Disposition": content_disposition("codex-import-template.csv", attachment=True)
+    }
+    return Response(template_csv(), media_type="text/csv; charset=utf-8", headers=headers)

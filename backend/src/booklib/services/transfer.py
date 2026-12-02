@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from booklib.errors import ValidationFailed
 from booklib.exporting import settings_io
 from booklib.exporting.export import ExportOptions, build_archive
-from booklib.exporting.importer import ImportOptions, import_records
+from booklib.exporting.importer import ImportOptions, NoAssets, import_records
 from booklib.exporting.reader import ArchiveLimits, ArchiveReader
+from booklib.exporting.sources.csv_source import CsvSource
 from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.transfer import ImportResult
 
@@ -62,3 +63,18 @@ async def import_archive(
         return result
     finally:
         reader.close()
+
+
+async def import_csv(
+    session: AsyncSession,
+    source: IO[bytes],
+    options: ImportOptions,
+    *,
+    flavour: str | None = None,
+    mapping: dict[str, str] | None = None,
+) -> ImportResult:
+    """Import a spreadsheet (Goodreads export or generic CSV) through the same pipeline."""
+    rows = CsvSource(source, flavour=flavour, mapping=mapping)
+    result = await import_records(session, rows.records(), NoAssets(), options)
+    result.warnings = sorted([*result.warnings, *rows.warnings], key=lambda w: w.line)
+    return result
