@@ -210,6 +210,19 @@ test.describe("explorer", () => {
     expect(problems).toEqual([])
   })
 
+  test("the command palette turns 'analytics: pages by decade' into an exploration", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/analytics/overview")
+    await hydrated(page)
+    await page.keyboard.press("Control+k")
+    const palette = page.getByRole("dialog")
+    await palette.getByRole("combobox").fill("analytics: pages by decade")
+    await palette.getByRole("option", { name: /Pages by Published decade/ }).click()
+    await expect(page).toHaveURL(/\/analytics\/explore\?.*g=published_decade/)
+    await expect(page.getByRole("heading", { level: 1, name: "Explorer" })).toBeVisible()
+    expect(problems).toEqual([])
+  })
+
   test("signed out, saving is disabled", async ({ page, mock }) => {
     void mock
     await page.goto("/analytics/explore")

@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { toast } from "sonner"
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command"
 import { useAuthUi } from "@/features/auth/auth-ui"
+import { QuickQueryGroup } from "@/features/analytics/palette/quick-query"
 import { VIEWS, VIEW_LABELS, storeView, withView, type ViewMode } from "@/features/collection/view"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useAuth } from "@/lib/api/hooks"
@@ -84,6 +85,7 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
             <CommandSeparator />
           </>
         )}
+        <QuickQueryGroup text={text} onGo={go} />
         <CommandGroup heading="Go to">
           {NAV_ITEMS.map((item) => (
             <CommandItem key={item.href} value={`go ${item.label}`} onSelect={() => go(item.href)}>

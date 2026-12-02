@@ -65,8 +65,8 @@ export const dashboardsApi = {
 
 const STALE = 60_000
 
-export const useAnalyticsCatalog = () =>
-  useQuery({ queryKey: qk.analytics.catalog, queryFn: ({ signal }) => analyticsApi.catalog(signal), staleTime: 30 * 60_000 })
+export const useAnalyticsCatalog = (options: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: qk.analytics.catalog, queryFn: ({ signal }) => analyticsApi.catalog(signal), staleTime: 30 * 60_000, enabled: options.enabled ?? true })
 
 /** Runs one query. Keeps the previous result on screen while a changed query loads (no chart flicker). */
 export const useAnalyticsQuery = (query: AnalyticsQuery, options: { enabled?: boolean } = {}) =>
