@@ -1,0 +1,58 @@
+/*
+ * The featured banner. It sits in the page flow at its full height, and pins under the top bar (--cx-header, measured
+ * from the real header) so the posters scroll beneath it. Pinned, `data-compact` shrinks it to one 4rem row and swaps
+ * the full card for the compact one (height, margin and opacity animate once, when it pins or lets go; the sum of height and margin never changes).
+ */
+.cx-hero {
+  --hero-h: 10rem;
+  --hero-compact: 4rem;
+  --hero-gap: 1.5rem;
+  position: sticky;
+  top: var(--cx-header, 3.5rem);
+  z-index: 30; /* above the posters, below the top bar (40), menus and dialogs (50) */
+  overflow: hidden;
+  height: var(--hero-h);
+  margin-bottom: var(--hero-gap);
+  transition:
+    height 0.3s var(--ease-paper),
+    margin-bottom 0.3s var(--ease-paper);
+}
+@media (min-width: 640px) {
+  .cx-hero {
+    --hero-h: 13rem;
+  }
+}
+/* the space the banner gives up goes to its bottom margin, so the wall below never moves */
+.cx-hero[data-compact="true"] {
+  height: var(--hero-compact);
+  margin-bottom: calc(var(--hero-gap) + var(--hero-h) - var(--hero-compact));
+}
+.cx-hero-full {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: var(--hero-h);
+  transition: opacity 0.2s var(--ease-paper);
+}
+.cx-hero[data-compact="true"] .cx-hero-full {
+  opacity: 0;
+  pointer-events: none;
+}
+.cx-hero-compact {
+  height: var(--hero-compact);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease-paper) 0.1s;
+}
+.cx-hero[data-compact="true"] .cx-hero-compact {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-hero,
+  .cx-hero-full,
+  .cx-hero-compact {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+  }
+}
