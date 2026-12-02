@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useCallback, useMemo, useState } from "react"
 import { EmptyState } from "@/components/codex/EmptyState"
@@ -23,9 +24,11 @@ import { ChartSkeleton } from "../widgets/frame"
 import { WidgetView } from "../widgets/widget-view"
 import { DashboardGrid } from "./dashboard-grid"
 import { DashboardToolbar } from "./dashboard-toolbar"
-import { EditCanvas } from "../edit/edit-canvas"
 import { useDashboardEditor } from "../edit/use-dashboard-editor"
 import { prune } from "../model/filter-model"
+
+/** Edit mode (drag, gallery, widget builder) is only needed by the owner who switches it on, so it loads on demand. */
+const EditCanvas = dynamic(() => import("../edit/edit-canvas").then((m) => m.EditCanvas), { ssr: false, loading: () => <GridSkeleton /> })
 
 function GridSkeleton() {
   return (
