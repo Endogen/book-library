@@ -33,7 +33,6 @@ const BASE: Omit<Book, "id" | "title" | "authors"> = {
   buy_price: null,
   buy_currency: "EUR",
   buy_date: null,
-  bought_date: null,
   bought_at: null,
   is_signed: false,
   is_first_edition: false,

@@ -40,6 +40,26 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-seq-1: var(--seq-1);
+  --color-seq-2: var(--seq-2);
+  --color-seq-3: var(--seq-3);
+  --color-seq-4: var(--seq-4);
+  --color-seq-5: var(--seq-5);
+  --color-seq-6: var(--seq-6);
+  --color-seq-7: var(--seq-7);
+  --color-div-1: var(--div-1);
+  --color-div-2: var(--div-2);
+  --color-div-3: var(--div-3);
+  --color-div-4: var(--div-4);
+  --color-div-5: var(--div-5);
+  --color-div-6: var(--div-6);
+  --color-div-7: var(--div-7);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-positive: var(--chart-positive);
+  --color-chart-negative: var(--chart-negative);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -163,12 +183,36 @@
   --success: #2c5a43;
   --warning: #8a5a12;
 
-  --chart-1: #8a2b38;
-  --chart-2: #2f5a45;
-  --chart-3: #b08d3c;
-  --chart-4: #2c4570;
-  --chart-5: #8a5a2b;
-  --chart-6: #5b6f6a;
+  /* Charts. Categorical: 8 hues checked under deuteranopia/protanopia/tritanopia simulation
+     (min CIE76 distance >= 19 between any pair) and >= 3:1 against the card. */
+  --chart-1: #2a52b4;
+  --chart-2: #d0653e;
+  --chart-3: #577c5f;
+  --chart-4: #a12631;
+  --chart-5: #668cdf;
+  --chart-6: #8e5c9c;
+  --chart-7: #c38100;
+  --chart-8: #53525e;
+  /* Sequential (low -> high): parchment, brass, oxblood. */
+  --seq-1: #f3ead4;
+  --seq-2: #e6d3a0;
+  --seq-3: #d4b66a;
+  --seq-4: #b8893f;
+  --seq-5: #8f5a35;
+  --seq-6: #6e3a35;
+  --seq-7: #4a1f2a;
+  /* Diverging (negative -> positive): oxblood, parchment, navy. */
+  --div-1: #6e1f2a;
+  --div-2: #a8505a;
+  --div-3: #d79a9f;
+  --div-4: #efe6d0;
+  --div-5: #9fb0cc;
+  --div-6: #5472a0;
+  --div-7: #1c2a44;
+  --chart-grid: #ddd2b8;
+  --chart-axis: #65594b;
+  --chart-positive: #2c5a43;
+  --chart-negative: #a12631;
 
   --radius: 2px;
 
@@ -227,12 +271,33 @@
   --success: #6fb08f;
   --warning: #e0a94a;
 
-  --chart-1: #c4606e;
-  --chart-2: #5fa383;
-  --chart-3: #cfa64d;
-  --chart-4: #7c97cf;
-  --chart-5: #c48a52;
-  --chart-6: #8fa6a0;
+  --chart-1: #6d8efa;
+  --chart-2: #d48b3a;
+  --chart-3: #56cc9c;
+  --chart-4: #ff6b71;
+  --chart-5: #aee3ff;
+  --chart-6: #b67bc8;
+  --chart-7: #e5d753;
+  --chart-8: #8e95a1;
+  /* Sequential: dark = low, bright brass = high (so emphasis stays luminous on a dark ground). */
+  --seq-1: #2a2219;
+  --seq-2: #4a3a22;
+  --seq-3: #6e5628;
+  --seq-4: #967a36;
+  --seq-5: #bf9d4b;
+  --seq-6: #dcc275;
+  --seq-7: #f1e2a8;
+  --div-1: #e27f8b;
+  --div-2: #a8505b;
+  --div-3: #6a2f39;
+  --div-4: #2b251f;
+  --div-5: #2e4569;
+  --div-6: #4f78b3;
+  --div-7: #8fb4e8;
+  --chart-grid: #3a3228;
+  --chart-axis: #a99a80;
+  --chart-positive: #6fb08f;
+  --chart-negative: #ff6b71;
 
   --sidebar: var(--paper-raised);
   --sidebar-foreground: #ece0c6;

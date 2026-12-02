@@ -5,16 +5,21 @@ export const VIEWS = ["list", "shelf", "library"] as const
 export const viewSchema = z.enum(VIEWS)
 export type ViewMode = z.infer<typeof viewSchema>
 
-/** `GET/PUT /settings` — app_settings keys that are safe to expose. */
-export const settingsSchema = z
-  .object({
-    "ui.columns": z.array(z.string()).optional(),
-    "ui.default_view": viewSchema.optional(),
-    currency: z.string().optional(),
-    locale: z.string().optional(),
-  })
-  .loose()
+/** `GET /settings`: nested shape of the backend (`app_settings` keys `ui.columns`, ... flattened server-side). */
+export const settingsSchema = z.object({
+  ui: z
+    .object({
+      columns: z.array(z.string()).default([]),
+      default_view: viewSchema.default("shelf"),
+    })
+    .default({ columns: [], default_view: "shelf" }),
+  currency: z.string().default("EUR"),
+  locale: z.string().default("en"),
+})
 export type AppSettings = z.infer<typeof settingsSchema>
+
+/** `PUT /settings` is a partial merge; unknown keys are rejected (422) by the backend. */
+export type AppSettingsUpdate = { ui?: Partial<AppSettings["ui"]>; currency?: string; locale?: string }
 
 export const apiTokenSchema = z.object({
   id: z.string(),

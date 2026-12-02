@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest"
+import type { FilterGroup } from "@/lib/api/schemas/analytics"
+import { emptyFilters, parseFilters } from "./codec"
+import {
+  addCondition,
+  andGroups,
+  bookFiltersToGroup,
+  countConditions,
+  drilldownHref,
+  groupToBookFilters,
+  parseGroup,
+  removeNode,
+  serializeGroup,
+} from "./group"
+
+const qs = (s: string) => new URLSearchParams(s)
+const EMPTY: FilterGroup = { op: "and", children: [] }
+
+describe("group URL form", () => {
+  it("round-trips and omits empty groups", () => {
+    const g: FilterGroup = { op: "and", children: [{ field: "tag", op: "eq", value: "classic" }] }
+    expect(parseGroup(serializeGroup(g))).toEqual(g)
+    expect(serializeGroup(EMPTY)).toBeNull()
+  })
+
+  it("never throws on garbage", () => {
+    expect(parseGroup("{nope")).toEqual(EMPTY)
+    expect(parseGroup(JSON.stringify({ op: "xor", children: [] }))).toEqual(EMPTY)
+    expect(parseGroup(null)).toEqual(EMPTY)
+  })
+
+  it("accepts nested groups", () => {
+    const g: FilterGroup = {
+      op: "or",
+      children: [{ field: "rating", op: "gte", value: 4 }, { op: "and", children: [{ field: "signed", op: "eq", value: true }] }],
+    }
+    expect(parseGroup(JSON.stringify(g))).toEqual(g)
+    expect(countConditions(g)).toBe(2)
+  })
+})
+
+describe("tree helpers", () => {
+  it("adds, removes by path and combines with AND", () => {
+    let g: FilterGroup = EMPTY
+    g = addCondition(g, { field: "tag", op: "eq", value: "a" })
+    g = addCondition(g, { field: "tag", op: "eq", value: "b" })
+    expect(removeNode(g, [0]).children).toEqual([{ field: "tag", op: "eq", value: "b" }])
+    expect(andGroups(g, null, EMPTY)).toBe(g)
+    expect(andGroups(g, g).children).toHaveLength(2)
+  })
+
+  it("removes nested nodes", () => {
+    const g: FilterGroup = { op: "and", children: [{ op: "or", children: [{ field: "a", op: "eq", value: 1 }, { field: "b", op: "eq", value: 2 }] }] }
+    expect(countConditions(removeNode(g, [0, 0]))).toBe(1)
+  })
+})
+
+describe("BookFilters <-> FilterGroup", () => {
+  const filters = parseFilters(qs("tag=a&tag=b&rarity=rare&rarity=legendary&signed=true&rating_min=4&year_min=1950&q=dune"))
+
+  it("maps collection filters onto analytics conditions", () => {
+    const g = bookFiltersToGroup(filters)
+    expect(g.children).toEqual(
+      expect.arrayContaining([
+        { field: "tag", op: "eq", value: "a" },
+        { field: "rarity", op: "in", value: ["rare", "legendary"] },
+        { field: "signed", op: "eq", value: true },
+        { field: "rating", op: "gte", value: 4 },
+        { field: "published_year", op: "gte", value: 1950 },
+        { field: "title", op: "contains", value: "dune" },
+      ]),
+    )
+  })
+
+  it("round-trips", () => {
+    expect(groupToBookFilters(bookFiltersToGroup(filters))).toEqual(filters)
+    expect(groupToBookFilters(bookFiltersToGroup(emptyFilters()))).toEqual(emptyFilters())
+  })
+
+  it("refuses groups the collection cannot express", () => {
+    expect(groupToBookFilters({ op: "or", children: [] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ field: "avg_rating", op: "gt", value: 3 }] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ field: "tag", op: "neq", value: "x" }] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ op: "and", children: [] }] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ field: "started_at", op: "gte", value: "2026-01-01" }] })).toBeNull()
+  })
+
+  it("builds collection drill-down links", () => {
+    expect(drilldownHref({ op: "and", children: [{ field: "category", op: "eq", value: "Fiction" }] })).toBe("/?category=Fiction")
+    expect(drilldownHref(EMPTY)).toBe("/")
+    expect(drilldownHref({ op: "or", children: [] })).toBeNull()
+  })
+
+  it("drops invalid enum values instead of producing a wrong list", () => {
+    const g: FilterGroup = { op: "and", children: [{ field: "rarity", op: "eq", value: "mythic" }] }
+    expect(groupToBookFilters(g)?.rarity).toEqual([])
+  })
+})

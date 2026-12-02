@@ -16,7 +16,7 @@ import {
   settingsSchema,
   textLookupSchema,
   okSchema,
-  type AppSettings,
+  type AppSettingsUpdate,
   type BookCandidate,
   type BookInput,
   type BookPatch,
@@ -86,7 +86,7 @@ export const authApi = {
 
 export const settingsApi = {
   get: () => api.get("/settings", { schema: settingsSchema }),
-  put: (settings: AppSettings) => api.put("/settings", settings, { schema: settingsSchema }),
+  put: (settings: AppSettingsUpdate) => api.put("/settings", settings, { schema: settingsSchema }),
 }
 
 export const tokensApi = {

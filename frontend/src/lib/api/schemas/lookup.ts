@@ -23,6 +23,8 @@ export const providerSchema = z.object({
     )
     .default([]),
   has_secrets: z.record(z.string(), z.boolean()).default({}),
+  /** Stored values of NON-secret config fields only (secrets never leave the server). */
+  config: z.record(z.string(), z.string()).default({}),
 })
 export type Provider = z.infer<typeof providerSchema>
 export const providersSchema = z.array(providerSchema)
@@ -31,7 +33,8 @@ export const providerUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   is_default: z.boolean().optional(),
   priority: z.number().int().optional(),
-  config: z.record(z.string(), z.unknown()).optional(),
+  /** A string sets a field, null/blank clears it, omitted keeps it. */
+  config: z.record(z.string(), z.string().nullable()).optional(),
 })
 export type ProviderUpdate = z.infer<typeof providerUpdateSchema>
 

@@ -80,7 +80,6 @@ export const bookSchema = bookSummarySchema.extend({
   buy_price: nullableDecimal,
   buy_currency: nullableString,
   buy_date: nullableString,
-  bought_date: nullableString,
   bought_at: nullableString,
   is_signed: z.boolean().default(false),
   is_first_edition: z.boolean().default(false),

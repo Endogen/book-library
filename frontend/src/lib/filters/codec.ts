@@ -18,7 +18,6 @@ export const MULTI_FIELDS = {
 
 export const FLAG_FIELDS = ["has_file", "signed", "first_edition"] as const
 export const NUMBER_FIELDS = ["rating_min", "pages_min", "pages_max", "year_min", "year_max", "price_min", "price_max"] as const
-export const DATE_FIELDS = ["started_from", "started_to"] as const
 
 export const SORT_KEYS = ["title", "author", "added", "published", "rating", "pages", "price", "rarity"] as const
 export type SortKey = (typeof SORT_KEYS)[number]
@@ -28,16 +27,15 @@ export const DEFAULT_SORT: Sort = "-added"
 export type MultiField = keyof typeof MULTI_FIELDS
 export type FlagField = (typeof FLAG_FIELDS)[number]
 export type NumberField = (typeof NUMBER_FIELDS)[number]
-export type DateField = (typeof DATE_FIELDS)[number]
 
 export type BookFilters = { q?: string; sort?: Sort } & { [K in MultiField]: string[] } & { [K in FlagField]?: true } & {
   [K in NumberField]?: number
-} & { [K in DateField]?: string }
+}
 
 const MULTI_KEYS = Object.keys(MULTI_FIELDS) as MultiField[]
 
 /** Every URL key owned by the filter codec (everything else — view, book — is left alone). */
-export const FILTER_KEYS: readonly string[] = ["q", ...MULTI_KEYS, ...FLAG_FIELDS, ...NUMBER_FIELDS, ...DATE_FIELDS, "sort"]
+export const FILTER_KEYS: readonly string[] = ["q", ...MULTI_KEYS, ...FLAG_FIELDS, ...NUMBER_FIELDS, "sort"]
 
 export function emptyFilters(): BookFilters {
   return { author: [], tag: [], category: [], rarity: [], condition: [], read_status: [], binding: [], language: [] }
@@ -65,8 +63,6 @@ function parseNumber(raw: string | undefined): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
 export function isSort(value: string | undefined): value is Sort {
   if (!value) return false
   return (SORT_KEYS as readonly string[]).includes(value.replace(/^-/, ""))
@@ -80,10 +76,6 @@ function assignScalars(filters: BookFilters, source: Source) {
   for (const key of NUMBER_FIELDS) {
     const n = parseNumber(readOne(source, key))
     if (n !== undefined) filters[key] = n
-  }
-  for (const key of DATE_FIELDS) {
-    const raw = readOne(source, key)
-    if (raw && ISO_DATE.test(raw)) filters[key] = raw
   }
 }
 
@@ -103,10 +95,6 @@ function appendScalars(out: URLSearchParams, filters: BookFilters) {
   for (const key of NUMBER_FIELDS) {
     const v = filters[key]
     if (v !== undefined) out.set(key, String(v))
-  }
-  for (const key of DATE_FIELDS) {
-    const v = filters[key]
-    if (v) out.set(key, v)
   }
 }
 
@@ -146,7 +134,6 @@ export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
   for (const key of MULTI_KEYS) put(query, key, filters[key])
   for (const key of FLAG_FIELDS) put(query, key, filters[key])
   for (const key of NUMBER_FIELDS) put(query, key, filters[key])
-  for (const key of DATE_FIELDS) put(query, key, filters[key])
   query.sort = filters.sort ?? DEFAULT_SORT
   query.limit = paging.limit
   query.offset = paging.offset
@@ -155,7 +142,7 @@ export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
 
 export interface FilterChip {
   /** Field key; `value` is set for multi-value fields. */
-  key: "q" | MultiField | FlagField | NumberField | DateField
+  key: "q" | MultiField | FlagField | NumberField
   value?: string
   label: string
 }
@@ -170,7 +157,6 @@ const NUMBER_LABELS: Record<NumberField, string> = {
   price_max: "Price ≤",
 }
 const FLAG_LABELS: Record<FlagField, string> = { has_file: "Has digital copy", signed: "Signed", first_edition: "First edition" }
-const DATE_LABELS: Record<DateField, string> = { started_from: "Started from", started_to: "Started until" }
 const MULTI_LABELS: Record<MultiField, string> = {
   author: "Author",
   tag: "Tag",
@@ -202,8 +188,7 @@ function multiChips(filters: BookFilters): FilterChip[] {
 function scalarChips(filters: BookFilters): FilterChip[] {
   const numbers = NUMBER_FIELDS.filter((k) => filters[k] !== undefined).map((key) => ({ key, label: `${NUMBER_LABELS[key]} ${filters[key]}` }))
   const flags = FLAG_FIELDS.filter((k) => filters[k]).map((key) => ({ key, label: FLAG_LABELS[key] }))
-  const dates = DATE_FIELDS.filter((k) => filters[k]).map((key) => ({ key, label: `${DATE_LABELS[key]} ${filters[key]}` }))
-  return [...numbers, ...flags, ...dates]
+  return [...numbers, ...flags]
 }
 
 export function activeChips(filters: BookFilters): FilterChip[] {

@@ -5,6 +5,7 @@
  */
 import type { Book, BookSummary } from "../src/lib/api/schemas"
 import { decodeDataUrl } from "./covers.ts"
+import { createAnalyticsRoutes } from "./analytics/routes.ts"
 import { FIXTURE_BOOKS, toApiBook, type FixtureBook } from "./books.ts"
 
 export interface Session {
@@ -34,8 +35,14 @@ export interface MockApiOptions {
 }
 
 const PREFIX = "/api/v1"
+
+/** Partial merge, like the backend: `ui` merges key by key. */
+function mergeSettings<T extends { ui: object }>(current: T, patch: unknown): T {
+  const p = (patch ?? {}) as { ui?: object }
+  return { ...current, ...p, ui: { ...current.ui, ...p.ui } }
+}
 const json = (data: unknown, status = 200, headers?: Record<string, string>): MockResponse => ({ status, json: data, headers })
-const fail = (status: number, code: string, message: string): MockResponse => json({ error: { code, message } }, status)
+const fail = (status: number, code: string, message: string, details?: unknown): MockResponse => json({ error: { code, message, ...(details ? { details } : {}) } }, status)
 
 const SUMMARY_KEYS = [
   "id", "title", "subtitle", "authors", "barcode", "cover_image_id", "spine_color", "spine_image_id", "dimensions",
@@ -129,10 +136,10 @@ export function createMockApi(options: MockApiOptions = {}) {
     { key: "googlebooks", name: "Google Books", enabled: true, is_default: false, priority: 2, configured: true, capabilities: ["metadata", "cover", "price"], config_schema: [{ field: "api_key", label: "API key", secret: true, required: false }], has_secrets: { api_key: false } },
     { key: "isbndb", name: "ISBNdb", enabled: false, is_default: false, priority: 3, configured: false, capabilities: ["metadata", "price"], config_schema: [{ field: "api_key", label: "API key", secret: true, required: true }], has_secrets: { api_key: false } },
   ]
-  let settings: Record<string, unknown> = { "ui.default_view": "library", currency: "EUR", locale: "en" }
+  let settings = { ui: { columns: ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"], default_view: "library" }, currency: "EUR", locale: "en" }
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
 
-  const needAuth = (req: MockRequest) => (req.session.authed ? null : fail(401, "not_authenticated", "Sign in to make changes."))
+  const needAuth = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to make changes."))
   const find = (id: string) => books.find((b) => b.id === id)
   const notFound = () => fail(404, "book_not_found", "No such book in your collection.")
 
@@ -205,6 +212,8 @@ export function createMockApi(options: MockApiOptions = {}) {
     return json({ authenticated: true }, 200, { "set-cookie": "codex_session=mock; Path=/; HttpOnly; SameSite=Lax" })
   }
 
+  const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail })
+
   type Route = [method: string, pattern: RegExp, handler: (req: MockRequest, ...groups: string[]) => MockResponse]
   const routes: Route[] = [
     ["GET", /^\/health$/, () => json({ status: "ok", db: "ok" })],
@@ -231,11 +240,11 @@ export function createMockApi(options: MockApiOptions = {}) {
     ["POST", /^\/providers\/([^/]+)\/test$/, (r) => needAuth(r) ?? json({ ok: true, message: "Connection works." })],
     ["GET", /^\/lookup\/barcode\/([^/]+)$/, (_r, code) => lookupBarcode(code)],
     ["GET", /^\/settings$/, () => json(settings)],
-    ["PUT", /^\/settings$/, (r) => needAuth(r) ?? json((settings = { ...settings, ...(r.body as object) }))],
+    ["PUT", /^\/settings$/, (r) => needAuth(r) ?? json((settings = mergeSettings(settings, r.body)))],
     ["GET", /^\/tokens$/, (r) => needAuth(r) ?? json(tokens)],
     ["POST", /^\/tokens$/, (r) => needAuth(r) ?? ((tokens = [...tokens, { id: `t${tokens.length + 1}`, name: String((r.body as { name?: string })?.name ?? "token"), created_at: new Date().toISOString(), last_used_at: null, revoked_at: null }]), json({ ...tokens[tokens.length - 1], token: "cdx_mock_plaintext_shown_once" }, 201))],
     ["DELETE", /^\/tokens\/([^/]+)$/, (r, id) => needAuth(r) ?? ((tokens = tokens.filter((t) => t.id !== id)), { status: 204 })],
-    ["GET", /^\/analytics\/catalog$/, () => json({ measures: [{ key: "books", label: "Books", description: "Number of books", unit: "count", format: "integer" }], dimensions: [{ key: "category", label: "Category", type: "multi_value" }] })],
+    ...(analytics.routes as Route[]),
   ]
 
   function pick(book: Book) {
@@ -254,6 +263,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     },
     reset() {
       books = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
+      analytics.reset()
     },
     get books() {
       return books

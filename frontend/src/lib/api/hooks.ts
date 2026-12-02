@@ -15,7 +15,7 @@ import type { BookFilters } from "@/lib/filters/codec"
 import { qk } from "./keys"
 import { PAGE_SIZE, authApi, booksApi, dataApi, facetsApi, lookupApi, providersApi, settingsApi, tokensApi } from "./resources"
 import type {
-  AppSettings,
+  AppSettingsUpdate,
   AuthState,
   BookCandidate,
   BookInput,
@@ -186,7 +186,7 @@ export const useTestProvider = () => useMutation({ mutationFn: providersApi.test
 
 export function useUpdateSettings() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (s: AppSettings) => settingsApi.put(s), onSuccess: (s) => qc.setQueryData(qk.settings, s) })
+  return useMutation({ mutationFn: (s: AppSettingsUpdate) => settingsApi.put(s), onSuccess: (s) => qc.setQueryData(qk.settings, s) })
 }
 
 export function useCreateToken() {

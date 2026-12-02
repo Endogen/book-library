@@ -1,4 +1,4 @@
-import { BarChart3, DatabaseZap, Library, Settings, type LucideIcon } from "lucide-react"
+import { ChartNoAxesCombined, DatabaseZap, Library, Settings, type LucideIcon } from "lucide-react"
 
 export interface NavItem {
   href: string
@@ -11,7 +11,7 @@ export interface NavItem {
 /** Primary navigation: the ONE list the top bar, bottom nav and palette all read. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Collection", icon: Library },
-  { href: "/analytics", label: "Analytics", icon: BarChart3, prefix: true },
+  { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined, prefix: true },
   { href: "/data", label: "Data", icon: DatabaseZap, prefix: true },
   { href: "/settings", label: "Settings", icon: Settings, prefix: true },
 ]

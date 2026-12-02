@@ -91,20 +91,6 @@ describe("toApiQuery", () => {
   })
 })
 
-describe("date filters", () => {
-  it("round-trips started_from/started_to and forwards them to the API", () => {
-    const f = parseFilters(qs("started_from=2026-01-01&started_to=2026-06-30"))
-    expect(f.started_from).toBe("2026-01-01")
-    expect(serializeFilters(f).get("started_to")).toBe("2026-06-30")
-    expect(toApiQuery(f, { limit: 10, offset: 0 })).toMatchObject({ started_from: "2026-01-01", started_to: "2026-06-30" })
-    expect(activeChips(f)).toHaveLength(2)
-  })
-
-  it("ignores malformed dates", () => {
-    expect(parseFilters(qs("started_from=yesterday")).started_from).toBeUndefined()
-  })
-})
-
 describe("chips", () => {
   it("lists one chip per active value and counts them", () => {
     const f = parseFilters(qs("q=dune&tag=a&tag=b&signed=true&rating_min=4"))
