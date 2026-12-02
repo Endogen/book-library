@@ -10,12 +10,13 @@ const eslintConfig = defineConfig([
       complexity: ["error", 10],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/ban-ts-comment": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true, argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
   {
     // Vendored shadcn primitives: keep upstream shape, only enforce correctness.
-    files: ["src/components/ui/**"],
-    rules: { complexity: "off" },
+    files: ["src/components/ui/**", "src/hooks/use-mobile.ts"],
+    rules: { complexity: "off", "react-hooks/set-state-in-effect": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
 ])
