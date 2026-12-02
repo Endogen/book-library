@@ -335,6 +335,8 @@ export function createLookupRoutes(ctx: LookupContext) {
     ["GET", /^\/mock-covers\/([^/]+)$/, (_r, slug) => coverImage(slug)],
     ["GET", /^\/images\/((?:img-|cover-)[^/]+)$/, (_r, id) => coverImage(id)],
     ["POST", /^\/images$/, uploadImage],
+    ["POST", /^\/books\/([^/]+)\/cover$/, (r, id) => ctx.setCover(r, id, `img-${++uploads}`)],
+    ["POST", /^\/books\/([^/]+)\/cover-from-url$/, (r, id) => ctx.setCover(r, id, `cover-${String((r.body as { url?: string } | null)?.url ?? "remote").split("/").pop()}`)],
   ]
   return { routes }
 }

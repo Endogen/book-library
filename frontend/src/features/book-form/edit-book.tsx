@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { EmptyState } from "@/components/codex/EmptyState"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBook } from "@/lib/api/hooks"
 import { isApiError } from "@/lib/api/errors"
@@ -67,18 +67,18 @@ export function EditBook({ id }: { id: string }) {
         description={missing ? "It may have been deleted." : "Check your connection and try again."}
         illustration={<BookX className="size-10 text-brass-text" strokeWidth={1.25} aria-hidden="true" />}
         action={
-          <Button nativeButton={false} render={<Link href="/" />}>
+          <Link href="/" className={buttonVariants()}>
             Back to the collection
-          </Button>
+          </Link>
         }
       />
     )
   return (
     <div className="mx-auto w-full max-w-4xl">
       <div className="mb-6 space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2.5" nativeButton={false} render={<a href={`/books/${book.id}`} />}>
+        <a href={`/books/${book.id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5" })}>
           <ArrowLeft aria-hidden="true" /> Back to the book
-        </Button>
+        </a>
         <p className="eyebrow">Edit</p>
         <h1 className="font-display text-headline font-medium">{book.title}</h1>
       </div>

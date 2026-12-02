@@ -15,7 +15,7 @@ import { ResultStep } from "./result-step"
 import { ReviewStep } from "./review-step"
 import { ScanPanel, type ScanMethod } from "./scan-panel"
 import { useBatch } from "./use-batch"
-import { useCandidateSession } from "./use-candidate-session"
+import { useCandidateSession, useSessionStore, type SessionStore } from "./use-candidate-session"
 
 const TITLES: Record<BarcodeRoute["step"], string> = {
   scan: "Scan or enter the barcode",
@@ -29,10 +29,10 @@ const acceptCode = (raw: string): string | null => checkBarcode(raw).code
 const prefersCamera = (): boolean => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches
 
 /** Session for one code: remounted per code so choices never leak between books. */
-function CodeSteps({ route, go, onSaved, allowDuplicate, setAllowDuplicate }: { route: BarcodeRoute; go: (r: BarcodeRoute) => void; onSaved: (code: string, id: string) => void; allowDuplicate: boolean; setAllowDuplicate: (v: boolean) => void }) {
+function CodeSteps({ route, go, onSaved, allowDuplicate, setAllowDuplicate, store }: { store: SessionStore; route: BarcodeRoute; go: (r: BarcodeRoute) => void; onSaved: (code: string, id: string) => void; allowDuplicate: boolean; setAllowDuplicate: (v: boolean) => void }) {
   const router = useRouter()
   const code = route.code as string
-  const session = useCandidateSession(code)
+  const session = useCandidateSession(code, store)
   const manual = () => router.push(`/add/manual?barcode=${code}`)
   if (route.step === "result")
     return (
@@ -52,6 +52,7 @@ function CodeSteps({ route, go, onSaved, allowDuplicate, setAllowDuplicate }: { 
 interface StepBodyProps {
   route: BarcodeRoute
   batch: ReturnType<typeof useBatch>
+  store: SessionStore
   go: (r: BarcodeRoute, dir?: 1 | -1) => void
   onSaved: (code: string, id: string) => void
   allowDuplicate: boolean
@@ -59,7 +60,7 @@ interface StepBodyProps {
 }
 
 /** The step that is not the (always mounted) scan panel. */
-function StepBody({ route, batch, go, onSaved, allowDuplicate, setAllowDuplicate }: StepBodyProps) {
+function StepBody({ route, batch, store, go, onSaved, allowDuplicate, setAllowDuplicate }: StepBodyProps) {
   if (route.step === "batch")
     return (
       <BatchReview
@@ -73,7 +74,7 @@ function StepBody({ route, batch, go, onSaved, allowDuplicate, setAllowDuplicate
     )
   if (route.step === "done" && route.book) return <DoneStep bookId={route.book} againLabel="Scan the next one" onAgain={() => go({ ...SCAN_ROUTE, mode: route.mode }, -1)} />
   if ((route.step === "result" || route.step === "review") && route.code)
-    return <CodeSteps key={route.code} route={route} go={go} onSaved={onSaved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
+    return <CodeSteps key={route.code} store={store} route={route} go={go} onSaved={onSaved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
   return null
 }
 
@@ -83,6 +84,7 @@ export function BarcodeFlow() {
   const route = parseBarcodeRoute(useSearchParams())
   const services = useScannerServices()
   const batch = useBatch()
+  const store = useSessionStore()
   const [direction, setDirection] = useState<1 | -1>(1)
   const [method, setMethod] = useState<ScanMethod>(() => (prefersCamera() ? "camera" : "type"))
   const [lastScan, setLastScan] = useState<{ code: string; key: number } | null>(null)
@@ -183,7 +185,7 @@ export function BarcodeFlow() {
         </>
       }
     >
-      <StepBody route={route} batch={batch} go={go} onSaved={saved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
+      <StepBody route={route} batch={batch} store={store} go={go} onSaved={saved} allowDuplicate={allowDuplicate} setAllowDuplicate={setAllowDuplicate} />
     </WizardShell>
   )
 }

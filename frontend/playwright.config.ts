@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
+import { ensureFakeVideo } from "./e2e-camera/fake-video"
 
 /**
  * Smoke e2e on three form factors. The app talks to the fixture-backed mock API:
@@ -26,6 +27,16 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
     { name: "tablet", use: { ...devices["iPad (gen 7)"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      // Chromium with a fake camera that films a barcode: the add wizard's live scanner, end to end.
+      name: "camera",
+      testDir: "./e2e-camera",
+      use: {
+        ...devices["Pixel 7"],
+        permissions: ["camera"],
+        launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${ensureFakeVideo()}`] },
+      },
+    },
   ],
   webServer: [
     {
