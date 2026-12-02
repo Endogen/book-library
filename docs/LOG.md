@@ -320,3 +320,28 @@ Short entry per work unit: what, why, how proven. Newest last.
   corner columns are as tall as its middle (square). Before the fix: header 1265 vs 1280, overlay 0.075 to 1, 15px bars; after: 0 / none / none.
 - **Not verified**: Firefox and Safari desktop scrollbars (no engine here; the Firefox path is the standard `scrollbar-color`, the Safari path the same pseudo-elements as Blink).
   Headless Chromium hides scrollbars by default; the spec turns them back on.
+
+### Owner-reported fixes: star rating, default view, analytics hover
+- **What**: (1) **Stars** (`RatingStars`, pure rules in `rating-model.ts`): each star's own box decides the value (left half x.5, right half x.0), a click sets exactly that value, no
+  toggle-to-clear, an explicit "Clear" button (`onClear`) on the detail page and the edit form, `role=slider` with `aria-valuemin/max/now/valuetext` ("4.5 out of 5"), arrows
+  +-0.5, Page keys +-1, Home 0, End 5, tap works without hover. New: hover previews the value live (solid = what stays, lighter = what a click adds, faint ghost = what it
+  removes, number shows the preview), springy scale with a left-to-right stagger, glow + sparkle on the hovered star, pop + ring on commit, shine sweep on change; all of it
+  transform/opacity only and switched off by `prefers-reduced-motion` and the Appearance override (`useMotionAllowed` reads `MotionConfig`, which the plain
+  `useReducedMotion` does not). Rating edits are optimistic (`useRateBook`). Read-only stars are untouched. (2) **Default view**: the three cards save on click (optimistic,
+  rollback + error toast, toast "Default view: Shelf saved"), also set this device's remembered view, and the collection now really honours the setting: `?view=` >
+  this device's choice > account default (public `GET /settings`, prefetched on the server so a fresh device's first paint is already right) > fallback. (3) **Analytics
+  hover**: the tooltip is a portal (`position: fixed`, `transform`, `pointer-events: none`), chart sizes are `floor(real box)`, horizontal bars never scroll sideways,
+  widget bodies `overflow-clip`, and the hint reads "Click to filter · Shift-click for actions".
+- **Why**: (1) the pointer was measured against the whole control (stars + gaps + number label), so with the label shown the left half of star 5 gave 4.0 and 5.0 was out of
+  reach from 4.5. (2) The cards only edited a draft that needed the Save button, and nothing in the collection read `ui.default_view` (a hard-coded "library" won), so it looked
+  dead. The top-bar switcher itself was fine (mock and live, with a filter active, after another page, after a preview). (3) The old tooltip sat inside the chart box and moved with
+  `left/top` (every pointer move was a layout shift), was squeezed to the room left of its anchor (the hint wrapped down to a lone "more") and could add scrollable overflow;
+  separately `clientHeight` rounds half up, so in an auto-height card of 385.5px the chart became 386px, the card grew, rounded up again, forever (+6px/s at rest, WebKit at tablet width).
+- **Proof**: `e2e/rating-stars.spec.ts` (before: with 4.5 set, the left half of star 5 gave 4.0; after: all 10 half-steps reachable from every value, keyboard, touch tap, hover
+  preview, no layout movement, effects absent under reduced motion; 23 passed on desktop/tablet/mobile), `rating-model.test.ts` (10 pure cases),
+  `e2e/default-view.spec.ts` (10 cases x 3 projects; 5 failed before) and `e2e-live/default-view.spec.ts` (real backend, SSR HTML of a brand-new visitor already in the default
+  view), `e2e/analytics-hover.spec.ts` (every widget of four dashboards x 3 projects, 1,000-1,450 pointer moves and 2,000-2,800 frames each, per-frame scrollbar/size sampler
+  plus `layout-shift` entries; before: 0.003-0.35 shift per widget with up to 175 entries and 208 size changes in 213 frames on tablet, after: 0 toggles, 0 size changes, shift 0.0000),
+  plus live variants in `e2e-live/rating-and-hover.spec.ts`. Screenshots reviewed (stars rest/hover up/hover down/commit, light and dark, 2x; Settings cards; bar tooltip).
+- **Not reproduced**: a scrollbar actually appearing and vanishing under the pointer. Not seen in the mock or the demo data at 1280/810/412px (the sampler watches the chart, the card
+  and every ancestor); the layout-shift storm and the tablet growth loop are what could be reproduced. The tooltip cannot add overflow any more either way. Not verified: real touch hardware for the stars.
