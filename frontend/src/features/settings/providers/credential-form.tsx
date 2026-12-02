@@ -85,7 +85,9 @@ function FieldRow({ field, value, error, cleared, onChange, onClear, onUndo }: F
   const placeholder = field.saved && !cleared ? "••• saved" : ""
   const described = describedBy(id, hint, error)
   return (
-    <div className="grid grid-cols-1 gap-1.5">
+    // content-start: when a neighbour's hint makes this grid cell taller, the rows stay packed at the top
+    // instead of the spare height being shared between label and input (which misaligned the row).
+    <div className="grid grid-cols-1 content-start gap-1.5">
       <FieldLabel id={id} field={field} title={title} />
       <Input
         id={id}
