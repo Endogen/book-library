@@ -1,7 +1,7 @@
 "use client"
 
-import type { MouseEvent } from "react"
-import type { BookSummary } from "@/lib/api/schemas"
+import { memo, useMemo, type MouseEvent } from "react"
+import type { Book, BookSummary } from "@/lib/api/schemas"
 import { cn } from "@/lib/utils"
 import { renderCell, type CellEnv } from "./cells"
 import { specFor, type ListRow } from "./columns"
@@ -15,7 +15,9 @@ export interface RowCell {
 }
 
 interface TableRowProps {
-  row: ListRow
+  book: BookSummary
+  /** The full record, once fetched (only when a detail-only column is shown). */
+  detail: Book | undefined
   index: number
   offset: number
   height: number
@@ -25,12 +27,12 @@ interface TableRowProps {
   selected: boolean
   selecting: boolean
   tabbable: boolean
-  env: Omit<CellEnv, "activate">
+  env: Pick<CellEnv, "locale" | "density">
   onActivate: (book: BookSummary, event: MouseEvent) => void
   onToggle: (book: BookSummary, range: boolean) => void
 }
 
-function SelectCell({ row, selected, onToggle }: { row: ListRow; selected: boolean; onToggle: TableRowProps["onToggle"] }) {
+function SelectCell({ row, selected, onToggle }: { row: BookSummary; selected: boolean; onToggle: TableRowProps["onToggle"] }) {
   return (
     <div role="cell" aria-colindex={1} style={{ width: SELECT_WIDTH, flex: `0 0 ${SELECT_WIDTH}px`, left: 0 }} className="sticky z-[2] flex items-center justify-center bg-inherit">
       <button
@@ -57,8 +59,9 @@ function SelectCell({ row, selected, onToggle }: { row: ListRow; selected: boole
 }
 
 /** One virtualised ledger row. Zebra rules are opaque so the pinned cells can paint over scrolled content. */
-export function TableRow({ row, index, offset, height, cells, pinned, selected, selecting, tabbable, env, onActivate, onToggle }: TableRowProps) {
-  const activate = (event: MouseEvent) => onActivate(row, event)
+function TableRowView({ book, detail, index, offset, height, cells, pinned, selected, selecting, tabbable, env, onActivate, onToggle }: TableRowProps) {
+  const row: ListRow = useMemo(() => (detail ? { ...book, ...detail } : book), [book, detail])
+  const activate = (event: MouseEvent) => onActivate(book, event)
   return (
     <div
       role="row"
@@ -91,10 +94,13 @@ export function TableRow({ row, index, offset, height, cells, pinned, selected, 
             style={{ width: cell.width, flex: `0 0 ${cell.width}px`, ...(i < pinned.length ? { left: pinned[i] } : null) }}
             className={cn("flex items-center text-sm", spec.fixed ? "px-2" : "px-3", i < pinned.length && pinClass(i === pinned.length - 1))}
           >
-            <div className={cn("min-w-0 max-w-full truncate", spec.right && "ml-auto text-right")}>{renderCell(cell.id, row, { ...env, activate })}</div>
+            <div className={cn("min-w-0 max-w-full truncate", spec.right && "ml-auto text-right")}>{renderCell(cell.id, row, { ...env, loading: !detail, activate })}</div>
           </div>
         )
       })}
     </div>
   )
 }
+
+/** Memoised: a scroll frame only renders the rows that just entered the window. */
+export const TableRow = memo(TableRowView)

@@ -60,7 +60,7 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
     count: rows.length,
     estimateSize: () => height,
     getItemKey: (i) => rows[i].id,
-    overscan: 10,
+    overscan: 6,
     scrollMargin: box?.top ?? 0,
   })
   useEffect(() => virtualizer.measure(), [height, virtualizer])
@@ -70,6 +70,8 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
     items.map((v) => rows[v.index].id),
     needsDetail(config.columns),
   )
+
+  const env = useMemo(() => ({ locale, density: config.density }), [locale, config.density])
 
   const onScroll = useCallback((e: UIEvent<HTMLDivElement>) => {
     const root = e.currentTarget.closest<HTMLElement>("[data-list-table]")
@@ -118,20 +120,20 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
         <div style={{ height: virtualizer.getTotalSize(), minWidth: contentWidth, position: "relative" }}>
           {items.map((v) => {
             const book = rows[v.index].original
-            const detail = details.get(book.id)
             return (
               <TableRow
                 key={book.id}
-                row={detail ? { ...book, ...detail } : book}
+                book={book}
+                detail={details.get(book.id)}
                 index={v.index}
                 offset={v.start - virtualizer.options.scrollMargin}
                 height={height}
+                cells={headers}
                 pinned={pinned}
-                cells={rows[v.index].getVisibleCells().map((c) => ({ id: c.column.id, width: c.column.getSize() }))}
                 selected={selection.isSelected(book.id)}
                 selecting={selection.active}
                 tabbable={book.id === tabbable}
-                env={{ locale, density: config.density, loading: !detail }}
+                env={env}
                 onActivate={onActivate}
                 onToggle={onToggle}
               />
