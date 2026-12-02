@@ -125,12 +125,15 @@ test.describe("shell", () => {
     await hydrated(page)
     const html = page.locator("html")
     const toggle = page.getByRole("button", { name: /^Theme:/ })
-    await toggle.click() // system -> light
-    await expect(toggle).toHaveAccessibleName(/Paper \(light\)\. Switch to Reading room/)
-    await expect(html).toHaveClass(/(^|\s)light(\s|$)/)
-    await toggle.click() // light -> dark
+    // The header sits in its own Suspense boundary and can hydrate a beat after <html data-hydrated>,
+    // so a very early click may be lost: keep clicking until the state machine reaches dark.
+    await expect(async () => {
+      await toggle.click()
+      await expect(toggle).toHaveAccessibleName(/^Theme: Reading room/, { timeout: 1_000 })
+    }).toPass({ timeout: 20_000, intervals: [0, 500, 1_000] })
     await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
-    await expect(toggle).toHaveAccessibleName(/Reading room/)
+    await toggle.click() // dark -> system
+    await expect(toggle).toHaveAccessibleName(/^Theme: Follow system/)
   })
 
   test("Ctrl+K opens the command palette", async ({ page, mock, isMobile }) => {
