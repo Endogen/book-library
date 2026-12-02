@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clampSpread, fitPageBox, layoutModeFor, leadPage, pagesOfSpread, spreadCount, spreadOfPage } from "./spread"
+import { clampSpread, fitPageBox, layoutModeFor, leadPage, pagesOfSpread, spreadCount, spreadOfPage, turnPages } from "./spread"
 
 describe("layoutModeFor", () => {
   it("uses two pages on wide landscape screens only", () => {
@@ -57,5 +57,24 @@ describe("fitPageBox", () => {
     const box = fitPageBox({ width: 360, height: 700 }, "single", 0.68)
     expect(box.width).toBeLessThanOrEqual(344)
     expect(box.height).toBeLessThan(700)
+  })
+})
+
+describe("turnPages", () => {
+  it("forward: the right page lifts, its back becomes the new left page, the next right page is revealed", () => {
+    expect(turnPages(1, 1, "spread")).toEqual({ leftStatic: 1, rightStatic: 4, leafFront: 2, leafBack: 3 })
+    // After landing, spread 2 shows (3, 4): the leaf back and the revealed page.
+    expect(pagesOfSpread(2, "spread", 10)).toEqual({ left: 3, right: 4 })
+  })
+  it("backward: the left page lifts and lands on the right, revealing the previous left page", () => {
+    expect(turnPages(2, -1, "spread")).toEqual({ leftStatic: 1, rightStatic: 4, leafFront: 2, leafBack: 3 })
+    expect(pagesOfSpread(1, "spread", 10)).toEqual({ left: 1, right: 2 })
+  })
+  it("the first spread turns from the cover side: page 0 is the leaf front, the endpaper is raw -1", () => {
+    expect(turnPages(0, 1, "spread")).toEqual({ leftStatic: -1, rightStatic: 2, leafFront: 0, leafBack: 1 })
+  })
+  it("single mode flips a sheet whose reverse is blank", () => {
+    expect(turnPages(3, 1, "single")).toMatchObject({ leafFront: 3, rightStatic: 4 })
+    expect(turnPages(3, -1, "single")).toMatchObject({ leafFront: 2, rightStatic: 3 })
   })
 })

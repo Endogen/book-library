@@ -51,3 +51,28 @@ export function fitPageBox(stage: { width: number; height: number }, mode: Layou
   const height = Math.floor(Math.min(availH, availW / perSpread / aspect))
   return { width: Math.floor(height * aspect), height }
 }
+
+export interface TurnPages {
+  /** Page shown on the left / right while the leaf is in the air. Raw indexes: below 0 is the endpaper, past the end is blank. */
+  leftStatic: number
+  rightStatic: number
+  /** The two sides of the turning leaf. */
+  leafFront: number
+  leafBack: number
+}
+
+/**
+ * Which page sits where during a turn from `spread` in direction `dir` (1 forward, -1 back).
+ * Forward: the right page lifts and lands on the left as its back. Backward: the left page lifts and lands on the right.
+ */
+export function turnPages(spread: number, dir: 1 | -1, mode: LayoutMode): TurnPages {
+  if (mode === "single") {
+    // The leaf's back is the blank reverse of the sheet.
+    return dir === 1
+      ? { leftStatic: -1, rightStatic: spread + 1, leafFront: spread, leafBack: -1 }
+      : { leftStatic: -1, rightStatic: spread, leafFront: spread - 1, leafBack: -1 }
+  }
+  return dir === 1
+    ? { leftStatic: 2 * spread - 1, rightStatic: 2 * spread + 2, leafFront: 2 * spread, leafBack: 2 * spread + 1 }
+    : { leftStatic: 2 * spread - 3, rightStatic: 2 * spread, leafFront: 2 * spread - 2, leafBack: 2 * spread - 1 }
+}
