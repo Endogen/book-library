@@ -13,6 +13,8 @@ from booklib.api.router import api_router
 from booklib.config import Settings
 from booklib.db import make_engine, make_session_factory
 from booklib.services.bootstrap import bootstrap
+from booklib.services.remote_fetch import RemoteFetcher
+from booklib.services.thumbnail_cache import ThumbnailCache
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -37,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.remote_fetcher = RemoteFetcher()
+    app.state.thumbnail_cache = ThumbnailCache(settings.thumbnail_cache_mb * 1024 * 1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

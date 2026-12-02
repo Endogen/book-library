@@ -10,6 +10,7 @@ from booklib.config import Settings
 from booklib.errors import UnauthorizedError
 from booklib.services import auth as auth_service
 from booklib.services.auth import AuthState, Principal
+from booklib.services.remote_fetch import RemoteFetcher
 
 
 def get_settings(request: Request) -> Settings:
@@ -30,6 +31,11 @@ def get_auth_state(request: Request) -> AuthState:
     return request.app.state.auth
 
 
+def get_remote_fetcher(request: Request) -> RemoteFetcher:
+    return request.app.state.remote_fetcher
+
+
+RemoteFetcherDep = Annotated[RemoteFetcher, Depends(get_remote_fetcher)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]

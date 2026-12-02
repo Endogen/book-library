@@ -95,6 +95,13 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
 
 
 @pytest.fixture
+async def anonymous(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    """A second client with its own (empty) cookie jar, for comparing public vs admin views."""
+    async with client_for(app) as http:
+        yield http
+
+
+@pytest.fixture
 async def auth(client: httpx.AsyncClient) -> httpx.AsyncClient:
     """Client with a valid admin session cookie."""
     response = await client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})

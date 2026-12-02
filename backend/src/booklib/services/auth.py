@@ -88,6 +88,8 @@ async def set_password(session: AsyncSession, password: str) -> str:
 
 async def set_password_if_unset(session: AsyncSession, password: str) -> str | None:
     """Atomically store the first password hash. Returns it, or None if one already exists."""
+    if await get_password_hash(session) is not None:
+        return None
     password_hash = await hash_password(password)
     statement = (
         insert(AppSetting)

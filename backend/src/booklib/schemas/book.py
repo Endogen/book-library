@@ -1,0 +1,198 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from booklib.models.enums import Availability, Binding, Condition, FileKind, Rarity, ReadStatus
+from booklib.schemas.types import (
+    BarcodeStr,
+    CurrencyCode,
+    HexColor,
+    Isbn10Str,
+    LanguageCode,
+    Money,
+    OptText,
+    OutMoney,
+    OutNumber,
+    PublishedDate,
+    Rating,
+    ShortText,
+    StrList,
+    Title,
+)
+from booklib.services.isbn import isbn10_to_isbn13, isbn13_to_isbn10
+
+Millimetres = Annotated[float, Field(gt=0, le=10000)]
+
+
+class Dimensions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    height_mm: Millimetres | None = None
+    width_mm: Millimetres | None = None
+    thickness_mm: Millimetres | None = None
+
+
+class BookCreate(BaseModel):
+    """Editable book fields. Everything except ``title`` is optional."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
+    subtitle: ShortText = None
+    authors: StrList = []
+    barcode: BarcodeStr = None
+    isbn10: Isbn10Str = None
+    publisher: ShortText = None
+    published_date: PublishedDate = None
+    language: LanguageCode = None
+    page_count: Annotated[int, Field(ge=0, le=100000)] | None = None
+    summary: OptText = None
+    series_name: ShortText = None
+    series_index: Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=2)] | None = None
+    edition: ShortText = None
+    binding: Binding | None = None
+    rarity: Rarity | None = None
+    rating: Rating | None = None
+    cover_image_id: uuid.UUID | None = None
+    spine_image_id: uuid.UUID | None = None
+    spine_color: HexColor = None
+    dimensions: Dimensions | None = None
+    tags: StrList = []
+    categories: StrList = []
+    condition: Condition | None = None
+    buy_price: Money | None = None
+    buy_currency: CurrencyCode = None
+    buy_date: date | None = None
+    bought_at: ShortText = None
+    is_signed: bool = False
+    is_first_edition: bool = False
+    read_status: ReadStatus = ReadStatus.unread
+    started_date: date | None = None
+    read_date: date | None = None
+    location: ShortText = None
+    lent_to: ShortText = None
+    notes: OptText = None
+    metadata_source: ShortText = None
+
+    @model_validator(mode="after")
+    def _reconcile_identifiers(self) -> "BookCreate":
+        """ISBN-10 and barcode describe the same book: derive whichever one is missing."""
+        if self.barcode and "isbn10" not in self.model_fields_set:
+            self.isbn10 = isbn13_to_isbn10(self.barcode)
+        elif self.isbn10 and not self.barcode and "barcode" not in self.model_fields_set:
+            self.barcode = isbn10_to_isbn13(self.isbn10)
+        return self
+
+
+class BookUpdate(BookCreate):
+    """PATCH body: any subset of fields; ``title`` may be omitted but not nulled."""
+
+    title: Title | None = None  # type: ignore[assignment]
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("title cannot be null")
+        return value
+
+
+class BookSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    subtitle: str | None
+    authors: list[str]
+    barcode: str | None
+    cover_image_id: uuid.UUID | None
+    spine_color: str | None
+    spine_image_id: uuid.UUID | None
+    dimensions: Dimensions | None
+    page_count: int | None
+    rating: OutNumber | None
+    rarity: Rarity | None
+    tags: list[str]
+    categories: list[str]
+    read_status: ReadStatus
+    has_file: bool = False
+    published_date: str | None
+    binding: Binding | None
+
+
+class BookFileMeta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    book_id: uuid.UUID
+    kind: FileKind
+    filename: str
+    mime: str
+    size_bytes: int
+    sha256: str
+    has_text: bool = False
+    created_at: datetime
+
+
+class PricePoint(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    price: OutMoney | None
+    currency: str | None
+    availability: Availability
+    source: str
+    checked_at: datetime
+
+
+class BookOut(BookSummary):
+    """Full book record (``Book`` in ARCHITECTURE.md §5)."""
+
+    isbn10: str | None
+    publisher: str | None
+    language: str | None
+    summary: str | None
+    series_name: str | None
+    series_index: OutNumber | None
+    edition: str | None
+    condition: Condition | None
+    buy_price: OutMoney | None
+    buy_currency: str | None
+    buy_date: date | None
+    bought_at: str | None
+    is_signed: bool
+    is_first_edition: bool
+    started_date: date | None
+    read_date: date | None
+    location: str | None
+    lent_to: str | None
+    notes: str | None
+    live_price: OutMoney | None
+    live_currency: str | None
+    live_availability: Availability | None
+    live_source: str | None
+    live_url: str | None
+    live_checked_at: datetime | None
+    metadata_source: str | None
+    created_at: datetime
+    updated_at: datetime
+    files: list[BookFileMeta] = []
+    price_history: list[PricePoint] = []
+
+
+class BookPage(BaseModel):
+    items: list[BookSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+def dump_for_orm(data: BookCreate, *, exclude_unset: bool) -> dict[str, Any]:
+    """Model -> ORM column values (nested ``Dimensions`` becomes a plain dict)."""
+    values = data.model_dump(exclude_unset=exclude_unset)
+    if values.get("dimensions") is not None:
+        values["dimensions"] = data.dimensions.model_dump(exclude_none=True)  # type: ignore[union-attr]
+    return values
