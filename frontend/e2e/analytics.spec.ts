@@ -149,8 +149,11 @@ test.describe("filters, cross-filtering and drill-down", () => {
     const chart = page.locator("section", { has: page.getByRole("heading", { name: "Top categories" }) })
     const mark = chart.locator("[data-mark]").first()
     await expect(mark).toBeVisible()
-    await mark.click({ modifiers: ["Shift"] })
-    await page.getByRole("menuitem", { name: /Filter dashboard to this/ }).click()
+    // Bars animate in and the chart can re-render as data lands, so a click may miss: retry the whole gesture.
+    await expect(async () => {
+      await mark.click({ modifiers: ["Shift"], timeout: 3000 })
+      await page.getByRole("menuitem", { name: /Filter dashboard to this/ }).click({ timeout: 3000 })
+    }).toPass({ timeout: 20000 })
     await expect(page).toHaveURL(/[?&]x=/)
     await expect(page.getByRole("list", { name: "Active filters" })).toBeVisible()
     await page.getByRole("button", { name: /Remove filter/ }).first().click()
@@ -214,6 +217,9 @@ test.describe("explorer", () => {
     void mock
     await page.goto("/analytics/overview")
     await hydrated(page)
+    // Data on screen means the shell's Suspense boundaries have hydrated too; a modal opened earlier would mismatch them.
+    await expect(widgets(page).first()).toBeVisible()
+    await page.waitForLoadState("networkidle")
     await page.keyboard.press("Control+k")
     const palette = page.getByRole("dialog")
     await palette.getByRole("combobox").fill("analytics: pages by decade")
@@ -275,6 +281,8 @@ test.describe("edit mode", () => {
     await hydrated(page)
     await expect(widgets(page).first()).toBeVisible()
     await page.getByRole("button", { name: "Edit dashboard" }).click()
+    // The edit canvas is a lazy chunk: wait for its controls before counting.
+    await expect(page.getByRole("button", { name: /: layout and more$/ }).first()).toBeVisible()
     const count = await widgets(page).count()
 
     await page.getByRole("button", { name: "Add widget" }).click()
