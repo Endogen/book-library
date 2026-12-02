@@ -68,3 +68,26 @@ Short entry per work unit: what, why, how proven. Newest last.
   `test_import_csv.py`, `test_transfer_settings.py` (no secret ever in the bytes), `test_transfer_cli.py` (incl. subprocess),
   `test_transfer_scale.py` (300 books + 36 MB of files: export peak < 12 MiB, import < 5x the largest file via tracemalloc).
   Manual smoke against `run_dev.py` recorded in the final report of this unit.
+
+## Frontend foundation
+
+### Design system, shell, data layer, collection page (frontend)
+- **What**: Next 16 app in `frontend/` with the angular "paper / reading room" design system (tokens, Fraunces + Geist,
+  radius <= 2px, chamfers, ribbons, ledger tables, texture), restyled shadcn primitives, `components/codex` primitives
+  (BookCover, Spine, PaperCard, RatingStars, RarityBadge, Ribbon, SectionHeading, EmptyState, PageShell, StatTile, ChartCard),
+  motion presets, app shell (top bar, bottom nav + FAB, debounced `?q=` search, view switcher, theme toggle, auth menu,
+  Ctrl/Cmd-K palette, toasts, 404/error), typed API client + zod schemas for every contract resource + TanStack hooks,
+  ONE filter <-> URL codec (plus FilterGroup bridge for analytics drill-downs), login page/dialog, `RequireAuth`, the `/`
+  collection (server-rendered shell, filters, sort, chips, infinite loading, multi-select + bulk bar, pluggable view registry,
+  `/?book=` preview and `@modal` intercepting route, `/books/[id]`). Analytics platform foundation: schemas, hooks
+  (`useAnalyticsQuery` ...), 8-colour CVD-checked chart palette + sequential/diverging ramps, `ChartCard`, mock analytics engine.
+- **Why**: later waves (views, detail/reader, add wizard, edit, analytics UI, settings, import/export) plug into one stable base
+  instead of each inventing styling, fetching, filters and test fixtures.
+- **Deviations**: page transition is enter-only CSS (the App Router unmounts the old page synchronously); `/analytics`, `/data`,
+  `/settings`, `/add/*`, `/books/[id]/{read,edit}` are `PlannedPage` stubs; `FilterGroup` JSON keys are an assumption
+  (`{op, children}`) until the analytics engine's OpenAPI exists; the collection does not send analytics-only filters because
+  `/books` is strict about unknown params.
+- **Proof**: Vitest (client, schemas, codec, group codec, selection, auth gate, search, views, book visuals, chart tokens,
+  ChartCard, mock analytics engine); Playwright smoke on Desktop Chrome 1280 / iPad gen 7 (WebKit) / Pixel 7 (38 pass, 4 device-specific
+  skips); `live-contract.test.ts` parses a real backend's books, facets, providers, settings and auth with the app's schemas
+  (6 pass against `run_dev.py`, 64 seeded books); `next build` passes; screenshots reviewed at 360/768/1280 in light and dark.

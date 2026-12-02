@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "mock": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON mock-server/server.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "dev:mock": "node scripts/dev-mock.mjs"
+    "dev:mock": "node scripts/dev-mock.mjs",
+    "dev:live": "node scripts/dev-live.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
