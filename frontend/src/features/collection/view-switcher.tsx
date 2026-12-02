@@ -64,7 +64,7 @@ export function ViewSwitcher({ className }: { className?: string }) {
               />
             )}
             <Icon className="relative size-4" aria-hidden="true" />
-            <span className="relative hidden lg:inline">{VIEW_LABELS[v]}</span>
+            <span className="relative">{VIEW_LABELS[v]}</span>
           </button>
         )
       })}

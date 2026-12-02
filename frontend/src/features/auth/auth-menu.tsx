@@ -18,9 +18,9 @@ export function AuthMenu() {
   if (isLoading) return <Skeleton className="size-9 touch:size-11" />
   if (!authenticated) {
     return (
-      <Button variant="outline" size="sm" onClick={openLogin} className="touch:h-11">
+      <Button variant="outline" size="sm" onClick={openLogin} className="touch:h-11 max-sm:px-2.5">
         <KeyRound aria-hidden="true" />
-        <span>{setupRequired ? "Set up" : "Sign in"}</span>
+        <span className="max-sm:sr-only">{setupRequired ? "Set up" : "Sign in"}</span>
       </Button>
     )
   }

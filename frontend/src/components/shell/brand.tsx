@@ -20,7 +20,7 @@ export function Brand({ className }: { className?: string }) {
   return (
     <Link href="/" aria-label="Codex — collection" className={cn("group inline-flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>
       <BrandMark className="transition-transform duration-200 group-hover:-rotate-3" />
-      <span className="font-display text-[1.375rem] leading-none font-semibold tracking-tight">Codex</span>
+      <span className="font-display text-[1.375rem] md:max-lg:hidden leading-none font-semibold tracking-tight">Codex</span>
     </Link>
   )
 }

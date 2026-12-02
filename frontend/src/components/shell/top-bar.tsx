@@ -42,7 +42,7 @@ function PaletteButton() {
   const palette = useCommandPalette()
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon" aria-label="Open command palette" onClick={palette.open} className="hidden md:inline-flex" />}>
+      <TooltipTrigger render={<Button variant="ghost" size="icon" aria-label="Open command palette" onClick={palette.open} className="hidden lg:inline-flex" />}>
         <CommandIcon aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent>Command palette · Ctrl/⌘ K</TooltipContent>
@@ -61,11 +61,11 @@ export function TopBar() {
         <Brand />
         <DesktopNav pathname={pathname} />
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
-          <GlobalSearch className="min-w-0 flex-1 md:w-64 md:flex-none lg:w-80" />
-          {onCollection && <ViewSwitcher className="hidden md:inline-flex" />}
+          <GlobalSearch className="min-w-0 flex-1 md:w-44 md:flex-none lg:w-60 xl:w-72" />
+          {onCollection && <ViewSwitcher className="hidden xl:inline-flex" />}
           {authenticated && (
             <Button size="sm" variant="brass" className="hidden md:inline-flex" render={<Link href="/add" />} nativeButton={false}>
-              <Plus aria-hidden="true" /> Add book
+              <Plus aria-hidden="true" /> <span className="hidden xl:inline">Add book</span><span className="sr-only xl:hidden">Add book</span>
             </Button>
           )}
           <PaletteButton />
@@ -74,7 +74,7 @@ export function TopBar() {
         </div>
       </div>
       {onCollection && (
-        <div className="flex justify-center border-t border-border px-4 py-2 md:hidden">
+        <div className="flex justify-center border-t border-border px-4 py-2 xl:hidden">
           <ViewSwitcher className="w-full justify-between [&>button]:flex-1" />
         </div>
       )}
