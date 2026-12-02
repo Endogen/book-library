@@ -1,6 +1,7 @@
 "use client"
 
 import { BookOpen, Link2, Pencil, ScrollText, Trash2 } from "lucide-react"
+import { usePathname, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -17,6 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth, useDeleteBooks } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { copyText } from "@/lib/clipboard"
+import { collectionReturnUrl, editHref } from "@/lib/return-to"
 import { cn } from "@/lib/utils"
 import { isReadable } from "./lib/sections"
 import { previewUrl } from "./use-preview-nav"
@@ -84,6 +86,10 @@ interface ActionsProps {
 /** Every action on an opened book. Read online only appears with a readable digital copy; Edit and Delete only for the owner. */
 export function BookActions({ book, context, onDeleted, className }: ActionsProps) {
   const { authenticated } = useAuth()
+  const pathname = usePathname()
+  const search = useSearchParams()
+  // From the preview popup, editing remembers the collection view behind it so Cancel can skip the popup.
+  const editFrom = context === "preview" ? collectionReturnUrl(pathname, search) : null
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {/* Hard navigation on purpose: soft links to /books/[id] are intercepted back into the preview modal. */}
@@ -100,7 +106,7 @@ export function BookActions({ book, context, onDeleted, className }: ActionsProp
       <CopyLinkButton book={book} target={context} />
       {authenticated && (
         <>
-          <a href={`/books/${book.id}/edit`} className={buttonVariants({ variant: "ghost" })}>
+          <a href={editHref(book.id, editFrom)} className={buttonVariants({ variant: "ghost" })}>
             <Pencil aria-hidden="true" /> Edit
           </a>
           <DeleteBookButton book={book} onDeleted={onDeleted} />
