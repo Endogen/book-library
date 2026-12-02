@@ -1,0 +1,211 @@
+"""Export: one .codex ZIP, identical format for the whole collection and for selections."""
+
+import json
+import re
+import zipfile
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from tests.helpers import create_book
+from tests.transfer_support import (
+    API,
+    book_lines,
+    build_rich_library,
+    export_all,
+    manifest_of,
+    open_archive,
+    sha256,
+)
+
+BOOK_FIELDS = {
+    "id", "title", "subtitle", "authors", "barcode", "isbn10", "publisher", "published_date",
+    "language", "page_count", "summary", "series_name", "series_index", "edition", "binding",
+    "rarity", "rating", "cover_image", "spine_image", "spine_color", "dimensions", "tags",
+    "categories", "condition", "buy_price", "buy_currency", "buy_date", "bought_at", "is_signed",
+    "is_first_edition", "read_status", "started_date", "read_date", "location", "lent_to", "notes",
+    "live_price", "live_currency", "live_availability", "live_source", "live_url",
+    "live_checked_at", "metadata_source", "created_at", "updated_at", "price_history", "files",
+}  # fmt: skip
+
+
+async def test_export_requires_login(anonymous: httpx.AsyncClient) -> None:
+    assert (await anonymous.post(f"{API}/export", json={})).status_code == 401
+    assert (await anonymous.get(f"{API}/export")).status_code == 401
+
+
+async def test_whole_export_is_a_single_dated_download(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await build_rich_library(auth, session)
+    response = await auth.post(f"{API}/export", json={})
+    assert response.status_code == 200
+    today = datetime.now(UTC).date().isoformat()
+    disposition = response.headers["content-disposition"]
+    assert disposition.startswith("attachment;")
+    assert f'filename="codex-export-{today}.codex"' in disposition
+    assert int(response.headers["content-length"]) == len(response.content)
+    assert zipfile.is_zipfile(open_archive(response.content).fp)
+
+
+async def test_manifest_describes_the_archive(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await build_rich_library(auth, session)
+    archive = open_archive(await export_all(auth))
+    manifest = manifest_of(archive)
+    assert manifest["format"] == "codex-library"
+    assert manifest["version"] == 1
+    assert manifest["scope"] == "all"
+    assert manifest["include_files"] is True
+    assert manifest["include_images"] is True
+    assert manifest["counts"] == {"books": 7, "images": 2, "files": 3}
+    assert manifest["generator"].startswith("codex-backend/")
+    assert datetime.fromisoformat(manifest["exported_at"]).tzinfo is not None
+    for name, entry in manifest["entries"].items():
+        data = archive.read(name)
+        assert entry == {"sha256": sha256(data), "size": len(data)}, name
+    listed = set(manifest["entries"]) | {"manifest.json"}
+    assert listed == {info.filename for info in archive.infolist()}
+
+
+async def test_books_jsonl_carries_every_field_with_refs(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    library = await build_rich_library(auth, session)
+    archive = open_archive(await export_all(auth))
+    records = {record["id"]: record for record in book_lines(archive)}
+    assert set(records) == {book["id"] for book in library.values()}
+    dune = records[library["Dune"]["id"]]
+    assert set(dune) == BOOK_FIELDS
+    assert dune["title"] == "Dune"
+    assert dune["authors"] == ["Frank Herbert"]
+    assert dune["tags"] == ["scifi"]
+    assert re.fullmatch(r"images/[0-9a-f]{64}", dune["cover_image"])
+    assert f"{dune['cover_image']}.jpg" in archive.namelist()
+    assert len(dune["price_history"]) == 3
+    assert dune["live_price"] == 18.99
+    assert dune["live_availability"] == "used_only"
+    (file_ref,) = dune["files"]
+    assert file_ref["path"] == f"files/{dune['id']}/dune.epub"
+    assert file_ref["kind"] == "epub"
+    assert sha256(archive.read(file_ref["path"])) == file_ref["sha256"]
+
+
+async def test_shared_cover_is_stored_once(auth: httpx.AsyncClient, session: AsyncSession) -> None:
+    library = await build_rich_library(auth, session)
+    archive = open_archive(await export_all(auth))
+    records = {record["id"]: record for record in book_lines(archive)}
+    hobbit = records[library["The Hobbit"]["id"]]["cover_image"]
+    neuromancer = records[library["Neuromancer"]["id"]]["cover_image"]
+    assert hobbit == neuromancer
+    assert sum(name.startswith("images/") for name in archive.namelist()) == 2
+
+
+async def test_selection_export_has_the_same_format(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    library = await build_rich_library(auth, session)
+    ids = [library["Dune"]["id"], library["The Hobbit"]["id"], library["Good Omens"]["id"]]
+    whole = open_archive(await export_all(auth))
+    selected = open_archive(await export_all(auth, ids=ids))
+    manifest = manifest_of(selected)
+    assert manifest["scope"] == "selection"
+    assert manifest["counts"] == {"books": 3, "images": 2, "files": 3}
+    assert {r["id"] for r in book_lines(selected)} == set(ids)
+    shared = [n for n in selected.namelist() if n.startswith(("images/", "files/"))]
+    assert all(whole.read(name) == selected.read(name) for name in shared)
+    assert set(manifest) == set(manifest_of(whole))
+    assert "provider_settings.json" in whole.namelist()
+    assert "provider_settings.json" not in selected.namelist()
+    assert "settings.json" not in selected.namelist()
+    whole_record = next(r for r in book_lines(whole) if r["id"] == ids[0])
+    selected_record = next(r for r in book_lines(selected) if r["id"] == ids[0])
+    assert whole_record == selected_record
+
+
+async def test_get_export_with_ids_matches_post(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    library = await build_rich_library(auth, session)
+    ids = [library["Dune"]["id"], library["Neuromancer"]["id"]]
+    response = await auth.get(f"{API}/export", params={"ids": ",".join(ids)})
+    assert response.status_code == 200
+    assert {r["id"] for r in book_lines(open_archive(response.content))} == set(ids)
+    whole = await auth.get(f"{API}/export")
+    assert manifest_of(open_archive(whole.content))["counts"]["books"] == 7
+
+
+@pytest.mark.parametrize("ids", ["", "not-a-uuid", "a,b"])
+async def test_get_export_rejects_bad_ids(auth: httpx.AsyncClient, ids: str) -> None:
+    response = await auth.get(f"{API}/export", params={"ids": ids})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+async def test_unknown_ids_are_reported(auth: httpx.AsyncClient) -> None:
+    book = await create_book(auth, title="Real")
+    ghost = "00000000-0000-4000-8000-000000000001"
+    response = await auth.post(f"{API}/export", json={"ids": [book["id"], ghost]})
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["code"] == "book_not_found"
+    assert error["details"]["missing_ids"] == [ghost]
+
+
+async def test_post_export_rejects_unknown_fields_and_empty_selection(
+    auth: httpx.AsyncClient,
+) -> None:
+    assert (await auth.post(f"{API}/export", json={"ids": []})).status_code == 422
+    assert (await auth.post(f"{API}/export", json={"nonsense": 1})).status_code == 422
+
+
+async def test_include_flags_drop_binary_entries(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await build_rich_library(auth, session)
+    archive = open_archive(await export_all(auth, include_files=False, include_images=False))
+    names = archive.namelist()
+    assert not [n for n in names if n.startswith(("files/", "images/"))]
+    manifest = manifest_of(archive)
+    assert manifest["include_files"] is False
+    assert manifest["include_images"] is False
+    assert manifest["counts"] == {"books": 7, "images": 0, "files": 0}
+    assert all(r["files"] == [] and r["cover_image"] is None for r in book_lines(archive))
+
+
+async def test_export_is_deterministic(auth: httpx.AsyncClient, session: AsyncSession) -> None:
+    await build_rich_library(auth, session)
+    first = open_archive(await export_all(auth))
+    second = open_archive(await export_all(auth))
+    assert first.read("books.jsonl") == second.read("books.jsonl")
+    assert first.namelist() == second.namelist()
+    lines = first.read("books.jsonl").decode().splitlines()
+    assert len(lines) == 7
+    assert all(json.loads(line) for line in lines)
+    ids = [json.loads(line)["id"] for line in lines]
+    created = [json.loads(line)["created_at"] for line in lines]
+    assert created == sorted(created)
+    assert len(set(ids)) == 7
+
+
+async def test_empty_library_exports_an_empty_archive(auth: httpx.AsyncClient) -> None:
+    archive = open_archive(await export_all(auth))
+    assert manifest_of(archive)["counts"] == {"books": 0, "images": 0, "files": 0}
+    assert archive.read("books.jsonl") == b""
+
+
+async def test_pdf_and_epub_are_stored_not_recompressed(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await build_rich_library(auth, session)
+    archive = open_archive(await export_all(auth))
+    compression = {
+        info.filename.rsplit(".", 1)[-1]: info.compress_type for info in archive.infolist()
+    }
+    assert compression["pdf"] == zipfile.ZIP_STORED
+    assert compression["epub"] == zipfile.ZIP_STORED
+    assert compression["txt"] == zipfile.ZIP_DEFLATED
+    assert compression["jsonl"] == zipfile.ZIP_DEFLATED

@@ -1,0 +1,55 @@
+"""Request / response models of the import and export endpoints (ARCHITECTURE.md section 5)."""
+
+import uuid
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Strategy(StrEnum):
+    skip = "skip"  # books that already exist are left untouched
+    update = "update"  # books that already exist receive the non-empty fields of the import
+
+
+class ExportRequest(BaseModel):
+    """``ids`` omitted = whole collection (which also carries the settings)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=10000)
+    include_files: bool = True
+    include_images: bool = True
+
+
+class ImportConflict(BaseModel):
+    title: str
+    reason: str
+    existing_id: uuid.UUID | None = None
+
+
+class LineIssue(BaseModel):
+    """Problem with one record; ``line`` is the 1-based line of the source file."""
+
+    line: int
+    message: str
+
+
+class ItemPreview(BaseModel):
+    line: int
+    title: str
+    authors: list[str]
+    barcode: str | None
+    action: Literal["import", "update", "skip"]
+
+
+class ImportResult(BaseModel):
+    imported: int = 0
+    skipped: int = 0
+    updated: int = 0
+    conflicts: list[ImportConflict] = []
+    errors: list[LineIssue] = []  # records that were rejected and skipped
+    warnings: list[LineIssue] = []  # records that were imported with a caveat
+    dry_run: bool = False
+    items_preview: list[ItemPreview] | None = None  # dry runs only (first 500 records)
+    settings_imported: dict[str, int] | None = None
