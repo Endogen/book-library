@@ -27,6 +27,7 @@ TABLES = (
     "provider_settings",
     "app_settings",
     "api_tokens",
+    "dashboards",
 )
 
 

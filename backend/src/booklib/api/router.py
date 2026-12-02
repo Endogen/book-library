@@ -11,10 +11,12 @@ from booklib.api import (
     analytics,
     auth,
     books,
+    dashboards,
     facets,
     files,
     health,
     images,
+    lookup,
     providers,
     settings,
     tokens,
@@ -24,6 +26,7 @@ from booklib.api import (
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(analytics.router)
+api_router.include_router(dashboards.router)
 api_router.include_router(auth.router)
 api_router.include_router(tokens.router)
 api_router.include_router(settings.router)
@@ -32,4 +35,5 @@ api_router.include_router(images.router)
 api_router.include_router(files.router)
 api_router.include_router(facets.router)
 api_router.include_router(providers.router)
+api_router.include_router(lookup.router)
 api_router.include_router(transfer.router)
