@@ -2,17 +2,24 @@
  * Standalone mock of the Codex backend (`npm run mock`), serving the /api/v1 contract
  * from fixtures/ so the real UI runs end to end without the real backend.
  *
- *   PORT=8000 MOCK_PASSWORD=codex MOCK_SETUP=1 MOCK_LATENCY_MS=150 npm run mock
+ *   PORT=8000 MOCK_PASSWORD=codex MOCK_SETUP=1 MOCK_LATENCY_MS=150 MOCK_BOOKS=2000 npm run mock
  *   BOOKLIB_BACKEND_URL=http://127.0.0.1:8000 npm run dev
  *
  * Node >= 22.6 runs TypeScript directly, hence the explicit .ts import extensions.
  */
 import { createServer, type IncomingMessage } from "node:http"
 import { createMockApi, type MockResponse } from "../fixtures/mock-api.ts"
+import { generateBooks } from "../fixtures/generate.ts"
 
 const port = Number(process.env.PORT ?? 8000)
 const latency = Number(process.env.MOCK_LATENCY_MS ?? 0)
-const api = createMockApi({ password: process.env.MOCK_PASSWORD ?? "codex", setupRequired: process.env.MOCK_SETUP === "1" })
+// MOCK_BOOKS=2000 serves a generated library of that size (fixture books first) to exercise the views at scale.
+const generated = Number(process.env.MOCK_BOOKS ?? 0)
+const api = createMockApi({
+  password: process.env.MOCK_PASSWORD ?? "codex",
+  setupRequired: process.env.MOCK_SETUP === "1",
+  books: generated > 0 ? generateBooks(generated) : undefined,
+})
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
