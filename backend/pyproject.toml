@@ -1,0 +1,8 @@
+[project]
+name = "booklib-backend"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "pgserver>=0.1.4",
+]
