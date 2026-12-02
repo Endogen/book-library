@@ -107,3 +107,20 @@ async def test_published_year_and_decade_fill_gaps(
     years = await query(auth, measures=["books"], dimensions=["published_year"])
     assert labels(years, "published_year")[0] == "1983"
     assert len(years["rows"]) == 17 + 1  # 1983..1999 inclusive, plus Unknown
+
+
+async def test_an_ancient_outlier_does_not_zero_fill_two_thousand_years(
+    auth: httpx.AsyncClient, library: dict[str, dict[str, Any]]
+) -> None:
+    for title, date in {"A1": "0180", "A2": "1999", "A4": "1985"}.items():
+        response = await auth.patch(
+            f"/api/v1/books/{library[title]['id']}", json={"published_date": date}
+        )
+        assert response.status_code == 200, response.text
+    decades = await query(auth, measures=["books"], dimensions=["published_decade"])
+    assert by(decades, "published_decade", "books") == {
+        "180s": 1,
+        "1980s": 1,
+        "1990s": 1,
+        "Unknown": 1,
+    }  # only observed decades: the span is too wide to fill sensibly

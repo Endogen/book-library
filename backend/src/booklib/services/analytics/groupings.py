@@ -18,6 +18,7 @@ from booklib.services.analytics.temporal import Window
 
 UNKNOWN = "Unknown"
 MAX_DOMAIN = 1000
+MAX_SERIES_DOMAIN = 120  # one 'Meditations' (AD 180) must not turn a decade chart into 180 bars
 Source = Callable[[], ColumnElement]
 
 
@@ -36,9 +37,9 @@ def clean_text(column: ColumnElement) -> ColumnElement:
     return func.nullif(func.btrim(column), "")
 
 
-def _range(first: int, last: int, step: int = 1) -> list[int] | None:
+def _range(first: int, last: int, step: int = 1, limit: int = MAX_DOMAIN) -> list[int] | None:
     values = list(range(first, last + 1, step))
-    return values if len(values) <= MAX_DOMAIN else None
+    return values if len(values) <= limit else None
 
 
 class Grouping:
@@ -211,4 +212,4 @@ class IntegerSeries(Grouping):
     def domain(self, observed: list[Any], plan: DimPlan) -> list[Any] | None:
         if not observed:
             return None
-        return _range(int(min(observed)), int(max(observed)), self.step)
+        return _range(int(min(observed)), int(max(observed)), self.step, MAX_SERIES_DOMAIN)

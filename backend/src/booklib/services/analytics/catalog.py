@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     ColumnElement,
     Date,
     Numeric,
@@ -299,7 +300,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
         label="Digital files",
         unit="files",
         format="integer",
-        build=lambda: func.coalesce(func.sum(_FILES), 0),
+        build=lambda: cast(func.coalesce(func.sum(_FILES), 0), BigInteger),
         requires=("file_counts",),
         description="Number of attached digital copies",
     ),
