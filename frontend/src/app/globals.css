@@ -372,10 +372,25 @@
   ::-webkit-scrollbar-track {
     background: transparent;
   }
+  /* Settings > Appearance: `data-motion` overrides the system preference in both directions. */
+  html[data-motion="reduce"] *,
+  html[data-motion="reduce"] *::before,
+  html[data-motion="reduce"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Settings > Appearance: compact density tightens the whole rem scale, only where a precise pointer exists (touch keeps 44px targets). */
+  @media (pointer: fine) {
+    html[data-density="compact"] {
+      font-size: 93.75%;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    html:not([data-motion="full"]) *,
+    html:not([data-motion="full"]) *::before,
+    html:not([data-motion="full"]) *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;

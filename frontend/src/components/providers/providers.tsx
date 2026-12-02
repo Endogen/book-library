@@ -1,12 +1,12 @@
 "use client"
 
-import { MotionConfig } from "motion/react"
 import { ThemeProvider } from "next-themes"
 import { useEffect, type ReactNode } from "react"
 import { CommandPaletteProvider } from "@/components/shell/command-palette"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthUiProvider } from "@/features/auth/auth-ui"
+import { AppearanceRoot } from "@/features/settings/appearance/appearance-root"
 import { QueryProvider } from "./query-provider"
 
 /** Marks <html data-hydrated> once React owns the page: e2e tests (and any "is it interactive yet" check) wait for it. */
@@ -21,7 +21,7 @@ function HydrationFlag() {
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <MotionConfig reducedMotion="user">
+      <AppearanceRoot>
         <HydrationFlag />
         <QueryProvider>
           <TooltipProvider delay={250}>
@@ -31,7 +31,7 @@ export function Providers({ children }: { children: ReactNode }) {
             </AuthUiProvider>
           </TooltipProvider>
         </QueryProvider>
-      </MotionConfig>
+      </AppearanceRoot>
     </ThemeProvider>
   )
 }

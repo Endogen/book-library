@@ -20,22 +20,29 @@ export interface ImportSummary {
   settingsNote: string | null
 }
 
-function headlineFor(r: ImportResult): string {
-  const rejected = r.errors.length
-  const changed = r.imported + r.updated
-  if (changed === 0 && rejected > 0) return `Nothing could be imported: ${pluralize(rejected, "record")} ${rejected === 1 ? "was" : "were"} rejected.`
-  if (changed === 0) return `Nothing new: ${r.skipped === 1 ? "the book is" : `all ${pluralize(r.skipped, "book")} are`} already in the library.`
-  const parts: string[] = []
-  if (r.dry_run) {
-    parts.push(`add ${pluralize(r.imported, "book")}`)
-    if (r.updated) parts.push(`update ${r.updated}`)
-    if (r.skipped) parts.push(`skip ${r.skipped}`)
-    return `This would ${join(parts)}.`
-  }
+function conditionalHeadline(r: ImportResult): string {
+  const parts = [`add ${pluralize(r.imported, "book")}`]
+  if (r.updated) parts.push(`update ${r.updated}`)
+  if (r.skipped) parts.push(`skip ${r.skipped}`)
+  return `This would ${join(parts)}.`
+}
+
+function pastHeadline(r: ImportResult): string {
   const done = [`Imported ${pluralize(r.imported, "book")}`]
   if (r.updated) done.push(`updated ${r.updated}`)
   if (r.skipped) done.push(`skipped ${r.skipped}`)
   return `${join(done)}.`
+}
+
+function nothingChangedHeadline(r: ImportResult): string {
+  const rejected = r.errors.length
+  if (rejected > 0) return `Nothing could be imported: ${pluralize(rejected, "record")} ${rejected === 1 ? "was" : "were"} rejected.`
+  return `Nothing new: ${r.skipped === 1 ? "the book is" : `all ${pluralize(r.skipped, "book")} are`} already in the library.`
+}
+
+function headlineFor(r: ImportResult): string {
+  if (r.imported + r.updated === 0) return nothingChangedHeadline(r)
+  return r.dry_run ? conditionalHeadline(r) : pastHeadline(r)
 }
 
 /** "a, b and c" */

@@ -53,30 +53,25 @@ export type FlowAction =
 
 const stale = (s: FlowState): FlowState => ({ ...s, phase: s.file ? "ready" : "idle", preview: null, result: null, progress: null, error: null })
 
+type Handlers = { [K in FlowAction["type"]]: (state: FlowState, action: Extract<FlowAction, { type: K }>) => FlowState }
+
+const HANDLERS: Handlers = {
+  pick: (s, a) => ({ ...stale({ ...s, file: a.file }), fileError: null, warning: a.warning ?? null }),
+  reject: (s, a) => ({ ...s, fileError: a.reason }),
+  option: (s, a) => ({ ...stale({ ...s, options: { ...s.options, ...a.patch } }), warning: s.warning }),
+  "preview-start": (s) => ({ ...s, phase: "previewing", error: null, progress: null }),
+  "preview-ok": (s, a) => ({ ...s, phase: "previewed", preview: a.result, progress: null, error: null }),
+  "import-start": (s) => ({ ...s, phase: "importing", error: null, progress: null }),
+  "import-ok": (s, a) => ({ ...s, phase: "done", result: a.result, progress: null }),
+  progress: (s, a) => ({ ...s, progress: a.progress }),
+  // A failed import returns to the preview it came from; a failed dry run to the file picker.
+  fail: (s, a) => ({ ...s, phase: s.preview ? "previewed" : "ready", progress: null, error: a.error }),
+  reset: (s) => ({ ...initialFlow, options: s.options }),
+}
+
 export function reduceFlow(state: FlowState, action: FlowAction): FlowState {
-  switch (action.type) {
-    case "pick":
-      return { ...stale({ ...state, file: action.file }), fileError: null, warning: action.warning ?? null }
-    case "reject":
-      return { ...state, fileError: action.reason }
-    case "option":
-      return { ...stale({ ...state, options: { ...state.options, ...action.patch } }), warning: state.warning }
-    case "preview-start":
-      return { ...state, phase: "previewing", error: null, progress: null }
-    case "preview-ok":
-      return { ...state, phase: "previewed", preview: action.result, progress: null, error: null }
-    case "import-start":
-      return { ...state, phase: "importing", error: null, progress: null }
-    case "import-ok":
-      return { ...state, phase: "done", result: action.result, progress: null }
-    case "progress":
-      return { ...state, progress: action.progress }
-    case "fail":
-      // A failed import returns to the preview it came from; a failed dry run to the file picker.
-      return { ...state, phase: state.preview ? "previewed" : "ready", progress: null, error: action.error }
-    case "reset":
-      return { ...initialFlow, options: state.options }
-  }
+  const handler = HANDLERS[action.type] as (s: FlowState, a: FlowAction) => FlowState
+  return handler(state, action)
 }
 
 export const canPreview = (s: FlowState) => s.file !== null && (s.phase === "ready" || s.phase === "previewed")
