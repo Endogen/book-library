@@ -11,8 +11,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "mock": "node mock-server/server.ts",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "mock": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON mock-server/server.ts",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "dev:mock": "node scripts/dev-mock.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
