@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     password_time_cost: int = Field(default=3, ge=1)
     password_memory_kib: int = Field(default=65536, ge=8)
     thumbnail_cache_mb: int = Field(default=64, ge=1)
+    provider_timeout_s: float = Field(default=8.0, gt=0)  # per provider, lookup + live price
+    price_refresh_hours: float = Field(default=0, ge=0)  # 0 = background price refresh off
 
     @field_validator("database_url")
     @classmethod

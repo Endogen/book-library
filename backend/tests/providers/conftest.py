@@ -1,0 +1,39 @@
+"""Provider tests run the real providers against a fake web (no network)."""
+
+from collections.abc import AsyncIterator
+
+import pytest
+from fastapi import FastAPI
+
+from booklib.providers.builtin import build_builtin_registry
+from booklib.providers.http import ProviderHttp
+from booklib.services.remote_fetch import RemoteFetcher
+from tests.providers.support import FakeWeb
+
+PUBLIC_IP = "93.184.216.34"
+
+
+async def public_resolver(host: str) -> list[str]:
+    return [PUBLIC_IP]
+
+
+@pytest.fixture
+def web() -> FakeWeb:
+    return FakeWeb()
+
+
+@pytest.fixture
+def provider_http(web: FakeWeb) -> ProviderHttp:
+    return ProviderHttp(transport=web.transport, sleep=web.sleep, min_interval_scale=0)
+
+
+@pytest.fixture(autouse=True)
+async def builtin_providers(
+    app: FastAPI, web: FakeWeb, provider_http: ProviderHttp
+) -> AsyncIterator[None]:
+    """Swap the app's registry and cover fetcher for ones wired to the fake web."""
+    app.state.provider_registry = build_builtin_registry(provider_http)
+    app.state.provider_http = provider_http
+    app.state.remote_fetcher = RemoteFetcher(resolver=public_resolver, transport=web.transport)
+    yield
+    await provider_http.aclose()

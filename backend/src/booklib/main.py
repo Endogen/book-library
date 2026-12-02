@@ -12,8 +12,11 @@ from booklib.api.errors import register_error_handlers
 from booklib.api.router import api_router
 from booklib.config import Settings
 from booklib.db import make_engine, make_session_factory
-from booklib.providers.registry import ProviderRegistry, default_registry
+from booklib.providers.builtin import build_builtin_registry
+from booklib.providers.http import ProviderHttp
+from booklib.providers.registry import ProviderRegistry
 from booklib.services.bootstrap import bootstrap
+from booklib.services.live_prices import price_refresh_task
 from booklib.services.remote_fetch import RemoteFetcher
 from booklib.services.thumbnail_cache import ThumbnailCache
 
@@ -24,11 +27,16 @@ def create_app(
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
+    provider_http = ProviderHttp()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.auth = await bootstrap(session_factory, settings)
-        yield
+        async with price_refresh_task(
+            session_factory, lambda: app.state.provider_registry, settings
+        ):
+            yield
+        await provider_http.aclose()
         await engine.dispose()
 
     app = FastAPI(
@@ -42,7 +50,8 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
-    app.state.provider_registry = registry or default_registry
+    app.state.provider_http = provider_http
+    app.state.provider_registry = registry or build_builtin_registry(provider_http)
     app.state.remote_fetcher = RemoteFetcher()
     app.state.thumbnail_cache = ThumbnailCache(settings.thumbnail_cache_mb * 1024 * 1024)
     app.add_middleware(
