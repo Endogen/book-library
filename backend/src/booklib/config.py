@@ -40,13 +40,20 @@ class Settings(BaseSettings):
     thumbnail_cache_mb: int = Field(default=64, ge=1)
     provider_timeout_s: float = Field(default=8.0, gt=0)  # per provider, lookup + live price
     price_refresh_hours: float = Field(default=0, ge=0)  # 0 = background price refresh off
+    # MCP server (docs/MCP.md): bearer tokens, generous per-token rate limit, request size guard
+    mcp_require_token: bool = True  # False = read tools also work without a token
+    mcp_rate_limit_per_min: int = Field(default=600, ge=0)  # per token, 0 = unlimited
+    mcp_max_request_kb: int = Field(default=2048, ge=16)
+    mcp_token: SecretStr | None = None  # stdio only: validated at start when set
+    public_url: str | None = None  # absolute origin used in signed export links
+    export_link_ttl_s: int = Field(default=600, ge=30)
 
     @field_validator("database_url")
     @classmethod
     def _asyncpg(cls, value: str) -> str:
         return to_asyncpg_url(value)
 
-    @field_validator("admin_password", "secret_key", mode="before")
+    @field_validator("admin_password", "secret_key", "mcp_token", "public_url", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         """docker-compose passes empty strings for unset variables."""
