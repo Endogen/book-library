@@ -133,14 +133,20 @@ export interface Paging {
   offset: number
 }
 
+/** Adds `value` under `key` unless it is empty (empty list, undefined, false, ""). */
+function put(query: QueryParams, key: string, value: QueryParams[string] | readonly string[]) {
+  const empty = value === undefined || value === false || value === "" || (Array.isArray(value) && value.length === 0)
+  if (!empty) query[key] = value as QueryParams[string]
+}
+
 /** Query for `GET /books` (and the analytics drill-down, which shares the contract). */
 export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
   const query: QueryParams = {}
-  if (filters.q) query.q = filters.q
-  for (const key of MULTI_KEYS) if (filters[key].length) query[key] = filters[key]
-  for (const key of FLAG_FIELDS) if (filters[key]) query[key] = true
-  for (const key of NUMBER_FIELDS) if (filters[key] !== undefined) query[key] = filters[key]
-  for (const key of DATE_FIELDS) if (filters[key]) query[key] = filters[key]
+  put(query, "q", filters.q)
+  for (const key of MULTI_KEYS) put(query, key, filters[key])
+  for (const key of FLAG_FIELDS) put(query, key, filters[key])
+  for (const key of NUMBER_FIELDS) put(query, key, filters[key])
+  for (const key of DATE_FIELDS) put(query, key, filters[key])
   query.sort = filters.sort ?? DEFAULT_SORT
   query.limit = paging.limit
   query.offset = paging.offset
@@ -183,19 +189,26 @@ export function humanize(value: string): string {
 
 const ENUM_FIELDS: readonly MultiField[] = ["rarity", "condition", "read_status", "binding"]
 
+function multiChips(filters: BookFilters): FilterChip[] {
+  return MULTI_KEYS.flatMap((key) =>
+    filters[key].map((value) => ({
+      key,
+      value,
+      label: `${MULTI_LABELS[key]}: ${ENUM_FIELDS.includes(key) ? humanize(value) : value}`,
+    })),
+  )
+}
+
+function scalarChips(filters: BookFilters): FilterChip[] {
+  const numbers = NUMBER_FIELDS.filter((k) => filters[k] !== undefined).map((key) => ({ key, label: `${NUMBER_LABELS[key]} ${filters[key]}` }))
+  const flags = FLAG_FIELDS.filter((k) => filters[k]).map((key) => ({ key, label: FLAG_LABELS[key] }))
+  const dates = DATE_FIELDS.filter((k) => filters[k]).map((key) => ({ key, label: `${DATE_LABELS[key]} ${filters[key]}` }))
+  return [...numbers, ...flags, ...dates]
+}
+
 export function activeChips(filters: BookFilters): FilterChip[] {
-  const chips: FilterChip[] = []
-  if (filters.q) chips.push({ key: "q", label: `“${filters.q}”` })
-  for (const key of MULTI_KEYS) {
-    for (const value of filters[key]) {
-      const shown = ENUM_FIELDS.includes(key) ? humanize(value) : value
-      chips.push({ key, value, label: `${MULTI_LABELS[key]}: ${shown}` })
-    }
-  }
-  for (const key of NUMBER_FIELDS) if (filters[key] !== undefined) chips.push({ key, label: `${NUMBER_LABELS[key]} ${filters[key]}` })
-  for (const key of FLAG_FIELDS) if (filters[key]) chips.push({ key, label: FLAG_LABELS[key] })
-  for (const key of DATE_FIELDS) if (filters[key]) chips.push({ key, label: `${DATE_LABELS[key]} ${filters[key]}` })
-  return chips
+  const text: FilterChip[] = filters.q ? [{ key: "q", label: `“${filters.q}”` }] : []
+  return [...text, ...multiChips(filters), ...scalarChips(filters)]
 }
 
 export const countActive = (filters: BookFilters): number => activeChips(filters).length
