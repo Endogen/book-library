@@ -7,7 +7,7 @@ const MAX_SPINE_WIDTH = 96
 /** Space above the tallest book: room for the brass plate and the peek card. */
 export const HEADROOM = 84
 /** The shelf board's front face, below the books. */
-export const BOARD = 26
+export const BOARD = 36
 const GAP = 2
 const WALL = 18
 const LEAN_DEGREES = 7
@@ -145,4 +145,13 @@ export function neighbourShift(index: number, active: number | null): number {
   if (distance > NUDGE_REACH) return 0
   const strength = (NUDGE_REACH + 1 - distance) / NUDGE_REACH
   return Math.sign(index - active) * Math.round(NUDGE_PX * strength)
+}
+
+/** How far a pulled-out book swings to the right (its cover comes into view). */
+const REVEAL = 0.5
+
+/** Horizontal correction (px, <= 0) that keeps a pulled-out book's cover inside the cabinet at the right end of a shelf. */
+export function pullOutShift(item: Pick<ShelfItem, "x" | "width" | "depth">, rowWidth: number, inset: number): number {
+  const overflow = item.x + item.width + item.depth * REVEAL - (rowWidth - inset)
+  return overflow > 0 ? -Math.round(overflow) : 0
 }

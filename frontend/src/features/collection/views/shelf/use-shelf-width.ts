@@ -1,0 +1,35 @@
+"use client"
+
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
+
+/**
+ * Width and page offset of the element the shelf lives in. `width` is null until measured so
+ * the server never renders a shelf for the wrong viewport (phones would flash a desktop layout).
+ */
+export function useShelfBox() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [box, setBox] = useState<{ width: number; top: number } | null>(null)
+
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const width = Math.round(el.clientWidth)
+    const top = Math.round(el.getBoundingClientRect().top + window.scrollY)
+    setBox((cur) => (cur && cur.width === width && Math.abs(cur.top - top) < 2 ? cur : { width, top }))
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    window.addEventListener("resize", measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [measure])
+
+  return { ref, box }
+}

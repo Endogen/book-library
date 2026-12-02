@@ -1,0 +1,301 @@
+/*
+ * The bookcase. Walnut boards and walls, a forest-green cloth back panel, brass plates.
+ * Light theme = daylight in the study; .dark = the reading room at night, one lamp lit
+ * at the top left. Everything here is decoration: the interactive parts are real buttons.
+ */
+.cx-shelf {
+  --wood-hi: #c29a62;
+  --wood: #94693a;
+  --wood-lo: #67451f;
+  --wood-dk: #3b2713;
+  --back-hi: #2f5440;
+  --back-lo: #1b3427;
+  --back-ink: rgb(8 20 14 / 0.55);
+  --glow: rgb(255 226 160 / 0.1);
+  --brass-hi: #f1dc9c;
+  --brass-mid: #c7a24d;
+  --brass-lo: #876820;
+  --cabinet-shadow: 0 30px 40px -28px rgb(var(--shadow-rgb) / 0.55), 0 2px 0 rgb(var(--shadow-rgb) / 0.2);
+  position: relative;
+  isolation: isolate;
+  box-shadow: var(--cabinet-shadow);
+  background: var(--wood-dk);
+}
+.dark .cx-shelf {
+  --wood-hi: #8a6439;
+  --wood: #5f4224;
+  --wood-lo: #3d2a15;
+  --wood-dk: #21160a;
+  --back-hi: #17291f;
+  --back-lo: #0a1410;
+  --back-ink: rgb(0 0 0 / 0.7);
+  --glow: rgb(255 196 110 / 0.2);
+  --brass-hi: #e6cf8b;
+  --brass-mid: #b8943f;
+  --brass-lo: #725616;
+}
+
+/* ------------------------------------------------------------------ bay */
+.cx-bay {
+  position: relative;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+.cx-back {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, var(--back-ink) 0, transparent 76px),
+    var(--texture-cloth),
+    linear-gradient(180deg, var(--back-hi), var(--back-lo));
+  box-shadow: inset 0 0 40px rgb(0 0 0 / 0.35);
+}
+.cx-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(520px 340px at 12% -10%, var(--glow), transparent 70%);
+  mix-blend-mode: screen;
+  z-index: 400;
+}
+.cx-wall {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 9px),
+    linear-gradient(90deg, var(--wood-lo), var(--wood) 55%, var(--wood-lo));
+  z-index: 410;
+}
+.cx-wall-l {
+  left: 0;
+  box-shadow: inset -1px 0 0 rgb(0 0 0 / 0.45), 5px 0 14px -2px rgb(0 0 0 / 0.55);
+}
+.cx-wall-r {
+  right: 0;
+  box-shadow: inset 1px 0 0 rgb(0 0 0 / 0.45), -5px 0 14px -2px rgb(0 0 0 / 0.55);
+}
+
+/* ---------------------------------------------------------------- board */
+.cx-board {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 36px;
+  z-index: 1;
+}
+/* the top face of the board seen in perspective, books stand on it */
+.cx-board-top {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 11px),
+    linear-gradient(180deg, var(--wood-dk), var(--wood-lo) 70%, var(--wood));
+  box-shadow: inset 0 8px 8px -4px rgb(0 0 0 / 0.5);
+}
+.cx-board-front {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 2px, transparent 2px 37px),
+    linear-gradient(180deg, var(--wood-hi), var(--wood) 45%, var(--wood-lo));
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.4), 0 6px 10px -2px rgb(0 0 0 / 0.55);
+  z-index: 2;
+}
+.cx-board-front::after {
+  /* brass edge strip along the lip */
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi) 20%, var(--brass-mid) 55%, var(--brass-lo));
+  opacity: 0.8;
+}
+
+/* ---------------------------------------------------------------- books */
+.cx-books {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 27px;
+  height: 0;
+  z-index: 2;
+}
+.cx-books::after {
+  /* ambient occlusion where the spines meet the board */
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -6px;
+  height: 22px;
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.5), transparent);
+  pointer-events: none;
+  z-index: 399;
+}
+.cx-book {
+  position: absolute;
+  bottom: 0;
+  outline: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cx-book::before {
+  /* the shadow a spine throws on the back panel */
+  content: "";
+  position: absolute;
+  top: 8%;
+  bottom: 0;
+  left: 100%;
+  width: 16px;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.38), transparent);
+  pointer-events: none;
+}
+.cx-box {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+.cx-face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.cx-top {
+  /* the head of the text block: cover boards in cloth, paper between */
+  background: linear-gradient(90deg, var(--cloth) 0 9%, #efe3c4 9% 91%, var(--cloth) 91% 100%);
+  box-shadow: inset 0 0 8px rgb(80 50 10 / 0.35);
+}
+.cx-top::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgb(120 90 40 / 0.18) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+.cx-cover-face {
+  background: var(--cloth);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.cx-cover-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.5), transparent 16%, transparent 80%, rgb(255 255 255 / 0.12));
+  pointer-events: none;
+}
+
+.cx-book:focus-visible .cx-focus,
+.cx-book[data-selected="true"] .cx-focus {
+  opacity: 1;
+}
+.cx-focus {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--ring);
+  box-shadow: 0 0 0 1px var(--background);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.cx-book[data-selected="true"] .cx-focus {
+  border-color: var(--brass);
+}
+
+/* ---------------------------------------------------------------- plate */
+.cx-plate {
+  --c: 6px;
+  position: absolute;
+  bottom: 3px;
+  z-index: 420;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 16px;
+  padding: 0 14px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #2a1e08;
+  text-shadow: 0 1px 0 rgb(255 240 190 / 0.7);
+  background:
+    linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 38%, transparent 56%),
+    linear-gradient(180deg, var(--brass-hi), var(--brass-mid) 55%, var(--brass-lo));
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%);
+  max-width: calc(100% - 28px);
+}
+.cx-plate-count {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+}
+.cx-plate::before,
+.cx-plate::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #6e5415);
+  flex: none;
+}
+.cx-plate::before {
+  margin-left: -6px;
+}
+.cx-plate::after {
+  margin-right: -6px;
+}
+
+/* ------------------------------------------------------------- bookend */
+.cx-bookend {
+  position: absolute;
+  bottom: 0;
+  z-index: 3;
+  width: 7px;
+  background: linear-gradient(90deg, var(--brass-hi), var(--brass-mid) 40%, var(--brass-lo));
+  box-shadow: 3px 0 6px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  clip-path: polygon(0 3%, 100% 0, 100% 100%, 0 100%);
+}
+.cx-bookend::after {
+  content: "";
+  position: absolute;
+  left: -20px;
+  bottom: 0;
+  width: 28px;
+  height: 4px;
+  background: linear-gradient(180deg, var(--brass-hi), var(--brass-lo));
+}
+
+/* ---------------------------------------------------------------- peek */
+@keyframes cx-peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cx-peek {
+  animation: cx-peek-in 0.22s var(--ease-paper) 0.12s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-peek {
+    animation: none;
+  }
+}
