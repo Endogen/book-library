@@ -119,3 +119,21 @@ Short entry per work unit: what, why, how proven. Newest last.
   The eyeballing found one AD-180 book turning the decade chart into 184 columns: integer series are now only gap-filled up to 120 points.
 - **Smoke**: `run_dev.py --port 8021` (8000 and 8011 were taken by other processes): catalog, three queries, insights, health, dashboards,
   goals PUT/GET, stats routes all answered as documented; insights about 60 ms, health about 10 ms on the demo library.
+
+## Metadata providers, lookup, live prices (backend)
+
+### Providers, lookup, import, live prices
+- **What**: six providers (openlibrary, googlebooks, hardcover, dnb, isbndb, amazon with own SigV4) on one `ProviderHttp` (retry/backoff,
+  TTL cache, per-provider spacing, size cap, secret-free errors); `GET /lookup/barcode` (default + fallback, `all` concurrent with 8 s
+  timeouts, `merged` best-of-all with `field_sources`), `GET /lookup/text` (OCR-tolerant confidence ranking), `POST /lookup/candidate/import`,
+  `POST /providers/{key}/test`, `POST /books/{id}/live/refresh`, `refresh_all`, `python -m booklib.refresh_prices`, optional background loop.
+- **Why**: the add-book wizard, the photo flow and MCP all need one place that turns a barcode or a cover photo into a book candidate, and
+  one place that keeps live prices fresh without the UI.
+- **Proof**: `tests/providers/` (about 130 tests, HTTP interface against embedded Postgres, no network): fake web with MockTransport and
+  fixtures; Open Library and DNB fixtures are real captured responses (2026-12-02), Google Books keyless 429 is a real capture, the rest are
+  written to the public API docs. SigV4 matches the AWS documentation example signature. Found on the way: DNB sends decomposed umlauts and
+  C1 non-sorting markers (both normalised); Google Books keyless quota is 0 from shared IPs; Amazon PA-API 5 is deprecated (HTTP 403).
+- **Smoke**: `run_dev.py --port 8765`: `GET /lookup/barcode/9780140449136?provider=all` returned Open Library data (title, author, 671 pages,
+  cover, 8 categories, summary), Google Books failed with its real quota error, DNB answered with no record for that English edition; the
+  German ISBN 9783446234130 returned matching records from Open Library and DNB (with `merged` sources); a real candidate import downloaded the
+  cover through Open Library's redirect to archive.org.
