@@ -1,20 +1,25 @@
 """Use-cases of the backup / migration feature, shared by the REST API, the CLI and MCP."""
 
+import asyncio
 import uuid
 from typing import IO
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.errors import ValidationFailed
+from booklib.exporting import settings_io
 from booklib.exporting.export import ExportOptions, build_archive
+from booklib.exporting.importer import ImportOptions, import_records
+from booklib.exporting.reader import ArchiveLimits, ArchiveReader
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.transfer import ImportResult
 
 
 def parse_id_list(raw: str) -> tuple[uuid.UUID, ...]:
     """``a,b,c`` -> unique UUIDs in order; anything malformed is a 422."""
     parts = [part.strip() for part in raw.split(",") if part.strip()]
     if not parts:
-        raise ValidationFailed("'ids' must list at least one book id", code="validation_error")
+        raise ValidationFailed("'ids' must list at least one book id")
     try:
         return tuple(dict.fromkeys(uuid.UUID(part) for part in parts))
     except ValueError as error:
@@ -27,3 +32,33 @@ async def export_archive(
     """Build the archive in its own session (one consistent snapshot) and return the temp file."""
     async with factory() as session:
         return await build_archive(session, options, registry)
+
+
+def _open_verified(source: IO[bytes], limits: ArchiveLimits) -> ArchiveReader:
+    reader = ArchiveReader(source, limits)
+    try:
+        reader.verify_books()
+    except BaseException:
+        reader.close()
+        raise
+    return reader
+
+
+async def import_archive(
+    session: AsyncSession,
+    source: IO[bytes],
+    options: ImportOptions,
+    limits: ArchiveLimits,
+    registry: ProviderRegistry,
+) -> ImportResult:
+    """Import a ``.codex`` archive. Archive-level damage raises (422), bad records are reported."""
+    reader = await asyncio.to_thread(_open_verified, source, limits)
+    try:
+        result = await import_records(session, reader.records(), reader, options)
+        if options.include_settings:
+            result.settings_imported = await settings_io.import_documents(
+                session, reader, registry, options.strategy, dry_run=options.dry_run
+            )
+        return result
+    finally:
+        reader.close()

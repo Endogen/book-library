@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.exporting.format import DASHBOARDS, PROVIDER_SETTINGS, SETTINGS
 from booklib.models import AppSetting, ProviderSetting
 from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.transfer import Strategy
@@ -180,3 +181,36 @@ def _is_uuid(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _dict_rows(document: Any) -> list[dict[str, Any]]:
+    rows = document if isinstance(document, list) else []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+async def import_documents(
+    session: AsyncSession,
+    reader: Any,
+    registry: ProviderRegistry,
+    strategy: Strategy,
+    *,
+    dry_run: bool,
+) -> dict[str, int]:
+    """Restore the side documents of a whole-collection archive; returns counts per document."""
+    providers = [r for r in _dict_rows(reader.document(PROVIDER_SETTINGS)) if r.get("key")]
+    values = reader.document(SETTINGS)
+    values = values if isinstance(values, dict) else {}
+    dashboards = _dict_rows(reader.document(DASHBOARDS))
+    if dry_run:
+        return {
+            "provider_settings": len(providers),
+            "settings": len(values),
+            "dashboards": len(dashboards),
+        }
+    counts = {
+        "provider_settings": await restore_providers(session, providers, registry, strategy),
+        "settings": await restore_settings(session, values, strategy),
+        "dashboards": await restore_dashboards(session, dashboards, strategy),
+    }
+    await session.commit()
+    return counts

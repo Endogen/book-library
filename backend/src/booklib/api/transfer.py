@@ -2,15 +2,24 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from typing import IO
+from typing import IO, Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Form, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
-from booklib.api.deps import AuthDep, ProviderRegistryDep, SessionFactoryDep
+from booklib.api.deps import (
+    AuthDep,
+    ProviderRegistryDep,
+    SessionDep,
+    SessionFactoryDep,
+    SettingsDep,
+)
 from booklib.api.http import content_disposition
+from booklib.errors import PayloadTooLarge
 from booklib.exporting.export import ExportOptions, download_name
-from booklib.schemas.transfer import ExportRequest
+from booklib.exporting.importer import ImportOptions
+from booklib.exporting.reader import ArchiveLimits
+from booklib.schemas.transfer import ExportRequest, ImportResult, Strategy
 from booklib.services import transfer
 
 router = APIRouter(tags=["transfer"])
@@ -65,3 +74,28 @@ async def export_get(
     return await _download(
         factory, registry, ExportOptions(selected, include_files, include_images)
     )
+
+
+def _ensure_within_limit(file: UploadFile, max_bytes: int) -> None:
+    if file.size is not None and file.size > max_bytes:
+        raise PayloadTooLarge(
+            f"Upload exceeds the limit of {max_bytes // (1024 * 1024)} MB",
+            details={"max_bytes": max_bytes},
+        )
+
+
+@router.post("/import", dependencies=[AuthDep])
+async def import_archive(
+    file: UploadFile,
+    session: SessionDep,
+    settings: SettingsDep,
+    registry: ProviderRegistryDep,
+    dry_run: Annotated[bool, Form()] = False,
+    strategy: Annotated[Strategy, Form()] = Strategy.skip,
+    include_settings: Annotated[bool, Form()] = False,
+) -> ImportResult:
+    """Import a ``.codex`` archive. Idempotent: books already present are skipped or merged."""
+    _ensure_within_limit(file, settings.max_upload_bytes)
+    options = ImportOptions(strategy, dry_run, include_settings)
+    limits = ArchiveLimits.from_settings(settings)
+    return await transfer.import_archive(session, file.file, options, limits, registry)

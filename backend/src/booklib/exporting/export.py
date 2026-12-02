@@ -18,6 +18,7 @@ from booklib import __version__
 from booklib.errors import AppError, NotFoundError
 from booklib.exporting import format as fmt
 from booklib.exporting import settings_io
+from booklib.exporting.records import RECORD_COLUMNS
 from booklib.exporting.writer import ArchiveWriter
 from booklib.models import Book, BookFile, Image, PriceHistory
 from booklib.providers.registry import ProviderRegistry
@@ -36,11 +37,6 @@ _FILE_COLUMNS = (
     BookFile.size_bytes,
     BookFile.sha256,
     BookFile.created_at,
-)
-_RECORD_COLUMNS = tuple(
-    name
-    for name in fmt.BookRecord.model_fields
-    if hasattr(Book, name) and name not in {"cover_image_id", "spine_image_id"}
 )
 
 
@@ -195,7 +191,7 @@ def _book_record(
     plan: BookPlan,
     options: ExportOptions,
 ) -> fmt.BookRecord:
-    values: dict[str, Any] = {name: getattr(book, name) for name in _RECORD_COLUMNS}
+    values: dict[str, Any] = {name: getattr(book, name) for name in RECORD_COLUMNS}
     values["cover_image"] = _image_ref(sides[0], plan, options)
     values["spine_image"] = _image_ref(sides[1], plan, options)
     values["price_history"], values["files"] = related
