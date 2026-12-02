@@ -29,7 +29,7 @@ export function LibraryGrid({ books, width, top, density, activeId, selectedIds,
     count: rows.length,
     estimateSize: () => metrics.rowHeight,
     getItemKey: (i) => rows[i][0].id,
-    overscan: 3,
+    overscan: 2,
     scrollMargin: top,
   })
   useEffect(() => virtualizer.measure(), [metrics.rowHeight, virtualizer])

@@ -26,6 +26,15 @@ describe("catalogue coverage", () => {
     for (const { key } of BOOK_COLUMNS) expect(COLUMN_SPECS[key], key).toBeDefined()
   })
 
+  it("gives every column room for its own heading (uppercase, letter-spaced, plus the sort arrow)", () => {
+    for (const { key, label } of BOOK_COLUMNS) {
+      const spec = COLUMN_SPECS[key]
+      if (spec.fixed) continue
+      const needed = Math.ceil(label.length * 8.6 + 24 + (spec.sort ? 20 : 0))
+      expect(spec.width, `${label} needs ${needed}px`).toBeGreaterThanOrEqual(needed)
+    }
+  })
+
   it("only maps columns to server sort keys the backend knows", () => {
     const sortable = Object.entries(COLUMN_SPECS).filter(([, s]) => s.sort)
     expect(sortable.map(([k]) => k).sort()).toEqual(["authors", "buy_price", "created_at", "page_count", "published_date", "rarity", "rating", "title"])

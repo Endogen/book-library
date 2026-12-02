@@ -63,6 +63,54 @@ test.describe("switching views", () => {
   })
 })
 
+test.describe("scroll memory", () => {
+  test("each view remembers where you were, and a view you have not visited starts at the top", async ({ page, mock }) => {
+    void mock
+    // Big covers and tall rows make the 12 mock books taller than the screen on every device.
+    await page.addInitScript(() => {
+      window.localStorage.setItem("codex.library.density", "l")
+      window.localStorage.setItem("codex.list.config", JSON.stringify({ columns: ["cover", "title", "authors"], widths: {}, density: "spacious" }))
+    })
+    await page.goto("/?view=library")
+    await hydrated(page)
+    await expect(page.locator("[data-poster]").first()).toBeVisible()
+    const scrollY = () => page.evaluate(() => Math.round(window.scrollY))
+    const near = (target: number) => expect.poll(scrollY, { timeout: 5000 }).toBeGreaterThan(target - 40)
+
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await near(400)
+    await chooseView(page, "List")
+    await expect(bookTargets(page, "List").first()).toBeVisible()
+    await expect.poll(scrollY).toBeLessThan(60)
+
+    await page.evaluate(() => window.scrollTo(0, 250))
+    await near(250)
+    await chooseView(page, "Library")
+    await near(400)
+    await expect.poll(scrollY).toBeLessThan(440)
+    await chooseView(page, "List")
+    await near(250)
+    await expect.poll(scrollY).toBeLessThan(290)
+  })
+})
+
+test.describe("the library banner", () => {
+  test("shows the featured book when switched on and goes away when off", async ({ page, mock }) => {
+    void mock
+    await page.goto("/?view=library")
+    await hydrated(page)
+    const banner = page.getByRole("region", { name: "Featured book" })
+    await expect(banner).toHaveCount(0)
+    const toggle = page.getByRole("radiogroup", { name: "Banner" })
+    await toggle.getByRole("radio", { name: "On" }).click()
+    await expect(banner).toBeVisible()
+    // Nothing hovered yet: the banner features the first book of the list.
+    await expect(banner.getByRole("heading", { level: 2 })).toHaveText((await page.locator("[data-poster] .cx-caption-title").first().textContent()) ?? "")
+    await toggle.getByRole("radio", { name: "Off" }).click()
+    await expect(banner).toHaveCount(0)
+  })
+})
+
 test.describe("opening a book", () => {
   for (const view of VIEWS) {
     test(`from the ${view} view`, async ({ page, mock }) => {
@@ -79,6 +127,26 @@ test.describe("opening a book", () => {
       await expect(page).toHaveURL(/[?&]book=/)
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
+    })
+  }
+})
+
+test.describe("touch", () => {
+  for (const view of ["Library", "Shelf"] as const) {
+    test(`in the ${view} view the first tap peeks at a book and the second opens it`, async ({ page, mock, hasTouch }) => {
+      test.skip(!hasTouch, "needs a touch screen")
+      void mock
+      await page.goto(`/?view=${view.toLowerCase()}`)
+      await hydrated(page)
+      const target = bookTargets(page, view).first()
+      await expect(target).toBeVisible()
+      await target.tap()
+      // The poster carries the flag itself; on the shelf it sits on the spine's wrapper.
+      await expect(target.locator("xpath=ancestor-or-self::*[@data-active][1]")).toHaveAttribute("data-active", "true")
+      await expect(page.getByRole("dialog")).toHaveCount(0)
+      await target.tap()
+      await expect(page.getByRole("dialog")).toBeVisible()
+      await expect(page).toHaveURL(/[?&]book=/)
     })
   }
 })

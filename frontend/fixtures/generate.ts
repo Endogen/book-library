@@ -32,65 +32,94 @@ const RARITIES = ["common", "common", "common", "common", "uncommon", "uncommon"
 const BINDINGS = ["paperback", "paperback", "hardcover", "hardcover", "ebook"] as const
 const CONDITIONS = ["mint", "near_mint", "very_good", "very_good", "good", "fair"] as const
 
-export function generateBooks(count: number, seed = 7): FixtureBook[] {
+interface Rng {
+  rand: () => number
+  pick: <T>(list: readonly T[]) => T
+  between: (lo: number, hi: number) => number
+}
+
+function makeRng(seed: number): Rng {
   const rand = prng(seed)
-  const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]
-  const between = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1))
+  return {
+    rand,
+    pick: (list) => list[Math.floor(rand() * list.length)],
+    between: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
+  }
+}
+
+/** The dice rolled first for every generated book (kept in this order so a seed yields the same library). */
+function roll({ rand, pick, between }: Rng) {
+  return {
+    title: pick(FORMS).replace("{a}", pick(ADJECTIVES)).replace("{n}", pick(NOUNS)),
+    author: `${pick(FIRST)} ${pick(LAST)}`,
+    color: pick(COLORS),
+    pages: between(90, 900),
+    hasCover: rand() > 0.12,
+    hasDims: rand() > 0.15,
+    price: between(6, 60) + (rand() > 0.9 ? between(40, 400) : 0),
+    year: between(1950, 2024),
+    series: rand() > 0.82 ? `${pick(ADJECTIVES)} ${pick(NOUNS)} Cycle` : null,
+  }
+}
+
+type Roll = ReturnType<typeof roll>
+
+/** Identity, physical shape and classification. */
+function bibliographic(i: number, d: Roll, { rand, pick, between }: Rng): Partial<Book> {
+  return {
+    id: `g${String(i).padStart(5, "0")}`,
+    title: d.title,
+    authors: rand() > 0.9 ? [d.author, `${pick(FIRST)} ${pick(LAST)}`] : [d.author],
+    subtitle: rand() > 0.85 ? "A collector's edition" : null,
+    barcode: String(9780000000000 + i * 7),
+    cover_image_id: d.hasCover ? `img-g${i}` : null,
+    spine_color: rand() > 0.1 ? d.color : null,
+    spine_image_id: null,
+    dimensions: d.hasDims ? { height_mm: between(170, 262), width_mm: between(105, 170), thickness_mm: Math.max(8, Math.round(d.pages * 0.05 + between(-3, 6))) } : null,
+    page_count: rand() > 0.05 ? d.pages : null,
+    rating: rand() > 0.3 ? between(2, 10) / 2 : null,
+    rarity: pick(RARITIES),
+    tags: Array.from(new Set([pick(TAGS), pick(TAGS)])),
+    categories: Array.from(new Set([pick(CATEGORIES), pick(CATEGORIES)])).slice(0, rand() > 0.7 ? 2 : 1),
+    read_status: pick(STATUSES),
+    has_file: false,
+    published_date: `${d.year}`,
+    binding: pick(BINDINGS),
+    publisher: pick(["Ace", "Penguin", "Harvest", "Knopf", "Faber", "Suhrkamp", "Gallimard"]),
+    language: rand() > 0.85 ? "de" : "en",
+    series_name: d.series,
+  }
+}
+
+/** Series position, ownership, market value and bookkeeping. */
+function collector(i: number, d: Roll, { rand, pick, between }: Rng): Partial<Book> {
+  return {
+    series_index: d.series ? between(1, 5) : null,
+    condition: pick(CONDITIONS),
+    buy_price: d.price,
+    buy_date: `${between(2015, 2024)}-0${between(1, 9)}-1${between(0, 9)}`,
+    bought_at: pick(["Antiquariat Nord", "Amazon", "Flea market", "Gift", "Hugendubel"]),
+    is_signed: rand() > 0.95,
+    is_first_edition: rand() > 0.93,
+    live_price: Math.round(d.price * (0.8 + rand() * 0.9) * 100) / 100,
+    live_availability: pick(["in_stock", "out_of_stock", "used_only", "unknown"] as const),
+    location: pick(["Study", "Hallway", "Bedroom", "Attic"]),
+    created_at: new Date(Date.UTC(2020, 0, 1) + i * 86_400_000 * 0.9).toISOString(),
+    updated_at: new Date(Date.UTC(2024, 0, 1) + i * 3_600_000).toISOString(),
+    files: [],
+    price_history: [],
+  }
+}
+
+export function generateBooks(count: number, seed = 7): FixtureBook[] {
+  const rng = makeRng(seed)
   const base = FIXTURE_BOOKS[0]
   const out: FixtureBook[] = FIXTURE_BOOKS.slice(0, Math.min(count, FIXTURE_BOOKS.length)).map((b) => ({ ...b }))
 
   for (let i = out.length; i < count; i++) {
-    const title = pick(FORMS).replace("{a}", pick(ADJECTIVES)).replace("{n}", pick(NOUNS))
-    const author = `${pick(FIRST)} ${pick(LAST)}`
-    const color = pick(COLORS)
-    const pages = between(90, 900)
-    const hasCover = rand() > 0.12
-    const hasDims = rand() > 0.15
-    const price = between(6, 60) + (rand() > 0.9 ? between(40, 400) : 0)
-    const year = between(1950, 2024)
-    const series = rand() > 0.82 ? `${pick(ADJECTIVES)} ${pick(NOUNS)} Cycle` : null
-    const book: Book = {
-      ...base,
-      id: `g${String(i).padStart(5, "0")}`,
-      title,
-      authors: rand() > 0.9 ? [author, `${pick(FIRST)} ${pick(LAST)}`] : [author],
-      subtitle: rand() > 0.85 ? "A collector's edition" : null,
-      barcode: String(9780000000000 + i * 7),
-      cover_image_id: hasCover ? `img-g${i}` : null,
-      spine_color: rand() > 0.1 ? color : null,
-      spine_image_id: null,
-      dimensions: hasDims ? { height_mm: between(170, 262), width_mm: between(105, 170), thickness_mm: Math.max(8, Math.round(pages * 0.05 + between(-3, 6))) } : null,
-      page_count: rand() > 0.05 ? pages : null,
-      rating: rand() > 0.3 ? between(2, 10) / 2 : null,
-      rarity: pick(RARITIES),
-      tags: Array.from(new Set([pick(TAGS), pick(TAGS)])),
-      categories: Array.from(new Set([pick(CATEGORIES), pick(CATEGORIES)])).slice(0, rand() > 0.7 ? 2 : 1),
-      read_status: pick(STATUSES),
-      has_file: false,
-      published_date: `${year}`,
-      binding: pick(BINDINGS),
-      publisher: pick(["Ace", "Penguin", "Harvest", "Knopf", "Faber", "Suhrkamp", "Gallimard"]),
-      language: rand() > 0.85 ? "de" : "en",
-      series_name: series,
-      series_index: series ? between(1, 5) : null,
-      condition: pick(CONDITIONS),
-      buy_price: price,
-      buy_date: `${between(2015, 2024)}-0${between(1, 9)}-1${between(0, 9)}`,
-      bought_at: pick(["Antiquariat Nord", "Amazon", "Flea market", "Gift", "Hugendubel"]),
-      is_signed: rand() > 0.95,
-      is_first_edition: rand() > 0.93,
-      live_price: Math.round(price * (0.8 + rand() * 0.9) * 100) / 100,
-      live_availability: pick(["in_stock", "out_of_stock", "used_only", "unknown"] as const),
-      location: pick(["Study", "Hallway", "Bedroom", "Attic"]),
-      created_at: new Date(Date.UTC(2020, 0, 1) + i * 86_400_000 * 0.9).toISOString(),
-      updated_at: new Date(Date.UTC(2024, 0, 1) + i * 3_600_000).toISOString(),
-      files: [],
-      price_history: [],
-    }
-    out.push({
-      ...book,
-      coverDataUrl: hasCover ? svgDataUrl(coverSvg(title, author, color)) : null,
-    })
+    const dice = roll(rng)
+    const book: Book = { ...base, ...bibliographic(i, dice, rng), ...collector(i, dice, rng) }
+    out.push({ ...book, coverDataUrl: dice.hasCover ? svgDataUrl(coverSvg(dice.title, dice.author, dice.color)) : null })
   }
   return out
 }
