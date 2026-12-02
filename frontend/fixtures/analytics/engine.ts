@@ -16,12 +16,12 @@ import {
 type Raw = string | number | boolean | null
 type Row = Record<string, unknown>
 
+/** A 422-worthy problem with a query. (No parameter properties: Node strips types, it does not transform them.) */
 export class QueryError extends Error {
-  constructor(
-    message: string,
-    readonly details: Record<string, unknown> = {},
-  ) {
+  details: Record<string, unknown>
+  constructor(message: string, details: Record<string, unknown> = {}) {
     super(message)
+    this.details = details
   }
 }
 

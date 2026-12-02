@@ -18,7 +18,7 @@ const eslintConfig = defineConfig([
     files: ["src/components/ui/**", "src/hooks/use-mobile.ts"],
     rules: { complexity: "off", "react-hooks/set-state-in-effect": "off" },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
+  globalIgnores([".next/**", ".next-e2e/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
 ])
 
 export default eslintConfig

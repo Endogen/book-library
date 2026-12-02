@@ -12,6 +12,10 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // Playwright runs its own dev server beside a developer's; separate build dirs keep them from fighting over `.next`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // The dev badge floats over the mobile bottom nav and swallows clicks in e2e runs.
+  ...(process.env.E2E ? { devIndicators: false as const } : {}),
   cacheComponents: true,
   partialPrefetching: true,
   // The backend serves /mcp/ with a trailing slash; do not let Next strip it.

@@ -1,6 +1,4 @@
 import { z } from "zod"
-import { bookSummarySchema } from "./book"
-import { pageSchema } from "./common"
 
 /**
  * Analytics platform contract (ARCHITECTURE section 5 "Analytics platform", 8b).
@@ -8,6 +6,9 @@ import { pageSchema } from "./common"
  * ASSUMPTIONS (the spec leaves these shapes open; reconcile with OpenAPI once the engine ships):
  * - `FilterGroup` is `{ op: "and" | "or", children: (FilterCondition | FilterGroup)[] }`.
  * - Insight / health / goals payloads are parsed loosely: unknown fields are kept, optional ones default.
+ *
+ * Keep this file free of imports other than `zod`: the mock server runs it directly under Node
+ * (no bundler), where extensionless relative imports do not resolve.
  */
 
 /* ----------------------------------------------------------- semantic layer */
@@ -116,9 +117,6 @@ export type AnalyticsQueryResult = z.infer<typeof analyticsQueryResultSchema>
 
 /** Column key of a result column, whichever form the engine used. */
 export const columnKey = (col: z.infer<typeof analyticsColumnSchema>): string => (typeof col === "string" ? col : col.key)
-
-/** Drill-down: `POST /analytics/books` returns the usual page of BookSummary. */
-export const analyticsBooksSchema = pageSchema(bookSummarySchema)
 
 /* ----------------------------------------------------------------- insights */
 

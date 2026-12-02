@@ -6,9 +6,10 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "./client"
+import { bookSummarySchema } from "./schemas/book"
+import { pageSchema } from "./schemas/common"
 import { qk } from "./keys"
 import {
-  analyticsBooksSchema,
   analyticsCatalogSchema,
   analyticsQueryResultSchema,
   analyticsQuerySchema,
@@ -22,6 +23,9 @@ import {
   type FilterGroup,
   type GoalsInput,
 } from "./schemas/analytics"
+
+/** Drill-down: `POST /analytics/books` returns the usual page of BookSummary. */
+export const analyticsBooksSchema = pageSchema(bookSummarySchema)
 
 export const analyticsApi = {
   catalog: (signal?: AbortSignal) => api.get("/analytics/catalog", { schema: analyticsCatalogSchema, signal }),

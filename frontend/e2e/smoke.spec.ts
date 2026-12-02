@@ -1,0 +1,153 @@
+import type { Page } from "@playwright/test"
+import { expect, expectNoHorizontalScroll, test } from "./support/test"
+
+const BOOKS = 12
+
+/** Server HTML is visible before React attaches; wait for the flag set by <Providers> before interacting. */
+const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
+
+/** The bottom nav and FAB exist below the md breakpoint (768px). */
+const isPhoneWidth = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
+
+test.describe("collection", () => {
+  test("renders the library, with no console errors and no horizontal scroll", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/")
+    await expect(page.getByRole("heading", { name: "The collection" })).toBeVisible()
+    await expect(page.getByRole("list", { name: "Books" }).getByRole("listitem")).toHaveCount(BOOKS)
+    await expectNoHorizontalScroll(page)
+    expect(problems).toEqual([])
+  })
+
+  test("search writes ?q= and narrows the list", async ({ page, mock }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    // Real keystrokes: WebKit's synthetic `fill` on type=search never reaches React's onChange.
+    await page.getByRole("searchbox", { name: "Search the collection" }).pressSequentially("dune")
+    await expect(page).toHaveURL(/[?&]q=dune/)
+    const items = page.getByRole("list", { name: "Books" }).getByRole("listitem")
+    await expect(items).not.toHaveCount(BOOKS)
+    await expect(items.first()).toContainText(/dune/i)
+  })
+
+  test("view comes from the URL and survives a reload", async ({ page, mock }) => {
+    void mock
+    await page.goto("/?view=list")
+    await expect(page.getByRole("table")).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole("table")).toBeVisible()
+  })
+
+  test("clicking a book opens the preview at /?book= and Escape closes it", async ({ page, mock }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    await page.getByRole("list", { name: "Books" }).getByRole("button").first().click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible()
+    await expect(page).toHaveURL(/[?&]book=/)
+    await expect(dialog.locator("h2:not(.sr-only)")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    await expect(page).not.toHaveURL(/[?&]book=/)
+  })
+
+  test("a shared preview link opens the dialog on first load", async ({ page, mock }) => {
+    const id = mock.api.books[0].id
+    await page.goto(`/?book=${id}`)
+    await expect(page.getByRole("dialog")).toBeVisible()
+  })
+})
+
+test.describe("auth", () => {
+  test("signs in through the dialog and shows owner-only controls", async ({ page, mock }) => {
+    await page.goto("/")
+    await hydrated(page)
+    await expect(page.getByRole("link", { name: /add book/i })).toHaveCount(0)
+    await page.getByRole("button", { name: "Sign in" }).first().click()
+    const dialog = page.getByRole("dialog", { name: "Sign in" })
+    await dialog.getByLabel("Password").fill("wrong-password")
+    await dialog.getByRole("button", { name: "Unlock" }).click()
+    await expect(dialog.getByRole("alert")).toBeVisible()
+    await dialog.getByLabel("Password").fill("codex")
+    await dialog.getByRole("button", { name: "Unlock" }).click()
+    await expect(dialog).toBeHidden()
+    expect(mock.session.authed).toBe(true)
+    await expect(page.getByRole("button", { name: "Owner menu" })).toBeVisible()
+    if (isPhoneWidth(page)) await expect(page.getByRole("button", { name: "Add a book" })).toBeVisible()
+  })
+
+  test("the add flow is gated for visitors", async ({ page, mock }) => {
+    void mock
+    await page.goto("/add")
+    await expect(page.getByRole("heading", { name: /sign in|owner|unlock/i }).first()).toBeVisible()
+  })
+
+  test("the FAB appears on phones once signed in", async ({ page, mock }) => {
+    test.skip(!isPhoneWidth(page), "the FAB is below the md breakpoint only")
+    mock.session.authed = true
+    await page.goto("/")
+    await hydrated(page)
+    await page.getByRole("button", { name: "Add a book" }).click()
+    await expect(page.getByRole("button", { name: /scan a barcode/i })).toBeVisible()
+  })
+})
+
+test.describe("shell", () => {
+  test("navigates with the primary navigation", async ({ page, mock, isMobile }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    const nav = page.getByRole("navigation", { name: "Primary" }).filter({ visible: true })
+    await nav.getByRole("link", { name: "Analytics" }).click()
+    await expect(page).toHaveURL(/\/analytics$/)
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/library, measured/i)
+    void isMobile
+  })
+
+  test("/stats redirects to /analytics", async ({ page, mock }) => {
+    void mock
+    await page.goto("/stats")
+    await expect(page).toHaveURL(/\/analytics$/)
+  })
+
+  test("unknown routes show the 404 page", async ({ page, mock }) => {
+    void mock
+    const res = await page.goto("/no-such-page")
+    expect(res?.status()).toBe(404)
+    await expect(page.getByText("This page is not on our shelves")).toBeVisible()
+  })
+
+  test("the theme toggle cycles light, dark, system", async ({ page, mock }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    const html = page.locator("html")
+    const toggle = page.getByRole("button", { name: /^Theme:/ })
+    await toggle.click() // system -> light
+    await expect(toggle).toHaveAccessibleName(/Paper \(light\)\. Switch to Reading room/)
+    await expect(html).toHaveClass(/(^|\s)light(\s|$)/)
+    await toggle.click() // light -> dark
+    await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
+    await expect(toggle).toHaveAccessibleName(/Reading room/)
+  })
+
+  test("Ctrl+K opens the command palette", async ({ page, mock, isMobile }) => {
+    test.skip(isMobile, "keyboard shortcut")
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    await page.keyboard.press("Control+k")
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await expect(page.getByPlaceholder(/search books/i)).toBeFocused()
+  })
+
+  test("every page keeps within the viewport", async ({ page, mock }) => {
+    void mock
+    for (const path of ["/", "/analytics", "/data", "/settings", "/login"]) {
+      await page.goto(path)
+      await expectNoHorizontalScroll(page)
+    }
+  })
+})
