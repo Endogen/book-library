@@ -1,6 +1,7 @@
 import type { BookSummary } from "@/lib/api/schemas"
 import { hashString, spineMetrics } from "@/lib/book-visuals"
 import type { BookGroup } from "../grouping"
+import { BASE_GAP, gapBetween } from "./faces"
 
 export const MIN_SPINE_WIDTH = 16
 const MAX_SPINE_WIDTH = 96
@@ -8,7 +9,6 @@ const MAX_SPINE_WIDTH = 96
 export const HEADROOM = 84
 /** The shelf board's front face, below the books. */
 export const BOARD = 36
-const GAP = 2
 const WALL = 18
 const LEAN_DEGREES = 7
 
@@ -71,31 +71,34 @@ function leanFootprint(height: number): number {
   return Math.ceil(height * Math.sin((LEAN_DEGREES * Math.PI) / 180))
 }
 
-function placeRow(books: BookSummary[], opts: PackOptions, inset: number): ShelfItem[] {
-  let x = inset
-  return books.map((book) => {
-    const size = shelfItemSize(book, opts.scale)
-    const item: ShelfItem = { book, x, ...size, lean: 0 }
-    x += size.width + GAP
-    return item
-  })
+type Size = ReturnType<typeof shelfItemSize>
+
+/** Room to leave after a book that ends at `edge` before `next` starts: wide enough for the board that shows there. */
+function gapAfter(prev: { x: number; width: number; depth: number }, next: Size, opts: PackOptions): number {
+  const edge = prev.x + prev.width
+  const vp = opts.width / 2
+  const owner = edge <= vp ? prev : next
+  return gapBetween(edge, vp, owner.depth, opts.scale)
 }
 
-/** Breaks a group's books into shelves (greedy line breaking by spine width). */
-function breakIntoRows(books: BookSummary[], opts: PackOptions, inset: number): BookSummary[][] {
-  const room = opts.width - inset * 2
-  const rows: BookSummary[][] = []
-  let row: BookSummary[] = []
-  let used = 0
+/**
+ * Lays a group's books out left to right, breaking into shelves greedily. The gaps are not constant: they open up
+ * toward the ends of the shelf so the cover board (left half) or back board (right half) of each book shows between spines.
+ */
+function layOut(books: BookSummary[], opts: PackOptions, inset: number): ShelfItem[][] {
+  const limit = opts.width - inset
+  const rows: ShelfItem[][] = []
+  let row: ShelfItem[] = []
   for (const book of books) {
-    const w = shelfItemSize(book, opts.scale).width + GAP
-    if (row.length > 0 && used + w > room) {
+    const size = shelfItemSize(book, opts.scale)
+    const prev = row[row.length - 1]
+    let x = prev ? prev.x + prev.width + gapAfter(prev, size, opts) : inset
+    if (prev && x + size.width > limit) {
       rows.push(row)
       row = []
-      used = 0
+      x = inset
     }
-    row.push(book)
-    used += w
+    row.push({ book, x, ...size, lean: 0 })
   }
   if (row.length) rows.push(row)
   return rows
@@ -106,7 +109,7 @@ function finishLastRow(row: ShelfRow, opts: PackOptions): ShelfRow {
   const last = row.items[row.items.length - 1]
   const slack = opts.width - row.inset - (last.x + last.width)
   const footprint = leanFootprint(last.height)
-  const canLean = row.items.length > 3 && slack >= footprint + GAP * 2 && hashString(last.book.id) % 3 === 0
+  const canLean = row.items.length > 3 && slack >= footprint + BASE_GAP * 2 && hashString(last.book.id) % 3 === 0
   if (canLean) last.lean = LEAN_DEGREES
   const bookendRoom = slack - (canLean ? footprint : 0)
   return { ...row, bookend: bookendRoom >= 56 }
@@ -119,8 +122,7 @@ function finishLastRow(row: ShelfRow, opts: PackOptions): ShelfRow {
 export function packShelves(groups: readonly BookGroup[], opts: PackOptions): ShelfRow[] {
   const inset = Math.min(WALL, Math.round(opts.width * 0.04))
   return groups.flatMap((group) => {
-    const rows = breakIntoRows(group.books, opts, inset).map<ShelfRow>((books, index) => {
-      const items = placeRow(books, opts, inset)
+    const rows = layOut(group.books, opts, inset).map<ShelfRow>((items, index) => {
       return {
         key: `${group.key}:${index}`,
         items,

@@ -6,10 +6,11 @@ import { BookCover } from "@/components/codex/BookCover"
 import { clothFor } from "@/lib/book-visuals"
 import { spring } from "@/lib/motion"
 import { SelectMark } from "../shared"
+import { BackBoard } from "./BackBoard"
+import { PERSPECTIVE, faceShade, viewAngle, viewFace, type BoardSide } from "./faces"
 import type { ShelfItem } from "./pack"
 import { ShelfSpine } from "./ShelfSpine"
 
-const PERSPECTIVE = 2000
 /** How far a pulled-out book comes forward and how far it turns to show its cover. */
 const PULL = { z: 110, rotateY: -26, y: -8 }
 const INSTANT: Transition = { duration: 0 }
@@ -40,22 +41,30 @@ interface ShelfBookProps extends ShelfBookHandlers {
   label: string
 }
 
-function Faces({ item, active }: { item: ShelfItem; active: boolean }) {
+/**
+ * The book as a box, spine toward the viewer. The cover board is the book's right-hand face and the back board its left-hand
+ * face; the browser culls whichever turns away, so a book left of the shelf's middle shows its cover, one right of it its back.
+ * Only the board that can be seen is mounted (both while a book is pulled out and turning).
+ */
+function Faces({ item, active, side, angle }: { item: ShelfItem; active: boolean; side: BoardSide | null; angle: number }) {
   const { width, height, depth, book } = item
   const left = (width - depth) / 2
+  const board = { left, width: depth, height, ["--shade" as string]: faceShade(angle) }
   return (
     <div className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(${-depth / 2}px)` }}>
-      <div className="cx-face" style={{ inset: 0, transform: `translateZ(${depth / 2}px)` }}>
+      <div className="cx-face" data-face="spine" style={{ inset: 0, transform: `translateZ(${depth / 2}px)` }}>
         <ShelfSpine book={book} width={width} height={height} />
       </div>
       <div className="cx-face cx-top" style={{ left: 0, width, height: depth, top: (height - depth) / 2, transform: `rotateX(90deg) translateZ(${height / 2}px)` }} />
-      {active && (
-        <>
-          <div className="cx-face cx-cover-face" style={{ left, width: depth, height, transform: `rotateY(90deg) translateZ(${width / 2}px)` }}>
-            <BookCover book={book} alt="" elevation="none" sizes="160px" className="aspect-auto size-full" />
-          </div>
-          <div className="cx-face cx-cover-face" style={{ left, width: depth, height, transform: `rotateY(-90deg) translateZ(${width / 2}px)` }} />
-        </>
+      {(active || side === "cover") && (
+        <div className="cx-face cx-cover-face" data-face="cover" style={{ ...board, transform: `rotateY(90deg) translateZ(${width / 2}px)` }}>
+          <BookCover book={book} alt="" elevation="none" sizes="160px" className="aspect-auto size-full" />
+        </div>
+      )}
+      {(active || side === "back") && (
+        <div className="cx-face cx-back-face" data-face="back" style={{ ...board, transform: `rotateY(-90deg) translateZ(${width / 2}px)` }}>
+          <BackBoard book={book} />
+        </div>
       )}
     </div>
   )
@@ -75,6 +84,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
   const reduce = !!useReducedMotion()
   const { book } = item
   const cloth = clothFor(book).base
+  const { side, distance } = viewFace(item.x, item.width, rowWidth / 2)
   return (
     <motion.div
       className="cx-book"
@@ -91,6 +101,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
         data-id={book.id}
         data-row={row}
         data-col={col}
+        data-lean={item.lean ? "" : undefined}
         aria-label={label}
         aria-pressed={selecting ? selected : undefined}
         tabIndex={tabbable ? 0 : -1}
@@ -109,11 +120,12 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
           transition={reduce ? INSTANT : spring.book}
           style={{ transformOrigin: item.lean ? "100% 100%" : "50% 100%", ["--cloth" as string]: cloth }}
         >
-          <Faces item={item} active={active} />
+          <Faces item={item} active={active} side={side} angle={viewAngle(distance)} />
+          {/* ring and badge share the box's transform: they lean, lift and swing out with the book */}
+          <span className="cx-focus" data-selection-ring="" />
+          {selecting && <SelectMark selected={selected} className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2" />}
         </motion.span>
-        <span className="cx-focus" />
       </button>
-      {selecting && <SelectMark selected={selected} className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2" />}
     </motion.div>
   )
 }

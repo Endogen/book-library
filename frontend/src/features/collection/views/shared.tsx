@@ -26,6 +26,7 @@ export function SelectMark({ selected, className }: { selected: boolean; classNa
   return (
     <span
       aria-hidden="true"
+      data-selection-mark=""
       className={cn(
         "flex size-6 items-center justify-center border bg-background/90 shadow-paper transition-colors",
         selected ? "border-primary bg-primary text-primary-foreground" : "border-rule-strong text-transparent",

@@ -182,17 +182,68 @@
   background: repeating-linear-gradient(0deg, rgb(120 90 40 / 0.18) 0 1px, transparent 1px 3px);
   mix-blend-mode: multiply;
 }
-.cx-cover-face {
+/*
+ * The two boards of a book seen from the side. Spine-out, the cover board is the book's right-hand face and the
+ * back board its left-hand face; --shade (0..1, from faces.ts) darkens a board the more edge-on it is seen.
+ */
+.cx-cover-face,
+.cx-back-face {
   background: var(--cloth);
   overflow: hidden;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
 }
-.cx-cover-face::after {
+.cx-cover-face::after,
+.cx-back-face::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.5), transparent 16%, transparent 80%, rgb(255 255 255 / 0.12));
   pointer-events: none;
+}
+/* hinge shadow where the board meets the spine (left edge of the cover seen from outside), page-edge light on the far side */
+.cx-cover-face::after {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.5), transparent 16%, transparent 80%, rgb(255 255 255 / 0.12)),
+    linear-gradient(0deg, rgb(0 0 0 / calc(var(--shade, 0) * 0.5)), rgb(0 0 0 / calc(var(--shade, 0) * 0.5)));
+}
+/* the back faces away from the light: always a touch darker, hinge on the right */
+.cx-back-face::after {
+  background:
+    linear-gradient(270deg, rgb(0 0 0 / 0.5), transparent 16%, transparent 80%, rgb(255 255 255 / 0.08)),
+    linear-gradient(0deg, rgb(0 0 0 / calc(0.16 + var(--shade, 0) * 0.45)), rgb(0 0 0 / calc(0.16 + var(--shade, 0) * 0.45)));
+}
+.cx-back-face {
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.18)), var(--cloth);
+}
+.cx-back-frame {
+  position: absolute;
+  inset: 7% 8%;
+  border: 1px solid rgb(225 195 122 / 0.55);
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px rgb(225 195 122 / 0.22);
+}
+.cx-blurb {
+  position: absolute;
+  top: 16%;
+  right: 17%;
+  left: 17%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+.cx-blurb i {
+  display: block;
+  height: 3px;
+  background: rgb(243 234 210 / 0.5);
+}
+.cx-barcode {
+  position: absolute;
+  right: 11%;
+  bottom: 11%;
+  width: 34%;
+  height: 7%;
+  background:
+    repeating-linear-gradient(90deg, #15110c 0 1px, transparent 1px 3px, #15110c 3px 5px, transparent 5px 6px, #15110c 6px 7px, transparent 7px 10px),
+    #f4efe2;
 }
 
 .cx-book:focus-visible .cx-focus,
@@ -200,15 +251,20 @@
   opacity: 1;
 }
 .cx-focus {
+  /* the same box as the spine, in the spine's plane inside the transformed .cx-box: it leans, lifts and swings out with the book */
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.cx-focus::after {
+  content: "";
   position: absolute;
   inset: -3px;
   border: 2px solid var(--ring);
   box-shadow: 0 0 0 1px var(--background);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 6;
 }
-.cx-book[data-selected="true"] .cx-focus {
+.cx-book[data-selected="true"] .cx-focus::after {
   border-color: var(--brass);
 }
 

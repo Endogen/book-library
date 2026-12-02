@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { BookSummary } from "@/lib/api/schemas"
 import { bookSummarySchema } from "@/lib/api/schemas/book"
 import type { BookGroup } from "../grouping"
+import { BASE_GAP, gapBetween } from "./faces"
 import { MIN_SPINE_WIDTH, neighbourShift, packShelves, pullOutShift, rowHeight, scaleForWidth, shelfItemSize } from "./pack"
 
 const book = (id: string, thickness: number | null, extra: Partial<BookSummary> = {}): BookSummary =>
@@ -63,6 +64,23 @@ describe("packShelves", () => {
     for (const row of packShelves(one(many), options)) {
       row.items.slice(1).forEach((item, i) => expect(item.x).toBeGreaterThanOrEqual(row.items[i].x + row.items[i].width))
     }
+  })
+
+  it("opens the gaps toward the shelf ends so the cover and back boards show between spines", () => {
+    const wide = { width: 1400, scale: 1.7 }
+    const [row] = packShelves(one(Array.from({ length: 24 }, (_, i) => book(`w${i}`, 16 + (i % 4) * 3))), wide)
+    const gaps = row.items.slice(1).map((item, i) => item.x - (row.items[i].x + row.items[i].width))
+    const first = gaps[0]
+    const middle = gaps[Math.floor(gaps.length / 2)]
+    expect(first).toBeGreaterThan(middle)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(BASE_GAP)
+    // every gap is exactly what faces.ts asks for at that position, owned by the book that shows its board there
+    row.items.slice(1).forEach((item, i) => {
+      const prev = row.items[i]
+      const edge = prev.x + prev.width
+      const owner = edge <= wide.width / 2 ? prev : item
+      expect(gaps[i]).toBe(gapBetween(edge, wide.width / 2, owner.depth, wide.scale))
+    })
   })
 
   it("starts each group on its own shelf and labels only its first shelf", () => {

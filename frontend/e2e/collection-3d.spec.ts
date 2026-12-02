@@ -1,0 +1,232 @@
+import type { Locator, Page } from "@playwright/test"
+import { generateBooks } from "../fixtures/generate"
+import { mockApi } from "./support/mock-api"
+import { expect, test } from "./support/test"
+
+/**
+ * The 3D parts of the collection views: the shelf's cover and back boards (a real scene with the vanishing
+ * point at the middle of the shelf) and the selection ring/badge, which must travel with the book.
+ * Needs a library big enough to fill a shelf, so every test serves 64 generated books to the browser.
+ */
+const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
+
+/** Opens a view with 64 books. SSR only has the 12 fixture books, so a client-side sort change fetches the full set. */
+async function openView(page: Page, view: "shelf" | "library") {
+  await mockApi(page, { books: generateBooks(64) })
+  await page.goto(`/?view=${view}`)
+  await hydrated(page)
+  const target = view === "shelf" ? "[data-shelf-book]" : "[data-poster]"
+  await expect(page.locator(target).first()).toBeVisible()
+  await page.getByRole("button", { name: /^Sort:/ }).click()
+  await page.getByRole("menuitemradio", { name: "Title A–Z" }).click()
+  await expect(page).toHaveURL(/sort=title/)
+  await page.keyboard.press("Escape") // radio items keep the menu open
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect.poll(() => page.locator(target).count()).toBeGreaterThan(5)
+  await page.mouse.move(2, 2)
+}
+
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+test.describe("shelf: cover and back boards", () => {
+  test("books left of the middle show their cover board, books right of it their back board, the middle shows neither", async ({ page, browserName }) => {
+    await openView(page, "shelf")
+    const scene = await page.evaluate(() => {
+      const shelf = document.querySelector(".cx-shelf")!.getBoundingClientRect()
+      const centre = shelf.x + shelf.width / 2
+      const box = (el: Element | null) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { x: r.x, w: r.width }
+      }
+      return {
+        centre,
+        books: [...document.querySelectorAll<HTMLElement>("[data-shelf-book]")]
+          .filter((b) => b.getBoundingClientRect().bottom > 0 && b.getBoundingClientRect().top < innerHeight)
+          .map((b) => {
+            const r = b.getBoundingClientRect()
+            return {
+              left: r.left,
+              right: r.right,
+              cover: box(b.querySelector('[data-face="cover"]')),
+              back: box(b.querySelector('[data-face="back"]')),
+            }
+          }),
+      }
+    })
+    const farLeft = scene.books.filter((b) => scene.centre - b.right > 60)
+    const farRight = scene.books.filter((b) => b.left - scene.centre > 60)
+    const middle = scene.books.filter((b) => b.left < scene.centre && b.right > scene.centre)
+    expect(farLeft.length).toBeGreaterThan(1)
+    expect(farRight.length).toBeGreaterThan(1)
+    for (const b of farLeft) {
+      expect(b.cover, "cover board element").not.toBeNull()
+      // WebKit reports the untransformed box of a 3D-rotated element, which is edge-on: only Chromium gives a projected width
+      if (browserName === "chromium") expect(b.cover!.w, "rendered width of the cover board").toBeGreaterThan(3)
+      expect(b.back).toBeNull()
+    }
+    for (const b of farRight) {
+      expect(b.back, "back board element").not.toBeNull()
+      if (browserName === "chromium") expect(b.back!.w, "rendered width of the back board").toBeGreaterThan(3)
+      expect(b.cover).toBeNull()
+    }
+    for (const b of middle) {
+      expect(b.cover).toBeNull()
+      expect(b.back).toBeNull()
+    }
+    // the farther from the middle, the wider the board shows
+    if (browserName !== "chromium") return
+    const widths = farLeft.map((b) => ({ d: scene.centre - b.right, w: b.cover!.w })).sort((a, c) => a.d - c.d)
+    expect(widths[widths.length - 1].w).toBeGreaterThan(widths[0].w)
+  })
+
+  test("there is room for a board between far-out spines, and none wasted in the middle", async ({ page }) => {
+    await openView(page, "shelf")
+    const gaps = await page.evaluate(() => {
+      const shelf = document.querySelector(".cx-shelf")!.getBoundingClientRect()
+      const centre = shelf.x + shelf.width / 2
+      const books = [...document.querySelectorAll<HTMLElement>("[data-shelf-book]")].filter((b) => b.getBoundingClientRect().bottom > 0 && b.getBoundingClientRect().top < innerHeight)
+      const out: { d: number; gap: number }[] = []
+      for (let i = 1; i < books.length; i++) {
+        const a = books[i - 1].getBoundingClientRect()
+        const b = books[i].getBoundingClientRect()
+        if (b.left < a.left) continue // next shelf
+        out.push({ d: Math.abs((a.right + b.left) / 2 - centre), gap: b.left - a.right })
+      }
+      return out
+    })
+    const outer = gaps.filter((g) => g.d > shelfHalf(gaps) * 0.7)
+    const inner = gaps.filter((g) => g.d < 60)
+    expect(outer.length).toBeGreaterThan(2)
+    for (const g of outer) expect(g.gap, "room for the board between two far-out spines").toBeGreaterThanOrEqual(3)
+    for (const g of inner) expect(g.gap).toBeLessThanOrEqual(5)
+  })
+
+  test("the pulled-out book shows both boards (hover)", async ({ page, hasTouch }) => {
+    test.skip(hasTouch, "hover pull-out is for pointers; touch peeks on the first tap (covered in collection-views)")
+    await openView(page, "shelf")
+    const book = page.locator("[data-shelf-book]").nth(10)
+    await book.hover()
+    await expect(book.locator("xpath=..")).toHaveAttribute("data-active", "true")
+    await expect(book.locator('[data-face="cover"]')).toHaveCount(1)
+    await expect(book.locator('[data-face="back"]')).toHaveCount(1)
+  })
+})
+
+function shelfHalf(gaps: { d: number }[]): number {
+  return Math.max(...gaps.map((g) => g.d))
+}
+
+/** Calls `measure` (in the page) every animation frame for `ms`, while `act` runs. */
+async function sampleFrames(page: Page, ms: number, act: () => Promise<void>, id: string, faceSelector: string) {
+  const run = page.evaluate(
+    ([bookId, face, duration]) =>
+      new Promise<{ ring: Box | null; face: Box | null; mark: Box | null }[]>((resolve) => {
+        const frames: { ring: Box | null; face: Box | null; mark: Box | null }[] = []
+        const t0 = performance.now()
+        const r = (el: Element | null | undefined): Box | null => {
+          if (!el) return null
+          const b = el.getBoundingClientRect()
+          return { x: b.x, y: b.y, w: b.width, h: b.height }
+        }
+        const tick = () => {
+          const book = document.querySelector(`[data-id="${bookId}"]`)!
+          frames.push({ ring: r(book.querySelector("[data-selection-ring]")), face: r(book.querySelector(face as string)), mark: r(book.closest("li, .cx-book")!.querySelector("[data-selection-mark]")) })
+          if (performance.now() - t0 < (duration as number)) requestAnimationFrame(tick)
+          else resolve(frames)
+        }
+        tick()
+      }),
+    [id, faceSelector, ms] as const,
+  )
+  await act()
+  return run
+}
+
+async function selectBook(page: Page, target: Locator) {
+  await page.getByRole("button", { name: /^Select/ }).click()
+  await target.scrollIntoViewIfNeeded()
+  await target.click({ force: true })
+  await expect(target).toHaveAttribute("aria-pressed", "true")
+  await page.mouse.move(2, 2)
+  await page.waitForTimeout(700) // let a click-time pose settle
+}
+
+function expectSameBox(a: Box | null, b: Box | null, label: string) {
+  expect(a, `${label}: ring element`).not.toBeNull()
+  expect(b, `${label}: book element`).not.toBeNull()
+  for (const k of ["x", "y", "w", "h"] as const) expect(Math.abs(a![k] - b![k]), `${label}: ${k} differs by ${Math.abs(a![k] - b![k]).toFixed(2)}px`).toBeLessThanOrEqual(1)
+}
+
+test.describe("selection outline follows the book", () => {
+  test("library: the ring has the poster's box on every frame of the hover animation, and the check badge stays on its corner", async ({ page, hasTouch }) => {
+    await openView(page, "library")
+    const poster = page.locator("[data-poster]").nth(2)
+    const id = (await poster.getAttribute("data-id"))!
+    await selectBook(page, poster)
+    const frames = await sampleFrames(page, 500, async () => poster.hover(), id, ".cx-front")
+    expect(frames.length).toBeGreaterThan(5)
+    const rest = frames[0]
+    frames.forEach((f, i) => expectSameBox(f.ring, f.face, `library frame ${i}`))
+    // the badge keeps its place on the cover corner (6px in) while the poster lifts, scales and tilts
+    for (const [i, f] of frames.entries()) {
+      expect(f.mark, `badge, frame ${i}`).not.toBeNull()
+      const dx = f.mark!.x - f.face!.x
+      const dy = f.mark!.y - f.face!.y
+      expect(dx, `badge x offset, frame ${i}`).toBeGreaterThan(2)
+      expect(dx, `badge x offset, frame ${i}`).toBeLessThan(11)
+      expect(dy, `badge y offset, frame ${i}`).toBeGreaterThan(2)
+      expect(dy, `badge y offset, frame ${i}`).toBeLessThan(11)
+    }
+    // the poster did move (the sampling caught the animation, not a still frame)
+    const last = frames[frames.length - 1]
+    if (!hasTouch) expect(Math.abs(last.face!.y - rest.face!.y) + Math.abs(last.face!.w - rest.face!.w)).toBeGreaterThan(2)
+  })
+
+  test("shelf: the ring has the spine's box on every frame of the pull-out, and the check badge stays above the book", async ({ page, hasTouch }) => {
+    test.skip(hasTouch, "the pull-out is driven by a pointer")
+    await openView(page, "shelf")
+    const book = page.locator("[data-shelf-book]").nth(8)
+    const id = (await book.getAttribute("data-id"))!
+    await selectBook(page, book)
+    const frames = await sampleFrames(page, 500, async () => book.hover(), id, '[data-face="spine"]')
+    expect(frames.length).toBeGreaterThan(5)
+    frames.forEach((f, i) => expectSameBox(f.ring, f.face, `shelf frame ${i}`))
+    const rest = frames[0]
+    const last = frames[frames.length - 1]
+    expect(Math.abs(last.face!.x - rest.face!.x) + Math.abs(last.face!.w - rest.face!.w) + Math.abs(last.face!.h - rest.face!.h), "the book was pulled out").toBeGreaterThan(8)
+    // the badge sits a fixed distance above the (moving) spine
+    const above = (f: (typeof frames)[number]) => f.face!.y - (f.mark!.y + f.mark!.h)
+    for (const [i, f] of frames.entries()) expect(Math.abs(above(f) - above(rest)), `badge to spine gap, frame ${i}`).toBeLessThanOrEqual(6)
+  })
+
+  test("shelf: a selected leaning book keeps its ring on the spine", async ({ page }) => {
+    await openView(page, "shelf")
+    // the last book of a group may lean: shelve by category to get many group ends
+    await page.getByRole("radio", { name: "Category" }).click()
+    const lean = page.locator("[data-shelf-book][data-lean]").first()
+    // shelves are virtualised: walk down the page until a leaning book is mounted
+    await expect(async () => {
+      if ((await lean.count()) === 0) await page.mouse.wheel(0, 500)
+      await expect(lean).toBeAttached({ timeout: 800 })
+    }).toPass({ timeout: 30_000 })
+    const id = (await lean.getAttribute("data-id"))!
+    await selectBook(page, lean)
+    const [f] = await sampleFrames(page, 0, async () => {}, id, '[data-face="spine"]')
+    expectSameBox(f.ring, f.face, "leaning book")
+  })
+
+  test("shelf: a selected book that is not hovered has the ring on its spine too", async ({ page }) => {
+    await openView(page, "shelf")
+    const book = page.locator("[data-shelf-book]").nth(3)
+    const id = (await book.getAttribute("data-id"))!
+    await selectBook(page, book)
+    const [f] = await sampleFrames(page, 0, async () => {}, id, '[data-face="spine"]')
+    expectSameBox(f.ring, f.face, "resting selected book")
+  })
+})
