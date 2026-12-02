@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from booklib.api.deps import SessionDep
 from booklib.schemas.analytics import (
@@ -10,9 +10,11 @@ from booklib.schemas.analytics import (
     BooksPage,
     BooksQuery,
     CatalogResponse,
+    HealthReport,
+    InsightsResponse,
     QueryResult,
 )
-from booklib.services.analytics import describe, drilldown
+from booklib.services.analytics import describe, drilldown, health, insights
 from booklib.services.analytics.cache import ResultCache
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -45,6 +47,20 @@ async def run_query(body: AnalyticsQuery, session: SessionDep, cache: CacheDep) 
 async def drill_down(body: BooksQuery, session: SessionDep) -> BooksPage:
     """Drill-down: the books matching a filter (same language as /analytics/query)."""
     return await drilldown.list_books(session, body)
+
+
+@analytics_router.get("/insights", response_model=InsightsResponse)
+async def get_insights(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=50)] = 12
+) -> InsightsResponse:
+    """Ranked plain-language insights, each with a drill-down filter (empty for tiny libraries)."""
+    return await insights.generate(session, limit)
+
+
+@analytics_router.get("/health", response_model=HealthReport)
+async def get_health(session: SessionDep) -> HealthReport:
+    """Data-quality report: counts, severity, drill-down filter and examples per check."""
+    return await health.report(session)
 
 
 router = APIRouter()
