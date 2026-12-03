@@ -11,7 +11,7 @@ import type { Availability, Book } from "@/lib/api/schemas"
 import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { AVAILABILITY_LABEL, AVAILABILITY_TONE, formatDelta, priceDelta, priceSeries, sourceHost, type AvailabilityTone } from "../../lib/price"
-import { relativeTime } from "../../lib/time"
+import { relativeTime } from "@/lib/time"
 import { CountUp } from "../count-up"
 import { useLiveRefresh } from "../use-live-refresh"
 

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ImportAction, ImportResult } from "@/lib/api/schemas"
 import { pluralize } from "@/lib/format"
+import { localDateStamp } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { previewCovers } from "../archive/archive-info"
 import { actionLabel, errorReportText, previewRows, summariseImport, type Tone } from "./import-result"
@@ -147,7 +148,7 @@ export function IssueReport({ result, fileName }: { result: ImportResult; fileNa
   if (!hasIssues) return null
   const download = () => {
     const url = URL.createObjectURL(new Blob([errorReportText(result, fileName)], { type: "text/plain;charset=utf-8" }))
-    const link = Object.assign(document.createElement("a"), { href: url, download: `codex-import-report-${new Date().toISOString().slice(0, 10)}.txt` })
+    const link = Object.assign(document.createElement("a"), { href: url, download: `codex-import-report-${localDateStamp()}.txt` })
     document.body.append(link)
     link.click()
     link.remove()

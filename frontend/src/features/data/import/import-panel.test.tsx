@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { installFakeXhr } from "@/test/fake-xhr"
 import { renderWithProviders } from "@/test/render"
 import { chooseOption } from "@/test/select"
@@ -106,6 +106,51 @@ describe("ImportPanel (codex)", () => {
     expect(await screen.findByText(/this is not a codex archive/i)).toBeInTheDocument()
     // The wizard stays usable: the owner can pick another file.
     expect(screen.getByRole("button", { name: /preview the import/i })).toBeEnabled()
+  })
+})
+
+describe("ImportPanel progress", () => {
+  it("shows a determinate bar while the size is known and no percentage when the browser cannot tell", async () => {
+    const user = userEvent.setup()
+    const xhr = installFakeXhr()
+    renderWithProviders(<ImportPanel kind="codex" />)
+    await choose(user, archive())
+    await user.click(screen.getByRole("button", { name: /preview the import/i }))
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 200 }))
+    expect(screen.getByRole("progressbar", { name: /checking the file/i })).toHaveAttribute("aria-valuenow", "25")
+    expect(screen.getByText(/uploading 50 b of 200 b/i)).toBeInTheDocument()
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: false, loaded: 80, total: 0 }))
+    expect(screen.getByRole("progressbar", { name: /checking the file/i })).not.toHaveAttribute("aria-valuenow")
+    expect(screen.getByText(/^uploading…$/i)).toBeInTheDocument()
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 200, total: 200 }))
+    expect(screen.getByText(/upload complete/i)).toBeInTheDocument()
+  })
+})
+
+describe("ImportPanel leaving the page", () => {
+  it.each([
+    ["a dry run", false],
+    ["the real import", true],
+  ])("aborts %s in flight on unmount and ignores whatever the server answers later", async (_name, real) => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const user = userEvent.setup()
+    const xhr = installFakeXhr()
+    const { unmount } = renderWithProviders(<ImportPanel kind="codex" />)
+    await choose(user, archive())
+    await user.click(screen.getByRole("button", { name: /preview the import/i }))
+    if (real) {
+      act(() => xhr.last().reply(200, dryRun()))
+      await user.click(await screen.findByRole("button", { name: /import 2 books/i }))
+    }
+    const inFlight = xhr.last()
+    const abort = vi.spyOn(inFlight, "abort")
+
+    unmount()
+    expect(abort).toHaveBeenCalledOnce()
+    inFlight.reply(200, dryRun())
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
   })
 })
 

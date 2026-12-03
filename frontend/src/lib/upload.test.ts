@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { ApiError } from "./api/errors"
-import { sizeProblem, uploadFile, uploadLimit } from "./upload"
+import { sizeProblem, uploadFile, uploadLimit, type UploadProgress } from "./upload"
 
 type Reply = { status: number; body?: unknown } | "network"
 
@@ -19,7 +19,7 @@ interface FakeXhr {
 }
 
 /** A scripted XMLHttpRequest: each `send` plays the next reply. */
-function fakeXhrFactory(replies: Reply[], progress: [number, number][] = []) {
+function fakeXhrFactory(replies: Reply[], progress: [number, number, boolean?][] = []) {
   const log: { method?: string; url?: string; sent: number } = { sent: 0 }
   const make = () => {
     const xhr: FakeXhr = {
@@ -38,7 +38,7 @@ function fakeXhrFactory(replies: Reply[], progress: [number, number][] = []) {
       send() {
         const reply = replies[log.sent++]
         queueMicrotask(() => {
-          for (const [loaded, total] of progress) xhr.upload.onprogress?.({ loaded, total, lengthComputable: true } as ProgressEvent)
+          for (const [loaded, total, computable = true] of progress) xhr.upload.onprogress?.({ loaded, total, lengthComputable: computable } as ProgressEvent)
           if (reply === "network") return xhr.onerror?.(new ProgressEvent("error"))
           xhr.status = reply.status
           xhr.responseText = reply.body === undefined ? "" : JSON.stringify(reply.body)
@@ -60,7 +60,14 @@ describe("uploadFile", () => {
     const result = await uploadFile<{ id: string }>({ path: "/images", file: blob(), createXhr: make, onProgress })
     expect(result).toEqual({ id: "img-1" })
     expect(log).toMatchObject({ method: "POST", url: "/api/v1/images" })
-    expect(onProgress).toHaveBeenLastCalledWith({ loaded: 100, total: 100, fraction: 1 })
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: "processing", loaded: 100, total: 100, fraction: 1 })
+  })
+
+  it("reports progress as unknown, not as a percentage, when the browser cannot tell the size", async () => {
+    const { make } = fakeXhrFactory([{ status: 200, body: {} }], [[30, 0, false]])
+    const seen: UploadProgress[] = []
+    await uploadFile({ path: "/images", file: blob(), createXhr: make, onProgress: (p) => seen.push(p) })
+    expect(seen[0]).toEqual({ phase: "uploading", loaded: 30, total: 0, fraction: null })
   })
 
   it("retries a network failure and a 503, then succeeds", async () => {

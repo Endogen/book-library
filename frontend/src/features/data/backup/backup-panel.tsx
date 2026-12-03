@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { FieldGroup } from "@/features/settings/ui"
 import { formatBytes, pluralize } from "@/lib/format"
 import type { LastExport } from "../export/export-estimate"
-import { ExportResultBlock, ExportProgressBlock } from "../export/export-outcome"
+import { ExportOutcome } from "../export/export-outcome"
 import { useExportRun } from "../export/use-export-run"
 import { useLastExport } from "../export/use-last-export"
 
@@ -44,18 +44,7 @@ export function BackupPanel() {
             {running ? <Spinner /> : <DatabaseBackup aria-hidden="true" />} Back up now
           </Button>
         </div>
-        {run.status === "running" && <ExportProgressBlock progress={run.progress} onCancel={cancel} />}
-        {run.status === "done" && <ExportResultBlock run={run} onReset={reset} />}
-        {run.status === "error" && (
-          <p role="alert" className="text-sm text-destructive">
-            The backup did not finish: {run.message}
-          </p>
-        )}
-        {run.status === "cancelled" && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Backup cancelled. Nothing was saved.
-          </p>
-        )}
+        <ExportOutcome run={run} onCancel={cancel} onReset={reset} noun="backup" />
       </FieldGroup>
 
       <FieldGroup

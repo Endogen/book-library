@@ -1,5 +1,5 @@
 import type { CsvSource, ImportResult, ImportStrategy } from "@/lib/api/schemas"
-import type { UploadProgress } from "@/lib/api/transfer"
+import type { UploadProgress } from "@/lib/upload"
 
 /**
  * Import wizard state. The dry run is MANDATORY: `canConfirm` is only true for a preview of the

@@ -1,22 +1,21 @@
 "use client"
 
 import { AlertTriangle, ArrowRight, Eye, RotateCcw } from "lucide-react"
-import { useCallback, useReducer, useRef } from "react"
+import { useCallback, useEffect, useReducer, useRef } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useImportCsv, useImportFile } from "@/lib/api/hooks"
 import { FieldGroup } from "@/features/settings/ui"
-import type { UploadProgress } from "@/lib/api/transfer"
 import { pluralize } from "@/lib/format"
+import { isAbort, type UploadProgress } from "@/lib/upload"
 import { Dropzone } from "./dropzone"
 import { checkImportFile, type ImportKind } from "./file-check"
-import { canConfirm, canPreview, initialFlow, reduceFlow, type FlowState } from "./import-flow"
+import { canConfirm, canPreview, initialFlow, reduceFlow, type FlowAction, type FlowState } from "./import-flow"
 import { ImportOptionsForm, StepIndicator, TemplateLink, UploadProgressBlock } from "./import-parts"
 import { IssueReport, PreviewTable, ResultSummary } from "./import-preview"
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.")
-const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError"
 
 /** Runs the dry run / real import for either kind and feeds the wizard reducer. */
 function useImportRunner(kind: ImportKind) {
@@ -25,19 +24,29 @@ function useImportRunner(kind: ImportKind) {
   const csv = useImportCsv()
   const controller = useRef<AbortController | null>(null)
 
+  // Leaving the page cancels the upload; whatever the dead run still reports is dropped.
+  useEffect(
+    () => () => {
+      controller.current?.abort()
+      controller.current = null
+    },
+    [],
+  )
+
   const run = useCallback(
     async (dryRun: boolean, current: FlowState) => {
       if (!current.file) return
       const abort = new AbortController()
       controller.current = abort
-      dispatch({ type: dryRun ? "preview-start" : "import-start" })
-      const common = { file: current.file, dryRun, strategy: current.options.strategy, signal: abort.signal, onProgress: (progress: UploadProgress) => dispatch({ type: "progress", progress }) }
+      const send = (action: FlowAction) => controller.current === abort && dispatch(action)
+      send({ type: dryRun ? "preview-start" : "import-start" })
+      const common = { file: current.file, dryRun, strategy: current.options.strategy, signal: abort.signal, onProgress: (progress: UploadProgress) => send({ type: "progress", progress }) }
       try {
         const result = kind === "codex" ? await codex.mutateAsync({ ...common, includeSettings: current.options.includeSettings }) : await csv.mutateAsync({ ...common, source: current.options.source })
-        dispatch({ type: dryRun ? "preview-ok" : "import-ok", result })
+        send({ type: dryRun ? "preview-ok" : "import-ok", result })
       } catch (error) {
         // A cancelled run goes back to where it started, without an error banner.
-        dispatch(isAbort(error) ? { type: "fail", error: "" } : { type: "fail", error: messageOf(error) })
+        send(isAbort(error) ? { type: "fail", error: "" } : { type: "fail", error: messageOf(error) })
       }
     },
     [kind, codex, csv],

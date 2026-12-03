@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/codex/CopyButton"
 import { useAuth, useRateBook } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { barsOf, ean13Modules } from "../../lib/barcode"
-import { calendarDate } from "../../lib/time"
+import { calendarDate } from "@/lib/time"
 import { Ledger, LedgerRow } from "../section-frame"
 
 const QUIET = 9 // quiet zone, in modules, on both sides of a barcode

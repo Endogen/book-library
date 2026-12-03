@@ -55,7 +55,7 @@ describe("import flow", () => {
       { type: "pick", file: file() },
       { type: "preview-ok", result: preview() },
       { type: "import-start" },
-      { type: "progress", progress: { phase: "uploading", loaded: 1, total: 2 } },
+      { type: "progress", progress: { phase: "uploading", loaded: 1, total: 2, fraction: 0.5 } },
       { type: "import-ok", result: final },
     )
     expect(s.phase).toBe("done")

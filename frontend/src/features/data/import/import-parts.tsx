@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { ChoiceGroup, FieldSelect, type Choice } from "@/features/settings/ui"
 import type { CsvSource, ImportStrategy } from "@/lib/api/schemas"
-import type { UploadProgress } from "@/lib/api/transfer"
+import type { UploadProgress } from "@/lib/upload"
 import { formatBytes } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { ToggleRow } from "../toggle-row"
@@ -88,8 +88,8 @@ export function ImportOptionsForm({ kind, options, disabled, onChange }: Options
 /** Upload progress, then the server-side "processing" wait that has no percentage. */
 export function UploadProgressBlock({ progress, label, onCancel }: { progress: UploadProgress | null; label: string; onCancel: () => void }) {
   const processing = progress?.phase === "processing"
-  const percent = progress && !processing && progress.total > 0 ? Math.round((progress.loaded / progress.total) * 100) : null
-  const text = !progress ? "Starting…" : processing ? "Upload complete. The server is working through it…" : `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
+  const percent = progress && !processing && progress.fraction !== null ? Math.round(progress.fraction * 100) : null
+  const text = !progress ? "Starting…" : processing ? "Upload complete. The server is working through it…" : progress.fraction === null ? "Uploading…" : `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
   return (
     <div className="grid grid-cols-1 gap-2 border border-border bg-muted/40 p-4">
       <p className="sr-only" role="status">

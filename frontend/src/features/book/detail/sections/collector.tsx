@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { humanize } from "@/lib/filters/codec"
 import { formatCurrency } from "@/lib/format"
-import { calendarDate } from "../../lib/time"
+import { calendarDate } from "@/lib/time"
 import { Ledger, LedgerRow } from "../section-frame"
 import { withBase } from "@/lib/base-path"
 

@@ -15,31 +15,40 @@ export function rememberUploadLimit(bytes: number): void {
   if (Number.isFinite(bytes) && bytes > 0) knownLimit = bytes
 }
 
+/** `processing` once every byte is sent and the server is still working (a dry run or import of a big archive can take a while). */
+export type UploadPhase = "uploading" | "processing"
+
 export interface UploadProgress {
+  phase: UploadPhase
   loaded: number
   total: number
   /** 0..1, or null when the browser cannot tell. */
   fraction: number | null
 }
 
-export interface UploadOptions<T> {
+/** What every multipart POST needs; `uploadFile` adds the file, size check and retries on top. */
+export interface FormRequest<T> {
   /** Path below /api/v1, e.g. `/images`. */
   path: string
+  form: FormData
+  schema?: z.ZodType<T>
+  onProgress?: (progress: UploadProgress) => void
+  signal?: AbortSignal
+  /** Test seam. */
+  createXhr?: () => XMLHttpRequest
+}
+
+export interface UploadOptions<T> extends Omit<FormRequest<T>, "form"> {
   file: Blob
   filename?: string
   /** Multipart field name, `file` by default. */
   field?: string
   /** Extra form fields. */
   fields?: Record<string, string>
-  schema?: z.ZodType<T>
-  onProgress?: (progress: UploadProgress) => void
-  signal?: AbortSignal
   /** Extra attempts after a network error or 502/503/504. Default 2. */
   retries?: number
   /** Overrides the pre-check limit. */
   maxBytes?: number
-  /** Test seam. */
-  createXhr?: () => XMLHttpRequest
   /** Test seam: backoff in ms for attempt n (1-based). */
   backoff?: (attempt: number) => number
 }
@@ -51,27 +60,32 @@ export function sizeProblem(file: Blob, maxBytes = knownLimit): string | null {
 
 const RETRYABLE = new Set([0, 502, 503, 504])
 
-function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
+const toProgress = (e: ProgressEvent): UploadProgress => {
+  const known = e.lengthComputable && e.total > 0
+  return { phase: known && e.loaded >= e.total ? "processing" : "uploading", loaded: e.loaded, total: e.total, fraction: known ? e.loaded / e.total : null }
+}
+
+/**
+ * The one multipart POST: credentials, progress, abort and the API's error envelope. One attempt, no retry (imports use it as it is).
+ * XHR because `fetch` still cannot report upload progress.
+ */
+export function postForm<T = unknown>(req: FormRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     // An XHR that was never sent cannot be aborted (no `abort` event fires), so a signal that is already
     // cancelled must reject here or the promise would hang forever.
-    if (opts.signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"))
-    const xhr = (opts.createXhr ?? (() => new XMLHttpRequest()))()
-    const form = new FormData()
-    for (const [key, value] of Object.entries(opts.fields ?? {})) form.set(key, value)
-    form.set(opts.field ?? "file", opts.file, opts.filename ?? (opts.file instanceof File ? opts.file.name : "upload"))
-    xhr.open("POST", withBase(`/api/v1${opts.path}`))
+    if (req.signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"))
+    const xhr = (req.createXhr ?? (() => new XMLHttpRequest()))()
+    xhr.open("POST", withBase(`/api/v1${req.path}`))
     xhr.withCredentials = true
     xhr.setRequestHeader("accept", "application/json")
-    xhr.upload.onprogress = (e) =>
-      opts.onProgress?.({ loaded: e.loaded, total: e.total, fraction: e.lengthComputable && e.total > 0 ? e.loaded / e.total : null })
+    xhr.upload.onprogress = (e) => req.onProgress?.(toProgress(e))
     xhr.onerror = () => reject(new ApiError(0, "network_error", "Could not reach the server. Check your connection and try again."))
     xhr.ontimeout = xhr.onerror
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"))
     xhr.onload = () => {
       const body = parseJsonBody(xhr.responseText)
       if (xhr.status >= 200 && xhr.status < 300) {
-        const parsed = opts.schema ? opts.schema.safeParse(body) : { success: true as const, data: body as T }
+        const parsed = req.schema ? req.schema.safeParse(body) : { success: true as const, data: body as T }
         if (parsed.success) resolve(parsed.data)
         else reject(new ApiError(xhr.status, "invalid_response", "The server returned data in an unexpected shape."))
         return
@@ -81,9 +95,16 @@ function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
       if (xhr.status === 413) rememberUploadLimit(max)
       reject(error)
     }
-    opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
-    xhr.send(form)
+    req.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
+    xhr.send(req.form)
   })
+}
+
+function fileForm<T>(opts: UploadOptions<T>): FormData {
+  const form = new FormData()
+  for (const [key, value] of Object.entries(opts.fields ?? {})) form.set(key, value)
+  form.set(opts.field ?? "file", opts.file, opts.filename ?? (opts.file instanceof File ? opts.file.name : "upload"))
+  return form
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -104,7 +125,7 @@ export async function uploadFile<T = unknown>(opts: UploadOptions<T>): Promise<T
   const backoff = opts.backoff ?? ((n: number) => 400 * n)
   for (let attempt = 0; ; attempt++) {
     try {
-      return await attemptOnce(opts)
+      return await postForm({ ...opts, form: fileForm(opts) })
     } catch (error) {
       const retryable = error instanceof ApiError && RETRYABLE.has(error.status)
       if (!retryable || attempt >= retries) throw error

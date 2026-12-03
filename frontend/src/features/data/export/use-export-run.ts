@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { downloadExport, saveBlob, type ExportRequest, type TransferProgress } from "@/lib/api/transfer"
+import { isAbort } from "@/lib/upload"
 import { readManifest, type Manifest } from "../archive/archive-info"
 import { recordLastExport } from "./export-estimate"
 
@@ -19,15 +20,27 @@ export function useExportRun() {
   const [run, setRun] = useState<ExportRun>({ status: "idle" })
   const controller = useRef<AbortController | null>(null)
 
+  // Leaving the page cancels the run, and nothing a cancelled or superseded run still has in flight may touch state or disk.
+  useEffect(
+    () => () => {
+      controller.current?.abort()
+      controller.current = null
+    },
+    [],
+  )
+
   const start = useCallback(async (request: ExportRequest, books: number) => {
     controller.current?.abort()
     const abort = new AbortController()
     controller.current = abort
+    const live = () => controller.current === abort
     setRun({ status: "running", progress: null })
     try {
-      const file = await downloadExport(request, { signal: abort.signal, onProgress: (progress) => setRun({ status: "running", progress }) })
-      saveBlob(file)
+      const file = await downloadExport(request, { signal: abort.signal, onProgress: (progress) => live() && setRun({ status: "running", progress }) })
       const manifest = await readManifest(file.blob)
+      // Last look before anything is written: a cancel, a newer run or leaving the page means no file.
+      if (abort.signal.aborted) throw new DOMException("The export was cancelled.", "AbortError")
+      saveBlob(file)
       recordLastExport({
         at: new Date().toISOString(),
         bytes: file.blob.size,
@@ -38,8 +51,7 @@ export function useExportRun() {
       })
       setRun({ status: "done", filename: file.filename, bytes: file.blob.size, manifest })
     } catch (error) {
-      const cancelled = error instanceof DOMException && error.name === "AbortError"
-      setRun(cancelled ? { status: "cancelled" } : { status: "error", message: messageOf(error) })
+      if (live()) setRun(isAbort(error) ? { status: "cancelled" } : { status: "error", message: messageOf(error) })
     }
   }, [])
 

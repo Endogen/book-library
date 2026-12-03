@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { calendarDate, relativeTime } from "./time"
+import { calendarDate, localDateStamp, relativeTime } from "./time"
 
 const now = Date.parse("2026-12-02T12:00:00Z")
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString()
@@ -39,5 +39,16 @@ describe("calendarDate", () => {
   it("passes through what it cannot read and says nothing for a missing date", () => {
     expect(calendarDate("unknown")).toBe("unknown")
     expect(calendarDate(null)).toBeNull()
+  })
+})
+
+describe("localDateStamp", () => {
+  it("is the calendar day on the owner's clock, not the UTC day, so a late-evening file is not dated tomorrow", () => {
+    expect(localDateStamp(new Date(2024, 2, 18, 23, 30))).toBe("2024-03-18")
+    expect(localDateStamp(new Date(2024, 0, 1, 0, 5))).toBe("2024-01-01")
+  })
+
+  it("pads month and day", () => {
+    expect(localDateStamp(new Date(2024, 8, 5, 12))).toBe("2024-09-05")
   })
 })

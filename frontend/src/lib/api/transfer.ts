@@ -1,10 +1,10 @@
 /**
- * Binary transfers the JSON client cannot do: streamed downloads with progress (`.codex` export)
- * and multipart uploads with progress (`.codex` / CSV import, via XHR because `fetch` has no upload events).
+ * The binary download the JSON client cannot do: the streamed `.codex` export with progress.
+ * (Multipart uploads, with progress, live in `lib/upload.ts`.)
  */
-import type { z } from "zod"
 import { apiBase } from "./client"
-import { ApiError, errorFromBody, parseJsonBody } from "./errors"
+import { localDateStamp } from "../time"
+import { errorFromBody, ApiError } from "./errors"
 
 export interface TransferProgress {
   loaded: number
@@ -67,8 +67,6 @@ export interface ExportedFile {
   filename: string
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
-
 /** `POST /export`, streamed so the UI can show progress for large archives. */
 export async function downloadExport(
   request: ExportRequest,
@@ -89,7 +87,7 @@ export async function downloadExport(
   }
   if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => undefined))
   const blob = await readBodyWithProgress(res, opts.onProgress, opts.signal)
-  return { blob, filename: filenameFromDisposition(res.headers.get("content-disposition"), `codex-export-${today()}.codex`) }
+  return { blob, filename: filenameFromDisposition(res.headers.get("content-disposition"), `codex-export-${localDateStamp()}.codex`) }
 }
 
 /** Hands a Blob to the browser's download manager. */
@@ -100,44 +98,4 @@ export function saveBlob(file: ExportedFile): void {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
-export type UploadPhase = "uploading" | "processing"
-export interface UploadProgress {
-  phase: UploadPhase
-  loaded: number
-  total: number
-}
-
-/**
- * Multipart POST with upload progress. `phase` flips to "processing" once every byte is sent and the server
- * is still working (dry runs and imports can take a while on big archives).
- */
-export function uploadForm<T>(
-  path: string,
-  form: FormData,
-  opts: { schema: z.ZodType<T>; onProgress?: (progress: UploadProgress) => void; signal?: AbortSignal },
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    // `abort` never fires for an already-cancelled signal: do not start the upload at all.
-    if (opts.signal?.aborted) return reject(abortError())
-    const xhr = new XMLHttpRequest()
-    xhr.open("POST", `${apiBase()}${path}`)
-    xhr.withCredentials = true
-    xhr.setRequestHeader("accept", "application/json")
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) opts.onProgress?.({ phase: e.loaded >= e.total ? "processing" : "uploading", loaded: e.loaded, total: e.total })
-    }
-    xhr.onerror = () => reject(networkError())
-    xhr.onabort = () => reject(abortError())
-    xhr.onload = () => {
-      const data = parseJsonBody(xhr.responseText)
-      if (xhr.status < 200 || xhr.status >= 300) return reject(errorFromBody(xhr.status, data))
-      const parsed = opts.schema.safeParse(data)
-      if (parsed.success) return resolve(parsed.data)
-      reject(new ApiError(xhr.status, "invalid_response", "The server returned data in an unexpected shape."))
-    }
-    opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
-    xhr.send(form)
-  })
 }

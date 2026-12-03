@@ -57,16 +57,19 @@ export function ExportResultBlock({ run, onReset }: { run: Extract<ExportRun, { 
   )
 }
 
-export function ExportOutcome({ run, onCancel, onReset }: { run: ExportRun; onCancel: () => void; onReset: () => void }) {
+const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
+/** Every state of an export run (or a backup, which is the same run under another name). */
+export function ExportOutcome({ run, onCancel, onReset, noun = "export" }: { run: ExportRun; onCancel: () => void; onReset: () => void; noun?: string }) {
   if (run.status === "running") return <ExportProgressBlock progress={run.progress} onCancel={onCancel} />
   if (run.status === "done") return <ExportResultBlock run={run} onReset={onReset} />
   if (run.status === "error")
     return (
       <Alert variant="destructive" role="alert">
-        <AlertTitle>The export did not finish</AlertTitle>
+        <AlertTitle>The {noun} did not finish</AlertTitle>
         <AlertDescription>{run.message}</AlertDescription>
       </Alert>
     )
-  if (run.status === "cancelled") return <p className="text-sm text-muted-foreground" role="status">Export cancelled. Nothing was saved.</p>
+  if (run.status === "cancelled") return <p className="text-sm text-muted-foreground" role="status">{capitalised(noun)} cancelled. Nothing was saved.</p>
   return null
 }

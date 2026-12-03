@@ -36,3 +36,10 @@ export function calendarDate(value: string | null, locale = "en"): string | null
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleDateString(locale, { year: "numeric", month: "long", day: !parts || parts[2] ? "numeric" : undefined, ...(parts ? { timeZone: "UTC" } : null) })
 }
+
+const pad = (n: number) => String(n).padStart(2, "0")
+
+/** `YYYY-MM-DD` for the day it is on the owner's clock, for file names (`toISOString` gives the UTC day, which can be the wrong date near midnight). */
+export function localDateStamp(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}

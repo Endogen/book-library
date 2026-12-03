@@ -1,6 +1,6 @@
 /** Typed, validated fetchers — one function per endpoint. Hooks (./hooks) wrap these. */
 import { api } from "./client"
-import { uploadForm, type UploadProgress } from "./transfer"
+import { postForm, type UploadProgress } from "../upload"
 import {
   apiTokensSchema,
   authStateSchema,
@@ -90,18 +90,12 @@ function importForm(file: File, fields: Record<string, string | boolean>): FormD
   return form
 }
 
+const importResult = (path: string, form: FormData, opts: ImportOptions) => postForm({ path, form, schema: importResultSchema, onProgress: opts.onProgress, signal: opts.signal })
+
 export const dataApi = {
   /** `.codex` archive. Import options are multipart FORM fields (not query params). */
   importFile: (file: File, opts: ImportOptions & { includeSettings?: boolean }) =>
-    uploadForm("/import", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, include_settings: opts.includeSettings ?? false }), {
-      schema: importResultSchema,
-      onProgress: opts.onProgress,
-      signal: opts.signal,
-    }),
+    importResult("/import", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, include_settings: opts.includeSettings ?? false }), opts),
   importCsv: (file: File, opts: ImportOptions & { source: CsvSource }) =>
-    uploadForm("/import/csv", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, source: opts.source }), {
-      schema: importResultSchema,
-      onProgress: opts.onProgress,
-      signal: opts.signal,
-    }),
+    importResult("/import/csv", importForm(file, { dry_run: opts.dryRun, strategy: opts.strategy, source: opts.source }), opts),
 }
