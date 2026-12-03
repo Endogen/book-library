@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest"
 import type { BookSummary } from "@/lib/api/schemas"
 import { bookSummarySchema } from "@/lib/api/schemas/book"
 import type { BookGroup } from "../grouping"
+import { MIN_SPINE_PX } from "./dimensions"
 import { BASE_GAP, gapBetween } from "./faces"
-import { MIN_SPINE_WIDTH, neighbourShift, packShelves, pullOutShift, rowHeight, scaleForWidth, shelfItemSize } from "./pack"
+import { neighbourShift, packShelves, pullOutShift, rowHeight, scaleForWidth } from "./pack"
 
 const book = (id: string, thickness: number | null, extra: Partial<BookSummary> = {}): BookSummary =>
   bookSummarySchema.parse({
@@ -17,29 +18,27 @@ const book = (id: string, thickness: number | null, extra: Partial<BookSummary> 
 const one = (books: BookSummary[], label = ""): BookGroup[] => [{ key: "all", label, books }]
 const options = { width: 600, scale: 2 }
 
-describe("shelfItemSize", () => {
-  it("derives width from thickness and height from height_mm", () => {
-    const size = shelfItemSize(book("a", 30), 2)
-    expect(size.width).toBe(60)
-    expect(size.height).toBeGreaterThanOrEqual(380)
-    expect(size.height).toBeLessThanOrEqual(420)
+describe("packShelves sizes", () => {
+  const sizes = (books: BookSummary[]) => packShelves(one(books), { width: 2000, scale: 2 })[0].items
+
+  it("sizes each book from its own measurements at the shelf's one scale", () => {
+    const [hardcover, paperback, tome] = sizes([
+      book("h", 35, { dimensions: { height_mm: 240, width_mm: 160, thickness_mm: 35 } }),
+      book("p", 15, { dimensions: { height_mm: 150, width_mm: 100, thickness_mm: 15 } }),
+      book("t", 80, { dimensions: { height_mm: 235, width_mm: 155, thickness_mm: 80 } }),
+    ])
+    expect([hardcover.height, hardcover.width, hardcover.depth]).toEqual([480, 70, 320])
+    expect([paperback.height, paperback.width, paperback.depth]).toEqual([300, 30, 200])
+    expect(tome.width).toBe(150) // 160 px of spine, held to the shelf cap
+    expect(hardcover.estimated).toEqual({ height: false, width: false, thickness: false })
   })
 
-  it("falls back to a page-count estimate, then to a typical thickness", () => {
-    const pages = shelfItemSize(book("a", null, { page_count: 600 }), 2).width
-    const noPages = shelfItemSize(book("b", null), 2).width
-    expect(pages).toBeGreaterThan(noPages)
-    expect(noPages).toBeGreaterThanOrEqual(MIN_SPINE_WIDTH)
-  })
-
-  it("never renders a hair-thin spine", () => {
-    expect(shelfItemSize(book("a", 2), 1).width).toBe(MIN_SPINE_WIDTH)
-  })
-
-  it("is deterministic per book but varies between books", () => {
-    expect(shelfItemSize(book("a", 20), 2)).toEqual(shelfItemSize(book("a", 20), 2))
-    const heights = new Set(["a", "b", "c", "d", "e", "f"].map((id) => shelfItemSize(book(id, 20), 2).height))
-    expect(heights.size).toBeGreaterThan(1)
+  it("still renders books without dimensions, flagged as estimates", () => {
+    const [bare] = sizes([book("n", null, { page_count: 600 })])
+    expect(bare.estimated).toEqual({ height: true, width: true, thickness: true })
+    expect(bare.width).toBeGreaterThan(MIN_SPINE_PX)
+    expect(bare.height).toBeGreaterThan(0)
+    expect(bare.depth).toBeGreaterThan(0)
   })
 })
 

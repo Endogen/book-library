@@ -1,10 +1,9 @@
 import type { BookSummary } from "@/lib/api/schemas"
-import { hashString, spineMetrics } from "@/lib/book-visuals"
+import { hashString } from "@/lib/book-visuals"
 import type { BookGroup } from "../grouping"
+import { shelfSize, type Axes, type ShelfSize } from "./dimensions"
 import { BASE_GAP, gapBetween } from "./faces"
 
-export const MIN_SPINE_WIDTH = 16
-const MAX_SPINE_WIDTH = 96
 /** Space above the tallest book: room for the brass plate and the peek card. */
 export const HEADROOM = 84
 /** The shelf board's front face, below the books. */
@@ -19,6 +18,8 @@ export interface ShelfItem {
   height: number
   /** Book depth in px (cover width): drives the 3D box. */
   depth: number
+  /** Which axes are estimates rather than measurements (see `dimensions.ts`). */
+  estimated: Axes<boolean>
   /** Degrees of lean; only the last book of a group may lean (against a bookend). */
   lean: number
 }
@@ -48,20 +49,6 @@ export function scaleForWidth(width: number): number {
   return Math.min(1.7, Math.max(0.85, width / 620))
 }
 
-const DEPTH_FALLBACK_MM = 135
-
-/** Spine box for one book: width from thickness, height from height_mm with a stable +/-4% natural jitter. */
-export function shelfItemSize(book: BookSummary, scale: number): { width: number; height: number; depth: number } {
-  const { width, height } = spineMetrics(book, scale)
-  const jitter = 1 + ((hashString(book.id) % 9) - 4) / 100
-  const depthMm = book.dimensions?.width_mm ?? DEPTH_FALLBACK_MM
-  return {
-    width: Math.min(MAX_SPINE_WIDTH, Math.max(MIN_SPINE_WIDTH, width)),
-    height: Math.round(height * jitter),
-    depth: Math.round(depthMm * scale),
-  }
-}
-
 /** Total vertical space a shelf occupies, board included. */
 export function rowHeight(row: Pick<ShelfRow, "height">): number {
   return HEADROOM + row.height + BOARD
@@ -71,10 +58,9 @@ function leanFootprint(height: number): number {
   return Math.ceil(height * Math.sin((LEAN_DEGREES * Math.PI) / 180))
 }
 
-type Size = ReturnType<typeof shelfItemSize>
 
 /** Room to leave after a book that ends at `edge` before `next` starts: wide enough for the board that shows there. */
-function gapAfter(prev: { x: number; width: number; depth: number }, next: Size, opts: PackOptions): number {
+function gapAfter(prev: { x: number; width: number; depth: number }, next: ShelfSize, opts: PackOptions): number {
   const edge = prev.x + prev.width
   const vp = opts.width / 2
   const owner = edge <= vp ? prev : next
@@ -90,7 +76,7 @@ function layOut(books: BookSummary[], opts: PackOptions, inset: number): ShelfIt
   const rows: ShelfItem[][] = []
   let row: ShelfItem[] = []
   for (const book of books) {
-    const size = shelfItemSize(book, opts.scale)
+    const size = shelfSize(book, opts.scale)
     const prev = row[row.length - 1]
     let x = prev ? prev.x + prev.width + gapAfter(prev, size, opts) : inset
     if (prev && x + size.width > limit) {
