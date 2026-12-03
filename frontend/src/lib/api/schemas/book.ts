@@ -106,7 +106,7 @@ export type Book = z.infer<typeof bookSchema>
 export const bookPageSchema = pageSchema(bookSummarySchema)
 export type BookPage = z.infer<typeof bookPageSchema>
 
-/** Writable fields for POST /books and PATCH /books/{id}. Only `title` is required on create. */
+/** Writable fields for POST /books and PATCH /books/{id} (the backend's `BookCreate`, which rejects any other field). Only `title` is required on create. */
 export const bookInputSchema = bookSchema
   .omit({
     id: true,
@@ -115,8 +115,12 @@ export const bookInputSchema = bookSchema
     updated_at: true,
     files: true,
     price_history: true,
+    live_price: true,
+    live_currency: true,
+    live_availability: true,
+    live_source: true,
+    live_url: true,
     live_checked_at: true,
-    metadata_source: true,
   })
   .partial()
   .extend({ title: z.string().min(1, "Title is required") })

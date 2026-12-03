@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { bookSchema } from "./book"
-import { decimal, nullableDecimal, nullableString, stringList } from "./common"
+import { decimal, nullableDecimal, nullableString } from "./common"
 
 export const capabilitySchema = z.enum(["metadata", "cover", "price", "search_by_text"])
 
@@ -38,7 +38,7 @@ export const providerUpdateSchema = z.object({
 })
 export type ProviderUpdate = z.infer<typeof providerUpdateSchema>
 
-/** A subset of book fields + provenance, produced by a metadata provider. */
+/** What `booklib.providers.base.BookCandidate` carries: the book fields a provider can fill in, plus provenance. */
 export const bookCandidateSchema = bookSchema
   .pick({
     title: true,
@@ -51,21 +51,15 @@ export const bookCandidateSchema = bookSchema
     language: true,
     page_count: true,
     summary: true,
-    series_name: true,
-    series_index: true,
-    edition: true,
     binding: true,
     categories: true,
     dimensions: true,
-    live_price: true,
-    live_currency: true,
   })
   .extend({
     cover_url: nullableString,
     provider: z.string(),
     provider_url: nullableString,
     confidence: decimal.default(0),
-    tags: stringList,
     /** Backend extras: list price, community rating and (merged candidate only) which provider each field came from. */
     list_price: nullableDecimal,
     currency: nullableString,

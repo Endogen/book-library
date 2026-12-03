@@ -42,7 +42,6 @@ describe("field options", () => {
   it("finds the fields where providers disagree", () => {
     expect(differingFields(ENTRIES)).toEqual(["publisher", "published_date", "page_count", "summary", "cover_url"])
     expect(availableFields(ENTRIES)).toContain("language")
-    expect(availableFields(ENTRIES)).not.toContain("edition")
   })
 })
 
@@ -52,11 +51,11 @@ describe("initialChoice", () => {
     expect(choice).toMatchObject({ title: "openlibrary", publisher: "openlibrary", page_count: "openlibrary", categories: "googlebooks", language: "dnb" })
   })
   it("follows the backend's merged field_sources when they are valid", () => {
-    const merged = bookCandidateSchema.parse({ title: "Piranesi", provider: "openlibrary", field_sources: { summary: "googlebooks", publisher: "dnb", edition: "nobody" } })
+    const merged = bookCandidateSchema.parse({ title: "Piranesi", provider: "openlibrary", field_sources: { summary: "googlebooks", publisher: "dnb", subtitle: "nobody" } })
     const choice = initialChoice(ENTRIES, "openlibrary", merged)
     expect(choice.summary).toBe("googlebooks")
     expect(choice.publisher).toBe("dnb")
-    expect(choice.edition).toBeUndefined()
+    expect(choice.subtitle).not.toBe("nobody")
   })
 })
 

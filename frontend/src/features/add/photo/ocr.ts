@@ -54,10 +54,25 @@ export function linesOf(blocks: { paragraphs: { lines: TesseractLine[] }[] }[] |
   return (blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).map((l) => ({ text: l.text, confidence: l.confidence, height: l.bbox.y1 - l.bbox.y0, top: l.bbox.y0 }))
 }
 
-async function readWith(worker: TesseractWorker, image: Blob, signal: AbortSignal): Promise<OcrLine[]> {
-  if (signal.aborted) throw new OcrCancelled()
+async function readWith(worker: TesseractWorker, image: Blob): Promise<OcrLine[]> {
   const result = await worker.recognize(image, {}, { blocks: true, text: true })
   return linesOf(result.data.blocks)
+}
+
+/**
+ * Rejects with `OcrCancelled` the moment `signal` aborts (running `onAbort` first). A terminated tesseract worker never
+ * answers its pending `recognize`, so the read itself cannot be relied on to settle. `release` detaches the listener.
+ */
+function cancellation(signal: AbortSignal, onAbort: () => void): { promise: Promise<never>; release: () => void } {
+  let listener = () => undefined as void
+  const promise = new Promise<never>((_, reject) => {
+    listener = () => {
+      onAbort()
+      reject(new OcrCancelled())
+    }
+    signal.addEventListener("abort", listener, { once: true })
+  })
+  return { promise, release: () => signal.removeEventListener("abort", listener) }
 }
 
 /** tesseract.js in its own Web Worker: English and German, loaded lazily on first use, kept warm for a while. */
@@ -91,15 +106,16 @@ export function createTesseractEngine(): OcrEngine {
       clearTimeout(idle)
       report = onProgress
       worker ??= start()
-      const onAbort = () => drop()
-      signal.addEventListener("abort", onAbort, { once: true })
+      const cancelled = cancellation(signal, drop)
+      const read = worker.then((w) => readWith(w, image))
+      read.catch(() => undefined) // when the abort wins the race, a late failure of the terminated worker is not news
       try {
-        return await readWith(await worker, image, signal)
+        return await Promise.race([read, cancelled.promise])
       } catch (error) {
         if (!signal.aborted) drop()
         throw signal.aborted ? new OcrCancelled() : error
       } finally {
-        signal.removeEventListener("abort", onAbort)
+        cancelled.release()
         report = undefined
         idle = setTimeout(drop, IDLE_MS)
       }

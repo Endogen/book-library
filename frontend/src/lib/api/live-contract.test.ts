@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest"
 import { buildQuery, type QueryParams } from "./client"
 import { emptyFilters, forVisitor, parseFilters, toApiQuery } from "@/lib/filters/codec"
-import { bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema } from "./schemas"
+import { barcodeLookupSchema, bookCandidateSchema, bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema, type BookPatch } from "./schemas"
 
 const BASE = process.env.BOOKLIB_LIVE_URL?.replace(/\/$/, "")
 const PASSWORD = process.env.BOOKLIB_LIVE_PASSWORD ?? "codex-dev-password"
@@ -73,6 +73,26 @@ describe.skipIf(!BASE)("live backend contract", () => {
     const cookie = res.headers.get("set-cookie")?.split(";")[0]
     expect(cookie).toContain("codex_session")
     expect((await get("/auth/me", {}, cookie)).body).toMatchObject({ authenticated: true })
+  })
+
+  it("validates a barcode lookup, and creates a book from a candidate that has crossed the schema", async () => {
+    const owner = await ownerCookie()
+    const lookup = await get("/lookup/barcode/9780140449136", { provider: "all" }, owner) // providers may fail offline: the envelope still validates
+    expect(lookup.status).toBe(200)
+    barcodeLookupSchema.parse(lookup.body)
+
+    const candidate = bookCandidateSchema.parse({ title: "Contract probe", provider: "contract-test", authors: ["Test Author"], categories: ["Probe"], page_count: 12 })
+    const post = (body: unknown) => fetch(`${BASE}/api/v1/lookup/candidate/import`, { method: "POST", headers: { "content-type": "application/json", cookie: owner }, body: JSON.stringify(body) })
+    // `live_*` is not an editable field: this is why bookInputSchema no longer carries it.
+    expect((await post({ candidate, extra: { live_price: 1 } })).status).toBe(422)
+    const created = await post({ candidate, extra: { notes: "from the live contract test" } satisfies BookPatch })
+    expect(created.status, await created.clone().text()).toBe(201)
+    const book = bookSchema.parse(await created.json())
+    try {
+      expect(book).toMatchObject({ title: "Contract probe", authors: ["Test Author"], page_count: 12, metadata_source: "contract-test" })
+    } finally {
+      await fetch(`${BASE}/api/v1/books/${book.id}`, { method: "DELETE", headers: { cookie: owner } })
+    }
   })
 
   it("rejects unknown query params with the documented 422 envelope", async () => {

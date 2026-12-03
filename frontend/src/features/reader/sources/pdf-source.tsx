@@ -114,7 +114,10 @@ const PdfPage = memo(
     useEffect(() => {
       let live = true
       if (!query.trim()) return
-      source.highlights(page, query).then((value) => live && setHl({ key: hlKey, value }))
+      source
+        .highlights(page, query)
+        .catch(() => null) // a page that cannot be read simply has nothing to mark
+        .then((value) => live && setHl({ key: hlKey, value }))
       return () => {
         live = false
       }
@@ -178,11 +181,17 @@ export class PdfSource extends SourceBase implements DocumentSource {
       wasmUrl: `${ASSETS}wasm/`,
       iccUrl: `${ASSETS}iccs/`,
     })
-    const doc = await task.promise
-    const first = await doc.getPage(1)
-    const vp = first.getViewport({ scale: 1 })
-    first.cleanup()
-    return new PdfSource(doc, { width: vp.width, height: vp.height }, await readOutline(doc), () => void task.destroy())
+    const destroy = () => void task.destroy()
+    try {
+      const doc = await task.promise
+      const first = await doc.getPage(1)
+      const vp = first.getViewport({ scale: 1 })
+      first.cleanup()
+      return new PdfSource(doc, { width: vp.width, height: vp.height }, await readOutline(doc), destroy)
+    } catch (error) {
+      destroy() // the loading task (and its worker side) must not outlive a document we cannot open
+      throw error
+    }
   }
 
   status(): SourceStatus {
@@ -258,7 +267,9 @@ export class PdfSource extends SourceBase implements DocumentSource {
         return canvas
       })
       .catch(() => null)
-      .finally(() => this.inflight.delete(page))
+      .finally(() => {
+        if (this.inflight.get(page) === task) this.inflight.delete(page) // a newer layout may have replaced this entry
+      })
     this.inflight.set(page, task)
     return task
   }
