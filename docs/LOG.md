@@ -392,3 +392,23 @@ Short entry per work unit: what, why, how proven. Newest last.
   plus live variants in `e2e-live/rating-and-hover.spec.ts`. Screenshots reviewed (stars rest/hover up/hover down/commit, light and dark, 2x; Settings cards; bar tooltip).
 - **Not reproduced**: a scrollbar actually appearing and vanishing under the pointer. Not seen in the mock or the demo data at 1280/810/412px (the sampler watches the chart, the card
   and every ancestor); the layout-shift storm and the tablet growth loop are what could be reproduced. The tooltip cannot add overflow any more either way. Not verified: real touch hardware for the stars.
+
+### Book dimensions end to end, and a shelf drawn from them
+- **What**: `books.dimensions` (jsonb `{height_mm, width_mm, thickness_mm}`, all nullable) already existed, so there is no new migration: one decision, one place. Added what was missing around it.
+  `providers/dimensions.py` is the single parser for provider text ("23.5 x 15 x 3.2 cm", inches, "235 mm", German commas) and feeds Google Books, Open Library, ISBNdb and DNB; the candidate merge
+  treats `dimensions` as one field group so two editions' measurements are never mixed. MCP tools take and return flat `height_mm`/`width_mm`/`thickness_mm`; CSV export/import has size columns
+  (cm in the cell, mm in the data) and the `.codex` round trip is pinned down at 0.1 mm. API range is (0, 1000] mm. Frontend: `lib/dimensions.ts` (format/parse/validate, round trip at 0.1 mm),
+  a per-device cm/in preference (`useLengthUnit`, localStorage, default inches only for en-US), a Dimensions section in the add and edit forms (unit switch, presets, errors in the unit being typed),
+  display in the detail "About" facts, the preview, the list "Size" column and the scan wizard (compare, review, preview). Demo data got believable sizes per format with seven books left unmeasured.
+  Shelf: `shelf/dimensions.ts` (`shelfSize`) turns millimetres into spine height, spine width (thickness) and cover board width (`depth`) at ONE px-per-mm scale chosen by `scaleForWidth`;
+  missing axes are estimated (binding, page count, 2:3 cover) and flagged `estimated`.
+- **Why**: a shelf where a pocket paperback and a folio are the same height is a picture, not a collection; and the numbers had no reliable way in (providers, forms, CSV).
+- **Deviation**: the unit preference is per device, not a server setting; no sortable per-axis list columns (server sort keys are fixed, the one "Size" column shows cm); the form accepts
+  0.1-1000 mm. Hardcover provides no dimensions. No analytics widget for size.
+- **Proof**: `tests/providers/test_dimensions.py` (parser table, red first), `test_candidate_dimensions.py`, `test_dimensions_transfer.py`, MCP/CRUD/CSV/seed additions; vitest for the model,
+  hook, form section (cm/in typing, half-typed decimals, switch, presets, errors), detail/key facts, list column, scan carry-through, `dimensions.ts`/`pack.ts`; `e2e/shelf-sizes.spec.ts`
+  (height and spine proportional to mm at one scale for every measured book, tallest/shortest ratio equals the real ratio, unmeasured books stand at a believable estimate) and
+  `e2e/add-manual-edit.spec.ts` (edit in cm, switch to in, PATCH carries millimetres). Live: migrated two scratch Postgres databases with Alembic, created a book with
+  241.3 x 160 x 32.5 mm over HTTP, read it back, exported it, imported the `.codex` into the second database and got the same numbers; a negative height is a 422. Screenshots reviewed:
+  shelf at 1440 light/dark and 390, edit form (Dimensions open, inches), detail page.
+- **Not verified**: real provider responses (parsers are tested on recorded-shaped strings only); real touch hardware.
