@@ -66,6 +66,8 @@ export const bookFileMetaSchema = z.object({
   mime: z.string().nullable().default(null),
   size_bytes: z.number().int().default(0),
   sha256: nullableString,
+  /** Extracted text is stored (search and the reader use it). */
+  has_text: z.boolean().default(false),
   created_at: nullableString,
 })
 export type BookFileMeta = z.infer<typeof bookFileMetaSchema>

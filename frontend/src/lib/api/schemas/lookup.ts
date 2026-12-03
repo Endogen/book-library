@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { bookSchema } from "./book"
-import { decimal, nullableDecimal, nullableString } from "./common"
+import { availabilitySchema, decimal, nullableDecimal, nullableInt, nullableString } from "./common"
 
 export const capabilitySchema = z.enum(["metadata", "cover", "price", "search_by_text"])
 
@@ -60,10 +60,12 @@ export const bookCandidateSchema = bookSchema
     provider: z.string(),
     provider_url: nullableString,
     confidence: decimal.default(0),
-    /** Backend extras: list price, community rating and (merged candidate only) which provider each field came from. */
+    /** Backend extras: list price, availability, community rating (and its count) and (merged candidate only) which provider each field came from. */
     list_price: nullableDecimal,
     currency: nullableString,
     community_rating: nullableDecimal,
+    community_ratings_count: nullableInt,
+    availability: availabilitySchema.nullable().default(null),
     field_sources: z.record(z.string(), z.string()).default({}),
   })
 export type BookCandidate = z.infer<typeof bookCandidateSchema>

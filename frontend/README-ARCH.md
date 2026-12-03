@@ -68,8 +68,11 @@ internals (go through its exported components/hooks); anything used by two featu
 - **One typed client**: `api.get/post/put/patch/delete(path, { schema, query, signal })`. Every response is
   parsed by a zod schema (the validation boundary); failures throw `ApiError { status, code, message, details }`
   with the backend's `{error:{code,message,details}}` envelope. Pydantic `Decimal` strings are coerced by `decimal`.
-- **Schemas** in `lib/api/schemas/*`; use `z.infer` types, never hand-write response types.
-  `schemas/analytics.ts` must stay import-free except `zod`: the Node mock server executes it without a bundler.
+- **Schemas** in `lib/api/schemas/*`; use `z.infer` types, never hand-write response types. They stay hand-kept
+  because they carry app logic (defaults, Decimal coercion, `catalogForViewer`); `lib/api/generated/` holds the zod
+  schemas generated from the backend's OpenAPI (`npm run api:generate`) and `schemas/drift.test.ts` fails when a
+  hand-kept schema and the backend model disagree (keys, nullability, enum values). The mock server runs through
+  `node --import tsx`, so schema files may import each other freely.
 - **Hooks** (`lib/api/hooks.ts`, `analytics.ts`): `useBooks(filters)` (infinite, 60/page), `useBook`, `useFacets`,
   `useProviders`, `useSettings`, `useTokens`, mutations (`useDeleteBooks`, `useRateBook`,
   `useImportFile`, `useImportCsv` ...; lookups and book create/update go through `booksApi` / `lookupApi` directly; export is `downloadExport` in `lib/api/transfer.ts`, not a hook), `useAuth()` and the analytics set

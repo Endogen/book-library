@@ -180,7 +180,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     })
   const newId = options.newId ?? ((kind) => (kind === "book" ? `b${Date.now()}` : crypto.randomUUID()))
   let settings = initialSettings(options.settings)
-  let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
+  let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null }]
 
   const needAuth = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to make changes."))
   const ownerOnly = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to open digital copies."))
@@ -284,7 +284,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     if (denied) return denied
     const book = find(id)
     if (!book) return notFound()
-    const file = { id: `f${Date.now()}`, book_id: id, kind: "txt" as const, filename: "upload.txt", mime: "text/plain", size_bytes: 6005, sha256: null, created_at: new Date().toISOString() }
+    const file = { id: `f${Date.now()}`, book_id: id, kind: "txt" as const, filename: "upload.txt", mime: "text/plain", size_bytes: 6005, sha256: null, has_text: true, created_at: new Date().toISOString() }
     book.files = [...book.files, file]
     book.has_file = true
     return json(file, 201)
@@ -359,7 +359,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ["GET", /^\/settings$/, () => json(settings)],
     ["PUT", /^\/settings$/, (r) => needAuth(r) ?? json((settings = mergeSettings(settings, r.body)))],
     ["GET", /^\/tokens$/, (r) => needAuth(r) ?? json(tokens)],
-    ["POST", /^\/tokens$/, (r) => needAuth(r) ?? ((tokens = [...tokens, { id: `t${tokens.length + 1}`, name: String((r.body as { name?: string })?.name ?? "token"), created_at: new Date().toISOString(), last_used_at: null, revoked_at: null }]), json({ ...tokens[tokens.length - 1], token: "cdx_mock_plaintext_shown_once" }, 201))],
+    ["POST", /^\/tokens$/, (r) => needAuth(r) ?? ((tokens = [...tokens, { id: `t${tokens.length + 1}`, name: String((r.body as { name?: string })?.name ?? "token"), created_at: new Date().toISOString(), last_used_at: null }]), json({ ...tokens[tokens.length - 1], token: "cdx_mock_plaintext_shown_once" }, 201))],
     ["DELETE", /^\/tokens\/([^/]+)$/, (r, id) => needAuth(r) ?? ((tokens = tokens.filter((t) => t.id !== id)), { status: 204 })],
     ...(analytics.routes as Route[]),
   ]

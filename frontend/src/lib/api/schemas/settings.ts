@@ -26,7 +26,6 @@ export const apiTokenSchema = z.object({
   name: z.string(),
   created_at: z.string(),
   last_used_at: nullableString,
-  revoked_at: nullableString,
 })
 export type ApiToken = z.infer<typeof apiTokenSchema>
 export const apiTokensSchema = z.array(apiTokenSchema)

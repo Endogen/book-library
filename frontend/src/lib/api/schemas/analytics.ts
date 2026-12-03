@@ -152,6 +152,8 @@ export const analyticsQuerySchema = z.object({
   compare: z.enum(COMPARE_MODES).nullish(),
   bucket_overrides: z.record(z.string(), bucketOverrideSchema).default({}),
   gap_fill: z.boolean().optional(),
+  /** The `GET /books` parameters (`BookFilters`), for queries written by agents; the UI filters with `filter`. Passed through untouched so a stored widget round-trips. */
+  book_filters: z.unknown().nullish(),
 })
 /** Input form: what callers write (defaults optional). */
 export type AnalyticsQuery = z.input<typeof analyticsQuerySchema>
@@ -320,6 +322,8 @@ export const dashboardSchema = z.looseObject({
   global_filter: filterGroupSchema.default(emptyGroup),
   date_range: dateRangeSchema.nullish(),
   widgets: z.array(widgetSchema).default([]),
+  created_at: z.string().nullish(),
+  updated_at: z.string().nullish(),
 })
 export type Dashboard = z.infer<typeof dashboardSchema>
 export const dashboardsSchema = z.array(dashboardSchema)
