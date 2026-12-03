@@ -1,6 +1,7 @@
 /** `/analytics/*` and `/dashboards/*` routes for the mock API (see mock-api.ts, which mounts them). */
 import type { Book, BookSummary } from "../../src/lib/api/schemas"
 import { analyticsQuerySchema, dashboardSchema, emptyGroup, filterGroupSchema, toDashboardInput, type Dashboard } from "../../src/lib/api/schemas/analytics.ts"
+import { zAnalyticsQueryInput } from "../../src/lib/api/generated/zod.gen.ts"
 import { goals, healthReport, insights, seedDashboards, type StoredGoals } from "./content.ts"
 import { catalog, filterBooks, QueryError, resolveRange, runQuery } from "./engine.ts"
 import { privateKeysIn } from "./privacy.ts"
@@ -79,6 +80,8 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
   }
 
   const query: Handler = (req) => {
+    const malformed = zAnalyticsQueryInput.safeParse(req.body ?? {})
+    if (!malformed.success) return fail(422, "validation_error", "Request validation failed", { errors: malformed.error.issues.map((i) => ({ loc: ["body", ...i.path], message: i.message, type: i.code })) })
     const parsed = analyticsQuerySchema.safeParse(req.body ?? {})
     if (!parsed.success) return invalid("Invalid analytics query.", { errors: parsed.error.issues.map((i) => ({ loc: i.path, message: i.message, type: i.code })) })
     const refused = refuseVisitor(req, parsed.data)

@@ -16,51 +16,67 @@ const month = (iso: string | null): number | null => (iso ? Number(iso.slice(5, 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
+/** How a dimension groups (the backend's `groupings.py`): which cells it makes, how they sort, which ones a gap fill invents. */
+export type Grouping = "text" | "enum" | "bool" | "bucket" | "temporal" | "part" | "series"
+export type LabelStyle = "inclusive" | "range" | "floor"
+
 export interface DimensionDef {
   key: string
+  grouping: Grouping
   /** Raw filterable values of a book (several = multi-value fan-out). */
   raw: (b: Book) => Raw[]
-  /** Bucket width for numeric dimensions. */
-  step?: number
-  /** Fixed label vocabulary for enum-like dimensions (gap fill + order). */
-  domain?: string[]
+  /** enum: the values in natural order; part: the names of the parts (Mon..Sun, Jan..Dec). */
+  values?: string[]
+  /** bucket: `step` is fixed when given, else sized from the data (never below `minimumStep`). */
+  bucket?: { style: LabelStyle; step?: number; minimumStep: number }
+  /** series: whole numbers on a grid. `decimal`: the backend computes the value as a NUMERIC, which its JSON writes as a string (so do the drill filters). */
+  series?: { step: number; suffix: string; decimal?: boolean }
 }
 
 const one = (v: Raw): Raw[] => [v]
 const price = (b: Book): number | null => (b.buy_price ?? null) as number | null
-const enumOf = (values: string[], get: (b: Book) => string | null) => ({ raw: (b: Book) => one(get(b)), domain: values })
+/** Blank text counts as missing (the backend's `clean_text`). */
+const clean = (v: string | null | undefined): Raw => (v ?? "").trim() || null
+const textOf = (key: string, raw: (b: Book) => Raw[]): DimensionDef => ({ key, grouping: "text", raw })
+const enumOf = (key: string, values: string[], get: (b: Book) => string | null): DimensionDef => ({ key, grouping: "enum", values, raw: (b) => one(get(b)) })
+const flagOf = (key: string, get: (b: Book) => boolean): DimensionDef => ({ key, grouping: "bool", raw: (b) => one(get(b)) })
+const whenOf = (key: string, get: (b: Book) => string | null | undefined): DimensionDef => ({ key, grouping: "temporal", raw: (b) => one(isoDay(get(b) ?? null)) })
+const partOf = (key: string, names: string[], get: (b: Book) => number | null): DimensionDef => ({ key, grouping: "part", values: names, raw: (b) => one(get(b)) })
+const bucketOf = (key: string, raw: (b: Book) => Raw[], bucket: NonNullable<DimensionDef["bucket"]>): DimensionDef => ({ key, grouping: "bucket", raw, bucket })
+const seriesOf = (key: string, raw: (b: Book) => Raw[], series: NonNullable<DimensionDef["series"]>): DimensionDef => ({ key, grouping: "series", raw, series })
+const clean_all = (xs: string[]): Raw[] => xs.map(clean)
 
 export const DIMENSION_DEFS: DimensionDef[] = [
-  { key: "author", raw: (b) => b.authors },
-  { key: "category", raw: (b) => b.categories },
-  { key: "tag", raw: (b) => b.tags },
-  { key: "series", raw: (b) => one(b.series_name) },
-  { key: "publisher", raw: (b) => one(b.publisher) },
-  { key: "language", raw: (b) => one(b.language) },
-  { key: "location", raw: (b) => one(b.location) },
-  { key: "shop", raw: (b) => one(b.bought_at) },
-  { key: "binding", ...enumOf(["hardcover", "paperback", "ebook", "audiobook", "other"], (b) => b.binding) },
-  { key: "rarity", ...enumOf(["common", "uncommon", "rare", "very_rare", "legendary"], (b) => b.rarity) },
-  { key: "condition", ...enumOf(["mint", "near_mint", "very_good", "good", "fair", "poor"], (b) => b.condition) },
-  { key: "read_status", ...enumOf(["unread", "reading", "read", "abandoned"], (b) => b.read_status) },
-  { key: "rating", raw: (b) => one(b.rating), step: 0.5 },
-  { key: "pages", raw: (b) => one(b.page_count), step: 200 },
-  { key: "price", raw: (b) => one(price(b)), step: 10 },
-  { key: "published_year", raw: (b) => one(yearOf(b)) },
-  { key: "published_decade", raw: (b) => one(yearOf(b) === null ? null : Math.floor((yearOf(b) as number) / 10) * 10) },
-  { key: "added_at", raw: (b) => one(isoDay(b.created_at)) },
-  { key: "bought_at", raw: (b) => one(isoDay(b.buy_date)) },
-  { key: "started_at", raw: (b) => one(isoDay(b.started_date)) },
-  { key: "finished_at", raw: (b) => one(isoDay(b.read_date)) },
-  { key: "added_weekday", raw: (b) => one(weekday(isoDay(b.created_at))), domain: WEEKDAYS },
-  { key: "added_month", raw: (b) => one(month(isoDay(b.created_at))), domain: MONTHS },
-  { key: "finished_month", raw: (b) => one(month(isoDay(b.read_date))), domain: MONTHS },
-  { key: "finished_weekday", raw: (b) => one(weekday(isoDay(b.read_date))), domain: WEEKDAYS },
-  { key: "signed", raw: (b) => one(b.is_signed) },
-  { key: "first_edition", raw: (b) => one(b.is_first_edition) },
-  { key: "has_cover", raw: (b) => one(b.cover_image_id !== null) },
-  { key: "has_file", raw: (b) => one(b.has_file) },
-  { key: "has_barcode", raw: (b) => one(b.barcode !== null) },
+  textOf("author", (b) => clean_all(b.authors)),
+  textOf("category", (b) => clean_all(b.categories)),
+  textOf("tag", (b) => clean_all(b.tags)),
+  textOf("series", (b) => one(clean(b.series_name))),
+  textOf("publisher", (b) => one(clean(b.publisher))),
+  textOf("language", (b) => one(clean(b.language))),
+  textOf("location", (b) => one(clean(b.location))),
+  textOf("shop", (b) => one(clean(b.bought_at))),
+  enumOf("binding", ["hardcover", "paperback", "ebook", "audiobook", "other"], (b) => b.binding),
+  enumOf("rarity", ["common", "uncommon", "rare", "very_rare", "legendary"], (b) => b.rarity),
+  enumOf("condition", ["mint", "near_mint", "very_good", "good", "fair", "poor"], (b) => b.condition),
+  enumOf("read_status", ["unread", "reading", "read", "abandoned"], (b) => b.read_status),
+  bucketOf("rating", (b) => one(b.rating), { style: "floor", step: 0.5, minimumStep: 1 }),
+  bucketOf("pages", (b) => one(b.page_count), { style: "inclusive", minimumStep: 10 }),
+  bucketOf("price", (b) => one(price(b)), { style: "range", minimumStep: 1 }),
+  seriesOf("published_year", (b) => one(yearOf(b)), { step: 1, suffix: "" }),
+  seriesOf("published_decade", (b) => one(yearOf(b) === null ? null : Math.floor((yearOf(b) as number) / 10) * 10), { step: 10, suffix: "s", decimal: true }),
+  whenOf("added_at", (b) => b.created_at),
+  whenOf("bought_at", (b) => b.buy_date),
+  whenOf("started_at", (b) => b.started_date),
+  whenOf("finished_at", (b) => b.read_date),
+  partOf("added_weekday", WEEKDAYS, (b) => weekday(isoDay(b.created_at))),
+  partOf("added_month", MONTHS, (b) => month(isoDay(b.created_at))),
+  partOf("finished_month", MONTHS, (b) => month(isoDay(b.read_date))),
+  partOf("finished_weekday", WEEKDAYS, (b) => weekday(isoDay(b.read_date))),
+  flagOf("signed", (b) => b.is_signed),
+  flagOf("first_edition", (b) => b.is_first_edition),
+  flagOf("has_cover", (b) => b.cover_image_id !== null),
+  flagOf("has_file", (b) => b.has_file),
+  flagOf("has_barcode", (b) => b.barcode !== null),
 ]
 
 const text = (value: string | null | undefined): Raw[] => one(value ?? null)
@@ -89,17 +105,21 @@ const sum = (xs: number[]) => xs.reduce((a, c) => a + c, 0)
 const nums = (xs: (number | null | undefined)[]) => xs.filter((x): x is number => typeof x === "number")
 const round = (n: number, digits = 4) => Math.round(n * 10 ** digits) / 10 ** digits
 const avg = (xs: number[]) => (xs.length ? round(sum(xs) / xs.length) : null)
-const pct = (part: number, whole: number) => (whole ? round((part / whole) * 100, 2) : null)
-const distinct = (xs: (string | null | undefined)[]) => new Set(xs.filter(Boolean)).size
+const pct = (part: number, whole: number) => (whole ? round((part / whole) * 100) : null)
+const distinct = (xs: (string | null | undefined)[]) => new Set(xs.map((x) => (x ?? "").trim()).filter(Boolean)).size
 const spent = (bs: Book[]) => sum(nums(bs.map((b) => b.buy_price)))
-const live = (bs: Book[]) => sum(nums(bs.map((b) => b.live_price ?? b.buy_price)))
+/** Books that have both prices: the only ones a value change is measured over. */
+const priced = (bs: Book[]) => bs.filter((b) => typeof b.live_price === "number" && typeof b.buy_price === "number")
+const valueDelta = (bs: Book[]) => sum(priced(bs).map((b) => (b.live_price as number) - (b.buy_price as number)))
 const finished = (b: Book) => b.read_status === "read"
 const RARE = ["rare", "very_rare", "legendary"]
 
 function daysToFinish(bs: Book[]): number | null {
-  const spans = bs.flatMap((b) => (b.started_date && b.read_date ? [(Date.parse(b.read_date) - Date.parse(b.started_date)) / DAY_MS] : []))
+  const spans = bs.flatMap((b) => (b.started_date && b.read_date && b.read_date >= b.started_date ? [(Date.parse(b.read_date) - Date.parse(b.started_date)) / DAY_MS] : []))
   return avg(spans)
 }
+
+const started = (b: Book) => ["read", "reading", "abandoned"].includes(String(b.read_status))
 
 export const MEASURE_FNS: Record<string, (bs: Book[]) => number | null> = {
   books: (bs) => bs.length,
@@ -111,13 +131,13 @@ export const MEASURE_FNS: Record<string, (bs: Book[]) => number | null> = {
   avg_rating: (bs) => avg(nums(bs.map((b) => b.rating))),
   rated_books: (bs) => nums(bs.map((b) => b.rating)).length,
   avg_pages: (bs) => avg(nums(bs.map((b) => b.page_count))),
-  spent: (bs) => round(spent(bs), 2),
+  spent: (bs) => round(spent(bs)),
   avg_price: (bs) => avg(nums(bs.map((b) => b.buy_price))),
-  live_value: (bs) => round(live(bs), 2),
-  value_delta: (bs) => round(live(bs) - spent(bs), 2),
-  value_delta_pct: (bs) => pct(live(bs) - spent(bs), spent(bs)),
+  live_value: (bs) => round(sum(nums(bs.map((b) => b.live_price)))),
+  value_delta: (bs) => round(valueDelta(bs)),
+  value_delta_pct: (bs) => pct(valueDelta(bs), sum(priced(bs).map((b) => b.buy_price as number))),
   read_pct: (bs) => pct(bs.filter(finished).length, bs.length),
-  completion_rate: (bs) => pct(bs.filter(finished).length, bs.filter((b) => finished(b) || b.read_status === "abandoned").length),
+  completion_rate: (bs) => pct(bs.filter(finished).length, bs.filter(started).length),
   books_read: (bs) => bs.filter(finished).length,
   unread_books: (bs) => bs.filter((b) => b.read_status === "unread").length,
   pages_read: (bs) => sum(nums(bs.filter(finished).map((b) => b.page_count))),

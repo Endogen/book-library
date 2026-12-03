@@ -3,8 +3,6 @@ import type { Book } from "../../src/lib/api/schemas"
 import { isGroup, type FilterCondition, type FilterGroup, type FilterNode } from "../../src/lib/api/schemas/analytics.ts"
 import { DIM, EXTRA_FIELD_DEFS, type Raw } from "./semantic.ts"
 
-export const filterFieldKeys = (): string[] => [...DIM.keys(), ...Object.keys(EXTRA_FIELD_DEFS)].sort()
-
 export function fieldValues(book: Book, field: string): Raw[] | null {
   const raw = DIM.get(field)?.raw ?? EXTRA_FIELD_DEFS[field]
   return raw ? raw(book) : null
@@ -46,8 +44,38 @@ function matches(book: Book, node: FilterNode): boolean {
 
 export const filterBooks = (books: Book[], group: FilterGroup): Book[] => books.filter((b) => matches(b, group))
 
-/** Every `{field}` mentioned in a filter tree with its JSON path (for validation errors). */
-export function filterFields(node: FilterNode, path: (string | number)[] = ["filter"]): { field: string; loc: (string | number)[] }[] {
-  if (!isGroup(node)) return [{ field: node.field, loc: [...path, "field"] }]
-  return node.children.flatMap((c, i) => filterFields(c, [...path, "children", i]))
+const ALL_OF = ["author", "tag", "category"] as const
+const ANY_OF = ["rarity", "condition", "read_status", "binding", "language"] as const
+const FLAGS = ["has_file", "signed", "first_edition"] as const
+const BOUNDS: Record<string, [string, FilterCondition["op"]]> = {
+  rating_min: ["rating", "gte"],
+  pages_min: ["pages", "gte"],
+  pages_max: ["pages", "lte"],
+  year_min: ["published_year", "gte"],
+  year_max: ["published_year", "lte"],
+  price_min: ["price", "gte"],
+  price_max: ["price", "lte"],
+}
+
+const rule = (field: string, op: FilterCondition["op"], value?: unknown): FilterCondition => ({ field, op, value })
+
+/** The `GET /books` parameters of a query's `book_filters` as an AND group (the backend's `filters.from_book_filters`). */
+export function bookFiltersToGroup(filters: unknown): FilterGroup {
+  const f = (filters ?? {}) as Record<string, unknown>
+  const list = (name: string) => (Array.isArray(f[name]) ? (f[name] as unknown[]) : [])
+  const given = (name: string) => f[name] !== undefined && f[name] !== null
+  const children: FilterCondition[] = [
+    ...ALL_OF.flatMap((name) => list(name).map((v) => rule(name, "eq", v))),
+    ...ANY_OF.flatMap((name) => (list(name).length ? [rule(name, "in", list(name))] : [])),
+    ...FLAGS.filter(given).map((name) => rule(name, "eq", f[name])),
+    ...Object.entries(BOUNDS).filter(([name]) => given(name)).map(([name, [field, op]]) => rule(field, op, Number(f[name]))),
+    ...(f.q ? [rule("q", "contains", f.q)] : []),
+  ]
+  return { op: "and", children }
+}
+
+/** The query's filter AND its `book_filters`, empty parts dropped. */
+export function scopeOf(filter: FilterGroup | undefined, bookFilters: unknown): FilterGroup {
+  const parts = [filter, bookFiltersToGroup(bookFilters)].filter((g): g is FilterGroup => g !== undefined && g.children.length > 0)
+  return { op: "and", children: parts }
 }

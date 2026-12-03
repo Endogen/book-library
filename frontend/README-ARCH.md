@@ -161,7 +161,12 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   `createMockApi({ password, setupRequired, books })` -> `handle({ method, pathname, search, body, session })` implements books,
   facets, images, providers, lookup, settings, tokens, auth and the analytics platform (`fixtures/analytics/`: catalog,
   `POST /analytics/query` with nested AND/OR filters, multi-value fan-out, numeric buckets, time grains and `compare`; drill-down,
-  insights, health, goals, five seed dashboards). Invalid queries answer 422 listing the valid keys, like the real engine will.
+  insights, health, goals, five seed dashboards). Invalid queries answer 422 listing the valid keys, like the real engine.
+  The mock engine is a port of the backend's, kept honest by `fixtures/analytics/engine-live-contract.test.ts`: with
+  `BOOKLIB_LIVE_URL` set it seeds a throwaway tagged library, runs ~300 queries (every dashboard widget, measure, dimension, grain,
+  filter operator, bucket override, comparison) through both engines and compares rows, drill filters, totals, meta and the 422s.
+  It runs in the CI live-contract job (its name matches `live-contract`). The catalog is a snapshot (`snapshots/catalog.json`),
+  which the same test compares with the live one.
 - Unit/integration: Vitest + jsdom (`*.test.ts(x)` next to the code; `src/test/fetch-mock.ts` and `render.tsx`).
 - e2e: `import { test, expect } from "./support/test"`; the `mock` fixture serves `/api/v1/*` from the fixtures with a mutable
   `mock.session.authed`, `problems` collects console errors. The Next server's own SSR fetches hit the mock server on :8200.
