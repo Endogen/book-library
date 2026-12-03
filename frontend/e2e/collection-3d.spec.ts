@@ -208,6 +208,8 @@ test.describe("selection outline follows the book", () => {
     await openView(page, "shelf")
     // the last book of a group may lean: shelve by category to get many group ends
     await page.getByRole("radio", { name: "Category" }).click()
+    // selection mode first: clicking its toolbar button later would scroll the page back up and unmount the shelf below
+    await page.getByRole("button", { name: /^Select/ }).click()
     const lean = page.locator("[data-shelf-book][data-lean]").first()
     // shelves are virtualised: walk down the page until a leaning book is mounted
     await expect(async () => {
@@ -215,7 +217,12 @@ test.describe("selection outline follows the book", () => {
       await expect(lean).toBeAttached({ timeout: 800 })
     }).toPass({ timeout: 30_000 })
     const id = (await lean.getAttribute("data-id"))!
-    await selectBook(page, lean)
+    const book = page.locator(`[data-shelf-book][data-id="${id}"]`)
+    await book.scrollIntoViewIfNeeded()
+    await book.click({ force: true })
+    await expect(book).toHaveAttribute("aria-pressed", "true")
+    await page.mouse.move(2, 2)
+    await page.waitForTimeout(700) // let a click-time pose settle
     const [f] = await sampleFrames(page, 0, async () => {}, id, '[data-face="spine"]')
     expectSameBox(f.ring, f.face, "leaning book")
   })
@@ -228,4 +235,97 @@ test.describe("selection outline follows the book", () => {
     const [f] = await sampleFrames(page, 0, async () => {}, id, '[data-face="spine"]')
     expectSameBox(f.ring, f.face, "resting selected book")
   })
+})
+
+/**
+ * Geometry of every resting book on the shelf, measured in the page: the strips (boards) beside the spines, the top faces
+ * and the bookends. Returns the problems it found plus the ids of the books it looked at. (One function because Playwright
+ * serialises it into the page; the checks are small inner functions.)
+ */
+function inspectShelf() {
+  const problems: string[] = []
+  const seen: string[] = []
+  const shelf = document.querySelector(".cx-shelf")!.getBoundingClientRect()
+  const centre = shelf.x + shelf.width / 2
+
+  const checkStripBox = (name: string, r: DOMRect, side: string | undefined, spine: DOMRect) => {
+    if (r.width > 30) problems.push(`${name}: strip ${r.width.toFixed(0)}px wide`)
+    if (side === "cover" && r.left < spine.right - 1.5) problems.push(`${name}: cover strip starts inside the spine (${(spine.right - r.left).toFixed(1)}px)`)
+    if (side === "back" && r.right > spine.left + 1.5) problems.push(`${name}: back strip overlaps the spine (${(r.right - spine.left).toFixed(1)}px)`)
+    if (r.top < spine.top - 0.06 * spine.height - 2) problems.push(`${name}: strip rises ${(spine.top - r.top).toFixed(0)}px above the spine`)
+  }
+
+  const checkStrip = (name: string, strip: HTMLElement, spine: DOMRect, left: boolean, lean: boolean) => {
+    const r = strip.getBoundingClientRect()
+    const side = strip.dataset.face
+    if (side !== (left ? "cover" : "back")) problems.push(`${name}: ${side} board on the ${left ? "left" : "right"} half`)
+    if (r.height > spine.height * 1.06 + 2) problems.push(`${name}: strip ${r.height.toFixed(0)}px tall next to a ${spine.height.toFixed(0)}px spine`)
+    // a leaning book's boxes are rotated: their bounding boxes say nothing about the strip's place
+    if (!lean) checkStripBox(name, r, side, spine)
+  }
+
+  const checkTop = (name: string, top: Element, spine: DOMRect, distance: number) => {
+    const t = top.getBoundingClientRect()
+    if (t.height > spine.height * 0.07 + 4) problems.push(`${name}: top face ${t.height.toFixed(0)}px tall`)
+    if (t.width > spine.width + 0.07 * distance + 8) problems.push(`${name}: top face reaches ${(t.width - spine.width).toFixed(0)}px sideways`)
+  }
+
+  const checkBook = (btn: HTMLElement) => {
+    const name = (btn.getAttribute("aria-label") ?? btn.dataset.id!).slice(0, 28)
+    const spine = btn.querySelector('[data-face="spine"]')!.getBoundingClientRect()
+    const strip = btn.querySelector<HTMLElement>(".cx-strip")
+    const lean = btn.hasAttribute("data-lean")
+    const left = spine.right <= centre
+    const distance = left ? centre - spine.right : spine.left - centre
+    if (strip) checkStrip(name, strip, spine, left, lean)
+    else if (distance > 75) problems.push(`${name}: no ${left ? "cover" : "back"} board ${distance.toFixed(0)}px from the middle`)
+    if (strip && distance <= 20) problems.push(`${name}: board next to the middle of the shelf`)
+    const top = btn.querySelector(".cx-top")
+    if (top && !lean) checkTop(name, top, spine, distance)
+  }
+
+  // a leaning last book rests against its bookend's top corner
+  const checkBookend = (bay: Element) => {
+    const stand = bay.querySelector<HTMLElement>(".cx-bookend")
+    const lean = bay.querySelector<HTMLElement>("[data-shelf-book][data-lean]")
+    if (!stand || !lean) return
+    const b = lean.getBoundingClientRect()
+    const m = new DOMMatrix(getComputedStyle(lean.querySelector(".cx-box")!).transform)
+    const s = stand.getBoundingClientRect()
+    const gap = s.left - (b.right + (b.bottom - s.top) * Math.tan(Math.atan2(m.b, m.a)))
+    if (gap < -2 || gap > 6) problems.push(`bookend is ${gap.toFixed(1)}px from the leaning book`)
+  }
+
+  for (const btn of document.querySelectorAll<HTMLElement>("[data-shelf-book]")) {
+    seen.push(btn.dataset.id!)
+    if (btn.closest(".cx-book")?.getAttribute("data-active") !== "true") checkBook(btn)
+  }
+  document.querySelectorAll(".cx-bay").forEach(checkBookend)
+  return { problems, seen }
+}
+
+test.describe("shelf: every resting book is drawn sanely", () => {
+  for (const group of ["none", "author", "category", "series", "status"] as const) {
+    test(`all 64 books, shelved by ${group}: boards beside the spines, none taller than the spine, front board left and back board right`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.addInitScript((g) => window.localStorage.setItem("codex.shelf.group", JSON.stringify(g)), group)
+      await page.goto("/?view=shelf")
+      await hydrated(page)
+      await expect(page.locator("[data-shelf-book]").first()).toBeVisible()
+      await page.mouse.move(2, 2)
+      const seen = new Set<string>()
+      const problems = new Set<string>()
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      // shelves are virtualised: walk down the page and look at everything that is mounted on the way
+      for (let y = 0; y <= height; y += 350) {
+        await page.evaluate((to) => window.scrollTo(0, to), y)
+        await page.waitForTimeout(150)
+        const found = await page.evaluate(inspectShelf)
+        found.seen.forEach((id) => seen.add(id))
+        found.problems.forEach((p) => problems.add(p))
+      }
+      expect([...problems]).toEqual([])
+      expect(seen.size, "books looked at").toBe(64)
+    })
+  }
 })

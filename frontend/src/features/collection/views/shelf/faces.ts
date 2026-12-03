@@ -16,6 +16,16 @@
 export const PERSPECTIVE = 2000
 /** Gap between two spines where no board shows (px). */
 export const BASE_GAP = 2
+/**
+ * Deepest box a resting book draws (px): its top face and side board are cut off here. A real 400 px-deep atlas would swing a
+ * slab of page edge tens of pixels toward the middle of the shelf; the pulled-out book still turns to its full depth.
+ */
+export const REST_DEPTH_MAX = 120
+
+/** The depth (px) a resting book of `depth` px is drawn with. */
+export function restDepth(depth: number): number {
+  return Math.min(depth, REST_DEPTH_MAX)
+}
 
 export type BoardSide = "cover" | "back"
 
@@ -57,7 +67,7 @@ export function gapBetween(edge: number, vp: number, ownerDepth: number, scale: 
 }
 
 function gapForDistance(distance: number, ownerDepth: number, scale: number): number {
-  const wanted = projectedWidth(distance, ownerDepth) * SHOWN
+  const wanted = projectedWidth(distance, restDepth(ownerDepth)) * SHOWN
   const cap = Math.max(BASE_GAP, Math.round(MAX_GAP * scale))
   return Math.max(BASE_GAP, Math.min(cap, Math.round(wanted)))
 }
@@ -83,10 +93,12 @@ export interface BoardShape {
  * a compositor layer each, which doubles the work of scrolling a shelf). Seen from `distance` px away, the board's top and
  * bottom edges leave the spine's corners along the lines to the vanishing point, so for a strip `width` px wide they rise by
  * `EYE_Y * h * width / distance` and `(EYE_Y - 1) * h * width / distance`; the clip-path cuts exactly that trapezoid.
+ * The strip is never wider than the board really projects (`distance * s / (P + s)` for the resting depth `s`): a wider one
+ * next to the middle of the shelf would have edges that climb steeply toward the vanishing point and spike above the book.
  * Returns null where there is no room for a board (the middle of the shelf).
  */
-export function boardShape(distance: number, height: number, shown: number, side: BoardSide = "cover"): BoardShape | null {
-  const width = Math.min(Math.round(shown) + 1, Math.floor(distance * 0.5))
+export function boardShape(distance: number, height: number, shown: number, side: BoardSide = "cover", depth = REST_DEPTH_MAX): BoardShape | null {
+  const width = Math.min(Math.round(shown) + 1, Math.floor(projectedWidth(distance, restDepth(depth))))
   if (width < 2) return null
   const ratio = width / distance
   const topFar = EYE_Y * height * ratio

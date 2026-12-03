@@ -30,7 +30,9 @@ function ShelfRowViewImpl({ row, rowIndex, width, activeId, touch, selectedIds, 
   const activeIndex = activeId ? row.items.findIndex((i) => i.book.id === activeId) : -1
   const active = activeIndex >= 0 ? row.items[activeIndex] : null
   const last = row.items[row.items.length - 1]
-  const bookendLeft = last.x + last.width + (last.lean ? Math.ceil(last.height * 0.12) : 0) + 4
+  // the leaning book rests against the bookend's top corner: where its edge is at that height, not at the book's full height
+  const bookendHeight = Math.min(150, last.height * 0.6)
+  const bookendLeft = last.x + last.width + (last.lean ? Math.round(bookendHeight * Math.tan((last.lean * Math.PI) / 180)) : 0) + 1
   return (
     <div className="cx-bay" style={{ height: rowHeight(row) }} role="group" aria-label={row.label ? `${row.label}, shelf` : `Shelf ${rowIndex + 1}`}>
       <div className="cx-back" />
@@ -48,7 +50,7 @@ function ShelfRowViewImpl({ row, rowIndex, width, activeId, touch, selectedIds, 
         </div>
       )}
       <div className="cx-books">
-        {row.bookend && <i className="cx-bookend" style={{ left: bookendLeft, height: Math.min(150, last.height * 0.6) }} />}
+        {row.bookend && <i className="cx-bookend" style={{ left: bookendLeft, height: bookendHeight }} />}
         {row.items.map((item, col) => (
           <ShelfBookItem
             key={item.book.id}

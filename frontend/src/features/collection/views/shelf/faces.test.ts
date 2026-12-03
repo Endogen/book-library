@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BASE_GAP, EYE_Y, PERSPECTIVE, boardShape, faceShade, gapBetween, projectedWidth, viewAngle, viewFace } from "./faces"
+import { BASE_GAP, EYE_Y, PERSPECTIVE, REST_DEPTH_MAX, boardShape, faceShade, gapBetween, projectedWidth, restDepth, viewAngle, viewFace } from "./faces"
 
 const VP = 600
 
@@ -94,9 +94,28 @@ describe("boardShape", () => {
     expect(boardShape(3, 300, 6)).toBeNull()
   })
 
-  it("is as wide as the gap it shows in (plus a pixel under the neighbour), never wider than half the distance", () => {
+  it("is as wide as the gap it shows in (plus a pixel under the neighbour)", () => {
     expect(boardShape(600, 300, 12)!.width).toBe(13)
-    expect(boardShape(20, 300, 12)!.width).toBe(10)
+  })
+
+  it("is never wider than the board really projects, so near the middle it is thin or absent instead of spiking", () => {
+    expect(boardShape(20, 300, 12)).toBeNull()
+    expect(boardShape(100, 300, 12)!.width).toBe(Math.floor(projectedWidth(100, REST_DEPTH_MAX)))
+    for (const d of [30, 45, 60, 90, 150, 300, 600, 1200]) {
+      const shape = boardShape(d, 400, 14)
+      if (!shape) continue
+      expect(shape.width).toBeLessThanOrEqual(projectedWidth(d, REST_DEPTH_MAX))
+      // the strip never climbs far above the book: the edges run to a vanishing point at most half a book height up
+      expect(-shape.top).toBeLessThanOrEqual(0.5 * 400 * (REST_DEPTH_MAX / (PERSPECTIVE + REST_DEPTH_MAX)) + 0.01)
+      expect(shape.height).toBeLessThan(400 * 1.03)
+    }
+  })
+
+  it("uses a shallower box for a thin-gap book than for a deep one only up to the resting depth", () => {
+    expect(restDepth(80)).toBe(80)
+    expect(restDepth(400)).toBe(REST_DEPTH_MAX)
+    // a deep atlas gets no wider a board than a book of the resting depth
+    expect(boardShape(500, 300, 20, "cover", 440)!.width).toBe(boardShape(500, 300, 20, "cover", REST_DEPTH_MAX)!.width)
   })
 
   it("draws the edges along the lines to the vanishing point, so the far edge rises toward the eye", () => {

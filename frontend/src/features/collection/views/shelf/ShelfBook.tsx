@@ -7,13 +7,15 @@ import { clothFor, imageSrc } from "@/lib/book-visuals"
 import { spring } from "@/lib/motion"
 import { SelectMark } from "../shared"
 import { BackBoard } from "./BackBoard"
-import { EYE_Y, PERSPECTIVE, boardShape, faceShade, shownWidth, viewAngle, viewFace, type BoardShape, type BoardSide } from "./faces"
+import { EYE_Y, PERSPECTIVE, boardShape, faceShade, restDepth, shownWidth, viewAngle, viewFace, type BoardShape, type BoardSide } from "./faces"
 import { scaleForWidth, type ShelfItem } from "./pack"
 import { ShelfSpine } from "./ShelfSpine"
 
 /** How far a pulled-out book comes forward and how far it turns to show its cover. */
 const PULL = { z: 110, rotateY: -26, y: -8 }
 const INSTANT: Transition = { duration: 0 }
+/** Narrower than this (px) a back board is just its foil frame: blurb lines and a barcode would only shimmer. */
+const THIN_BACK = 6
 
 export interface ShelfBookHandlers {
   onPointerEnter: (id: string, e: PointerEvent) => void
@@ -77,9 +79,9 @@ function Board({ book, side, shape, angle }: { book: ShelfItem["book"]; side: Bo
     ...(cover ? { left: "100%" } : { right: "100%" }),
   }
   return (
-    <div className={cover ? "cx-board cx-cover-face" : "cx-board cx-back-face"} data-face={side} style={style}>
+    <div className={cover ? "cx-strip cx-cover-face" : "cx-strip cx-back-face"} data-face={side} style={style}>
       <div className="absolute inset-0 overflow-hidden" style={{ transform: `skewY(${shape.skew}deg)`, transformOrigin: cover ? "0 50%" : "100% 50%" }}>
-        {cover ? <CoverArt book={book} width={shape.width} height={shape.height} /> : <BackBoard book={book} />}
+        {cover ? <CoverArt book={book} width={shape.width} height={shape.height} /> : shape.width < THIN_BACK ? <i className="cx-back-frame" /> : <BackBoard book={book} />}
       </div>
     </div>
   )
@@ -102,13 +104,18 @@ interface FacesProps {
 function Faces({ item, active, side, angle, shape }: FacesProps) {
   const { width, height, depth, book } = item
   const full = { left: (width - depth) / 2, width: depth, height, ["--shade" as string]: faceShade(angle) }
+  // a resting book's top face is cut off at `restDepth` (see faces.ts); the pulled-out one shows its full depth
+  const topDepth = active ? depth : restDepth(depth)
   return (
     <div className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(${-depth / 2}px)` }}>
       <div className="cx-face" data-face="spine" style={{ inset: 0, transform: `translateZ(${depth / 2}px)` }}>
         <ShelfSpine book={book} width={width} height={height} />
         {!active && side && shape && <Board book={book} side={side} shape={shape} angle={angle} />}
       </div>
-      <div className="cx-face cx-top" style={{ left: 0, width, height: depth, top: (height - depth) / 2, transform: `rotateX(90deg) translateZ(${height / 2}px)` }} />
+      <div
+        className="cx-face cx-top"
+        style={{ left: 0, width, height: topDepth, top: (height - topDepth) / 2, transform: `translateZ(${(depth - topDepth) / 2}px) rotateX(90deg) translateZ(${height / 2}px)` }}
+      />
       {active && (
         <>
           <div className="cx-face cx-cover-face" data-face="cover" style={{ ...full, transform: `rotateY(90deg) translateZ(${width / 2}px)` }}>
@@ -138,7 +145,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
   const { book } = item
   const cloth = clothFor(book).base
   const { side, distance } = viewFace(item.x, item.width, rowWidth / 2)
-  const shape = side ? boardShape(distance, item.height, shownWidth(distance, item.depth, scaleForWidth(rowWidth)), side) : null
+  const shape = side ? boardShape(distance, item.height, shownWidth(distance, item.depth, scaleForWidth(rowWidth)), side, item.depth) : null
   return (
     <motion.div
       className="cx-book"
