@@ -8,7 +8,7 @@ const cwd = fileURLToPath(new URL("..", import.meta.url))
 const MOCK_PORT = process.env.MOCK_PORT ?? "8123"
 const WEB_PORT = process.env.WEB_PORT ?? "3100"
 const children = [
-  spawn(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "mock-server/server.ts"], {
+  spawn(process.execPath, ["--import", "tsx", "mock-server/server.ts"], {
     cwd,
     stdio: "inherit",
     env: { ...process.env, PORT: MOCK_PORT },

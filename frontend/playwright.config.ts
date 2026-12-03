@@ -43,7 +43,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON mock-server/server.ts",
+      command: "node --import tsx mock-server/server.ts",
       env: { PORT: String(MOCK_PORT) },
       url: `http://127.0.0.1:${MOCK_PORT}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
@@ -57,7 +57,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON mock-server/server.ts",
+      command: "node --import tsx mock-server/server.ts",
       env: { PORT: String(BIG_MOCK_PORT), MOCK_BOOKS: "64" },
       url: `http://127.0.0.1:${BIG_MOCK_PORT}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
