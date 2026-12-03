@@ -19,6 +19,7 @@ FIELD_GROUPS: tuple[tuple[str, ...], ...] = (
     ("summary",),
     ("categories",),
     ("binding",),
+    ("dimensions",),
     ("cover_url",),
     ("list_price", "currency"),
     ("availability",),

@@ -13,9 +13,12 @@ from booklib.providers.base import (
     PriceQuote,
     ProviderConfig,
 )
+from booklib.providers.dimensions import build_dimensions
 from booklib.providers.normalise import make_candidate, money
+from booklib.schemas.book import Dimensions
 
 URL = "https://www.googleapis.com/books/v1/volumes"
+_SIZE_KEYS = ("height", "width", "thickness")
 _SALEABILITY = {
     "FOR_SALE": Availability.in_stock,
     "FREE": Availability.in_stock,
@@ -38,6 +41,10 @@ def _cover(info: dict[str, Any]) -> str | None:
     return url.replace("http://", "https://", 1).replace("&edge=curl", "")
 
 
+def _dimensions(info: dict[str, Any]) -> Dimensions | None:
+    return build_dimensions(**{k: (info.get("dimensions") or {}).get(k) for k in _SIZE_KEYS})
+
+
 def _candidate(provider: str, volume: dict[str, Any]) -> BookCandidate | None:
     info = volume.get("volumeInfo") or {}
     return make_candidate(
@@ -53,6 +60,7 @@ def _candidate(provider: str, volume: dict[str, Any]) -> BookCandidate | None:
         page_count=info.get("pageCount"),
         summary=info.get("description"),
         categories=info.get("categories"),
+        dimensions=_dimensions(info),
         cover_url=_cover(info),
         provider_url=info.get("canonicalVolumeLink") or info.get("infoLink"),
     )

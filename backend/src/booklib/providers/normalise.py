@@ -244,6 +244,7 @@ def make_candidate(provider: str, **raw: Any) -> BookCandidate | None:
         summary=clean_text(raw.get("summary")),
         categories=clean_categories(raw.get("categories") or []),
         binding=binding_of(raw.get("binding")),
+        dimensions=raw.get("dimensions"),
         cover_url=raw.get("cover_url") or None,
         provider_url=raw.get("provider_url") or None,
         list_price=money(raw.get("list_price")),

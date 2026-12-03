@@ -9,6 +9,7 @@ import re
 from booklib.models.enums import Binding
 from booklib.providers.abstract import HttpProvider
 from booklib.providers.base import BookCandidate, Capability, ProviderConfig
+from booklib.providers.dimensions import parse_dimensions
 from booklib.providers.marc import MarcRecord, parse_sru_records
 from booklib.providers.normalise import barcode_of, binding_of, make_candidate
 
@@ -76,6 +77,7 @@ def _candidate(provider: str, record: MarcRecord, code: str | None = None) -> Bo
         language=_language(record),
         categories=_subjects(record),
         binding=_binding(record),
+        dimensions=parse_dimensions(record.first("300", "c")),
         list_price=price,
         currency=currency,
         provider_url=f"https://d-nb.info/{idn}" if idn else None,

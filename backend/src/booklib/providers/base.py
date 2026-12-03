@@ -15,6 +15,7 @@ from typing import Any, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from booklib.models.enums import Availability, Binding
+from booklib.schemas.book import Dimensions
 
 
 class Capability(StrEnum):
@@ -54,6 +55,7 @@ class BookCandidate(BaseModel):
     summary: str | None = None
     categories: list[str] = []
     binding: Binding | None = None
+    dimensions: Dimensions | None = None
     cover_url: str | None = None
     provider_url: str | None = None
     list_price: Decimal | None = None

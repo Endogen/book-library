@@ -10,6 +10,7 @@ from typing import Any
 
 from booklib.providers.abstract import HttpProvider
 from booklib.providers.base import BookCandidate, Capability, ProviderConfig
+from booklib.providers.dimensions import parse_dimensions
 from booklib.providers.http import ProviderError
 from booklib.providers.normalise import make_candidate
 
@@ -97,6 +98,7 @@ class OpenLibraryProvider(HttpProvider):
             summary=_description(work),
             categories=_subject_names(entry),
             binding=edition.get("physical_format"),
+            dimensions=parse_dimensions(edition.get("physical_dimensions")),
             cover_url=cover.get("large") or cover.get("medium"),
             provider_url=url.replace("http://", "https://", 1) if url else None,
         )

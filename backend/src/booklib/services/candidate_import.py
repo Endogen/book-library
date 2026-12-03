@@ -29,6 +29,7 @@ CANDIDATE_FIELDS = (
     "summary",
     "categories",
     "binding",
+    "dimensions",
 )
 
 

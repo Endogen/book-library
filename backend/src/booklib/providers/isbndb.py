@@ -16,7 +16,9 @@ from booklib.providers.base import (
     PriceQuote,
     ProviderConfig,
 )
+from booklib.providers.dimensions import parse_labelled, parse_structured
 from booklib.providers.normalise import make_candidate, money
+from booklib.schemas.book import Dimensions
 
 BASE = "https://api2.isbndb.com"
 CURRENCY = "USD"
@@ -28,6 +30,12 @@ _ROLE = re.compile(
 
 def _authors(book: dict[str, Any]) -> list[str]:
     return [a for a in book.get("authors") or [] if isinstance(a, str) and not _ROLE.search(a)]
+
+
+def _dimensions(book: dict[str, Any]) -> Dimensions | None:
+    return parse_structured(book.get("dimensions_structured")) or parse_labelled(
+        book.get("dimensions")
+    )
 
 
 def _candidate(provider: str, book: dict[str, Any]) -> BookCandidate | None:
@@ -45,6 +53,7 @@ def _candidate(provider: str, book: dict[str, Any]) -> BookCandidate | None:
         summary=book.get("synopsis") or book.get("overview"),
         categories=book.get("subjects"),
         binding=book.get("binding"),
+        dimensions=_dimensions(book),
         cover_url=book.get("image"),
         list_price=book.get("msrp"),
         currency=CURRENCY,
