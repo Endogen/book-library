@@ -148,7 +148,7 @@
  * Content-sized widgets (insights, text) take the height of their content at every breakpoint; the row span only
  * reserves the space (see model/fit-layout.ts), so the panel itself never shows empty space below its content.
  */
-.a-grid .a-cell[data-fit="true"] {
+.a-grid .a-cell[data-fit] {
   align-self: start;
   min-height: 0;
 }

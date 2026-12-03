@@ -56,7 +56,7 @@ export function DataTable({ result, build, pageSize = 10, bars = true, interacti
   const firstDim = result.columns.find((c) => c.kind === "dimension")
   return (
     <div className="flex h-full min-h-0 flex-col" onKeyDown={onKeyDown}>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div data-fit-body="" className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse text-sm" aria-label={label}>
           <thead>
             <tr>
@@ -128,7 +128,7 @@ export function PivotTable({ result, build, totals = true, interaction, label }:
   const fmt = (v: number | null) => cellText(measure, v, build, true)
   const [rowDim, colDim] = result.columns.filter((c) => c.kind === "dimension")
   return (
-    <div className="h-full overflow-auto" onKeyDown={onKeyDown}>
+    <div data-fit-body="" className="h-full overflow-auto" onKeyDown={onKeyDown}>
       <table className="w-full border-collapse text-sm" aria-label={label}>
         <thead>
           <tr>
