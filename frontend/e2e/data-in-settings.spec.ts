@@ -23,6 +23,23 @@ test.describe("import & export inside Settings", () => {
     await expect(page).toHaveURL(/section=backup/)
   })
 
+  test("the export / import / backup switcher sits in one row beside the vertical settings rail", async ({ page }) => {
+    await page.goto("/settings?tab=data")
+    const tops = await Promise.all(["Export", "Import", "Backup"].map(async (name) => Math.round((await page.getByRole("tab", { name, exact: true }).boundingBox())!.y)))
+    expect(new Set(tops).size).toBe(1)
+  })
+
+  test("the settings rail stays a vertical list under the page heading", async ({ page, isMobile }) => {
+    test.skip(isMobile || (page.viewportSize()?.width ?? 0) < 768, "phones use stacked sections")
+    await page.goto("/settings")
+    const heading = await page.getByRole("heading", { name: "Settings", level: 1 }).boundingBox()
+    const boxes = await Promise.all(["Providers", "Library", "Appearance", "Import & export"].map((name) => page.getByRole("tab", { name, exact: true }).boundingBox()))
+    const [first, ...rest] = boxes.map((b) => b!)
+    expect(first.y).toBeGreaterThan(heading!.y + heading!.height)
+    expect(new Set(boxes.map((b) => Math.round(b!.x))).size).toBe(1)
+    rest.forEach((b, i) => expect(b.y).toBeGreaterThan(boxes[i]!.y))
+  })
+
   for (const [from, to] of [
     ["/data", /\/settings\?tab=data$/],
     ["/data?tab=import", /\/settings\?tab=data&section=import$/],
