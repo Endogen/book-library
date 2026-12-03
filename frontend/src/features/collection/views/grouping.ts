@@ -19,7 +19,7 @@ export interface BookGroup {
   books: BookSummary[]
 }
 
-const STATUS_ORDER = ["reading", "unread", "read", "abandoned"] as const
+const STATUS_ORDER: readonly string[] = ["reading", "unread", "read", "abandoned"]
 export const NONE_KEY = "~none"
 
 function keyOf(book: BookSummary, mode: GroupMode): string | null {
@@ -46,7 +46,7 @@ function compareKeys(mode: GroupMode) {
   return (a: string, b: string) => {
     if (a === NONE_KEY) return 1
     if (b === NONE_KEY) return -1
-    if (mode === "status") return STATUS_ORDER.indexOf(a as never) - STATUS_ORDER.indexOf(b as never)
+    if (mode === "status") return STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b)
     return a.localeCompare(b, undefined, { sensitivity: "base" })
   }
 }

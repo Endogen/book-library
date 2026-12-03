@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
+import { bookMetadata } from "@/features/book/book-metadata"
 import { BookDetail } from "@/features/book/book-detail"
 import { PageShell } from "@/components/codex/PageShell"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -8,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 /** The static export (GitHub Pages demo) must name every id it renders; a server build renders them on demand. */
 export const generateStaticParams = DEMO ? bookParams : undefined
 
-export const metadata = { title: "Book" }
+export const generateMetadata = ({ params }: PageProps<"/books/[id]">) => bookMetadata("detail", params)
 
 async function Detail({ params }: { params: PageProps<"/books/[id]">["params"] }) {
   const { id } = await params

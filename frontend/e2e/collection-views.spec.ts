@@ -111,6 +111,27 @@ test.describe("the library banner", () => {
   })
 })
 
+test.describe("announcing the result count", () => {
+  for (const view of VIEWS) {
+    test(`in the ${view} view a screen reader hears the count after a search, and nothing on first load`, async ({ page, mock }) => {
+      void mock
+      await page.goto(`/?view=${view.toLowerCase()}`)
+      await hydrated(page)
+      await expect(bookTargets(page, view).first()).toBeVisible()
+      const live = page.getByTestId("result-announcer")
+      await expect(live).toHaveAttribute("aria-live", "polite")
+      await expect(live).toBeEmpty()
+      const search = page.getByRole("searchbox", { name: "Search the collection" })
+      // Real keystrokes: WebKit's synthetic `fill` on type=search never reaches React's onChange.
+      await search.pressSequentially("dune")
+      await expect(live).toHaveText("1 book")
+      await search.clear()
+      await search.pressSequentially("zzqx")
+      await expect(live).toHaveText("No books match")
+    })
+  }
+})
+
 test.describe("opening a book", () => {
   for (const view of VIEWS) {
     test(`from the ${view} view`, async ({ page, mock }) => {

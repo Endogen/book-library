@@ -89,4 +89,16 @@ describe("plainValue", () => {
     expect(plainValue("subtitle", row)).toBe("")
     expect(plainValue("notes", row)).toBe("")
   })
+
+  it("renders every catalogue column as a plain string, never an object dump", () => {
+    const full: ListRow = { ...row, spine_color: "#334455", series_name: "Rose", series_index: 2, notes: "n", language: "it", publisher: "Bompiani" }
+    for (const { key } of BOOK_COLUMNS) expect(plainValue(key, full), key).not.toContain("[object")
+    expect(plainValue("spine_color", full)).toBe("#334455")
+    expect(plainValue("series_index", full)).toBe("2")
+    expect(plainValue("language", full)).toBe("it")
+  })
+
+  it("is empty for a column the row does not carry", () => {
+    expect(plainValue("no_such_column", row)).toBe("")
+  })
 })

@@ -203,3 +203,17 @@ test.describe("reader", () => {
     await expect(page).toHaveURL(/\/books\/b04$/)
   })
 })
+
+test.describe("tab titles", () => {
+  test("the tab names the book on its detail, edit and reader pages, and says when it does not exist", async ({ page, mock }) => {
+    mock.session.authed = true
+    await page.goto("/books/b01")
+    await expect(page).toHaveTitle("Dune · Codex")
+    await page.goto("/books/b01/edit")
+    await expect(page).toHaveTitle("Edit Dune · Codex")
+    await page.goto("/books/b01/read")
+    await expect(page).toHaveTitle("Reading Dune · Codex")
+    await page.goto("/books/no-such-book")
+    await expect(page).toHaveTitle("Book not found · Codex")
+  })
+})

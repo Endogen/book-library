@@ -15,6 +15,7 @@ import { useMotionPreset } from "@/lib/motion"
 import { BulkBar } from "./bulk-bar"
 import { CollectionToolbar } from "./collection-toolbar"
 import { FilterPanel } from "./filter-panel"
+import { ResultAnnouncer } from "./result-announcer"
 import { useFilterSidebar } from "./use-filter-sidebar"
 import { SelectionProvider, useSelection, useSelectionStore } from "./selection"
 import { useCollectionFilters, usePreviewParam } from "./use-collection-url"
@@ -136,6 +137,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
       <h1 className="sr-only">The collection</h1>
       <WithSidebar open={sidebar.open} filters={filters} onChange={setFilters} onHide={() => sidebar.setOpen(false)}>
         <section aria-label="Books" className="min-w-0">
+          <ResultAnnouncer total={query.total} settled={!query.isFetching} signature={serializeFilters(filters).toString()} />
           <CollectionToolbar
             filters={filters}
             onChange={setFilters}

@@ -116,6 +116,18 @@ const yesNo = (v: boolean | undefined) => (v ? "yes" : "no")
 const list = (v: readonly string[]) => v.join("; ")
 const orEmpty = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v))
 
+type Scalar = string | number | null | undefined
+
+function isScalar(value: unknown): value is Scalar {
+  return value === null || value === undefined || typeof value === "string" || typeof value === "number"
+}
+
+/** A row field by column key, when it is a plain value; anything else (lists, flags, objects) has its own getter. */
+function scalarField(row: ListRow, key: string): Scalar {
+  const value: unknown = Reflect.get(row, key)
+  return isScalar(value) ? value : undefined
+}
+
 type Getter = (row: ListRow, locale: string) => string
 
 const GETTERS: Record<string, Getter> = {
@@ -143,5 +155,5 @@ const GETTERS: Record<string, Getter> = {
 export function plainValue(key: string, row: ListRow, locale = "en"): string {
   const getter = GETTERS[key]
   if (getter) return getter(row, locale)
-  return orEmpty((row as unknown as Record<string, string | number | null | undefined>)[key])
+  return orEmpty(scalarField(row, key))
 }
