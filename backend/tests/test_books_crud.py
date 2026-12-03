@@ -234,3 +234,9 @@ async def test_by_barcode_unknown_and_invalid(client: httpx.AsyncClient) -> None
     invalid = await client.get(f"{BOOKS}/by-barcode/123")
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "invalid_barcode"
+
+
+async def test_nul_byte_in_a_text_field_is_a_422_not_a_500(auth: httpx.AsyncClient) -> None:
+    response = await auth.post(BOOKS, json={"title": "Bad\x00title"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_value"

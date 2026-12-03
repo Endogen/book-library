@@ -143,7 +143,7 @@ export const facetsSchema = z.object({
 })
 export type Facets = z.infer<typeof facetsSchema>
 
-export const liveRefreshSchema = z.object({
+const liveBlockSchema = z.object({
   live_price: nullableDecimal,
   live_currency: nullableString,
   live_availability: availabilitySchema.nullable().default(null),
@@ -151,4 +151,13 @@ export const liveRefreshSchema = z.object({
   live_url: nullableString,
   live_checked_at: nullableString,
 })
-export type LiveBlock = z.infer<typeof liveRefreshSchema>
+export type LiveBlock = z.infer<typeof liveBlockSchema>
+
+/** `POST /books/{id}/live/refresh`: the book's updated live block, plus who answered, who had nothing, who failed. */
+export const liveRefreshSchema = z.object({
+  live: liveBlockSchema,
+  answered: z.array(z.object({ provider: z.string(), price: z.number().nullable().default(null), currency: nullableString, availability: nullableString, url: nullableString })).default([]),
+  no_data: z.array(z.string()).default([]),
+  failed: z.array(z.object({ provider: z.string(), error: z.string() })).default([]),
+})
+export type LiveRefresh = z.infer<typeof liveRefreshSchema>

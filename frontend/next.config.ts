@@ -29,11 +29,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  images: {
-    // Covers are served (and thumbnailed) by the backend image route; next/image may also wrap them.
-    localPatterns: [{ pathname: "/api/v1/images/**" }, { pathname: "/**" }],
-    formats: ["image/avif", "image/webp"],
-  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },

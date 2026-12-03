@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useMemo } from "react"
+import { PREVIEW_PARAM } from "@/features/book/use-preview-nav"
 import { applyFilters, parseFilters, type BookFilters } from "@/lib/filters/codec"
 
 /** Builds `pathname?qs`, omitting a dangling `?`. */
@@ -26,7 +27,6 @@ export function useCollectionFilters() {
   return { filters, setFilters, update, params: key }
 }
 
-const PREVIEW_PARAM = "book"
 /** True when the current preview was opened by an in-app push (so closing can go back). */
 let openedByPush = false
 

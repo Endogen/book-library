@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { DoneStep } from "../done-step"
 import { EMPTY_VALUES } from "@/features/book-form/model"
 import { NO_COVER } from "@/features/book-form/cover"
@@ -14,7 +14,6 @@ import { barcodeHref, type BarcodeRoute } from "../wizard"
 export function ManualFlow() {
   const router = useRouter()
   const params = useSearchParams()
-  const [direction] = useState<1 | -1>(1)
   const barcode = checkBarcode(params.get("barcode") ?? "").code ?? ""
   const book = params.get("book")
   const initial = useMemo(() => ({ ...EMPTY_VALUES, barcode }), [barcode])
@@ -25,7 +24,7 @@ export function ManualFlow() {
       stepTitle={isDone ? "Added to your library" : "Describe the book"}
       stepKey={isDone ? "done" : "form"}
       progress={{ steps: ["Describe", "Saved"], index: isDone ? 1 : 0 }}
-      direction={direction}
+      direction={1}
       wide
       onBack={isDone ? null : () => router.push("/add")}
       backLabel="All ways to add"

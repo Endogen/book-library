@@ -80,7 +80,7 @@ export function BottomNav() {
         aria-label="Primary"
         className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-1px_0_rgb(var(--shadow-rgb)/0.04),0_-8px_16px_-12px_rgb(var(--shadow-rgb)/0.3)] backdrop-blur-md md:hidden"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item, pathname)
             return (

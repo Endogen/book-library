@@ -7,6 +7,8 @@ export const qk = {
   books: {
     all: ["books"] as const,
     list: (filters: BookFilters) => ["books", "list", filters] as const,
+    /** A flat, non-paged result (the command palette). It must not share `list`'s key: that one holds infinite-query data. */
+    search: (text: string) => ["books", "search", text] as const,
     detail: (id: string) => ["books", "detail", id] as const,
   },
   facets: ["facets"] as const,

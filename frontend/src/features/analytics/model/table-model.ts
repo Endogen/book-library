@@ -118,7 +118,7 @@ export function buildLeaderboard(r: AnalyticsQueryResult, opts: BuildOptions & {
   if (!measure) return []
   const order = sortedIndexes(r.rows, { key: measure.key, dir: "desc" }).slice(0, opts.limit ?? 10)
   const max = Math.max(0, ...order.map((i) => (typeof r.rows[i][measure.key] === "number" ? (r.rows[i][measure.key] as number) : 0)))
-  let last: number | null = null
+  let last: number | null | undefined
   let rank = 0
   return order.map((i, k) => {
     const value = typeof r.rows[i][measure.key] === "number" ? (r.rows[i][measure.key] as number) : null

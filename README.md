@@ -35,7 +35,11 @@ copy .env.example .env     # set POSTGRES_PASSWORD, BOOKLIB_ADMIN_PASSWORD, BOOK
 docker compose up -d
 ```
 
-Put it behind HTTPS (the camera scanner only works on HTTPS or localhost) and set `BOOKLIB_COOKIE_SECURE=true`.
+This starts PostgreSQL and the API (published on `127.0.0.1:8000` only). **The web app is not part of the compose file yet**
+(there is no frontend Dockerfile): run it next to the stack with `npm run build && npm start` in `frontend/` with
+`BOOKLIB_BACKEND_URL=http://127.0.0.1:8000` set at build time (the `/api` and `/mcp` rewrites are fixed by `next build`),
+and put a reverse proxy with HTTPS in front of the web app (the camera scanner only works on HTTPS or localhost).
+Set `BOOKLIB_COOKIE_SECURE=true` and `BOOKLIB_PUBLIC_URL=https://your-host`.
 The compose file has not been run on the development machine (no Docker there), so treat it as a starting point.
 
 ## Configure
@@ -46,7 +50,7 @@ Open Library works with no key. Google Books effectively needs a key. Amazon's P
 ## Tests
 
 ```powershell
-cd backend;  uv run pytest          # 975 tests, ~6 min, real embedded Postgres
+cd backend;  uv run pytest          # about a thousand tests, several minutes, real embedded Postgres
 cd frontend; npm run typecheck; npm run lint; npm test; npm run test:e2e
 ```
 

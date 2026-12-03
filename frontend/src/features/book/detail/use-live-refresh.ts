@@ -10,9 +10,9 @@ export function useLiveRefresh(bookId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => booksApi.refreshLive(bookId),
-    onSuccess: async (block) => {
+    onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: qk.books.detail(bookId) })
-      toast.success(block.live_price === null ? "Checked: no price found" : "Market price updated")
+      toast.success(result.live.live_price === null ? "Checked: no price found" : "Market price updated")
     },
     onError: (error) => toast.error("Could not refresh the market", { description: error instanceof Error ? error.message : undefined }),
   })

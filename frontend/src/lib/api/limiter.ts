@@ -18,6 +18,8 @@ export class Limiter {
   }
 
   private acquire(signal?: AbortSignal): Promise<void> {
+    // An already-aborted signal never fires `abort` again: refuse here instead of queueing or starting the task.
+    if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"))
     if (this.active < this.max) {
       this.active++
       return Promise.resolve()

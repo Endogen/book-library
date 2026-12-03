@@ -64,9 +64,7 @@ async def listing(http: httpx.AsyncClient) -> dict[str, dict[str, Any]]:
     return {p["key"]: p for p in response.json()}
 
 
-async def test_empty_registry_lists_nothing(
-    client: httpx.AsyncClient, app: FastAPI
-) -> None:
+async def test_empty_registry_lists_nothing(client: httpx.AsyncClient, app: FastAPI) -> None:
     app.state.provider_registry = ProviderRegistry()
     response = await client.get(API)
     assert response.status_code == 200

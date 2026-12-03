@@ -6,6 +6,7 @@ import { CopyButton } from "@/components/codex/CopyButton"
 import { useAuth, useRateBook } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { barsOf, ean13Modules } from "../../lib/barcode"
+import { calendarDate } from "../../lib/time"
 import { Ledger, LedgerRow } from "../section-frame"
 
 const QUIET = 9 // quiet zone, in modules, on both sides of a barcode
@@ -55,14 +56,8 @@ function OwnerRating({ book }: { book: Book }) {
   return <RatingStars value={book.rating} size={18} showNumber onChange={authenticated ? (rating) => rate.mutate(rating) : undefined} onClear={authenticated ? () => rate.mutate(null) : undefined} />
 }
 
-function dateText(value: string | null): string | null {
-  if (!value) return null
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) || value.length <= 4 ? value : d.toLocaleDateString("en", { year: "numeric", month: "long", day: value.length > 7 ? "numeric" : undefined })
-}
-
 export function FactsSection({ book }: { book: Book }) {
-  const published = dateText(book.published_date)
+  const published = calendarDate(book.published_date)
   return (
     <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-start">
       <Ledger>

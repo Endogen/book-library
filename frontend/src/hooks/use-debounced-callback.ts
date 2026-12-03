@@ -16,6 +16,3 @@ export function useDebouncedCallback<Args extends unknown[]>(fn: (...args: Args)
     [delay],
   )
 }
-
-/** Debounced copy of a value. */
-export { useDebouncedValue } from "./use-debounced-value"

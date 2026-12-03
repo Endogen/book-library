@@ -23,10 +23,6 @@ interface Props {
   rows: number | null
 }
 
-function viz(state: ExplorerState, stacked: boolean): Record<string, unknown> {
-  return stacked ? { stacked: true } : {}
-}
-
 /** "Save to dashboard…": adds the current exploration as a widget to an existing dashboard or a new one (owner only). */
 export function SaveToDashboard({ state, catalog, rows }: Props) {
   const router = useRouter()
@@ -50,7 +46,7 @@ export function SaveToDashboard({ state, catalog, rows }: Props) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const type = effectiveChart(state, catalog, rows)
-    const spec = { type, title: title.trim() || titleFor(state, catalog), query: toQuery(state), viz: viz(state, state.stacked) }
+    const spec = { type, title: title.trim() || titleFor(state, catalog), query: toQuery(state), viz: state.stacked ? { stacked: true } : {} }
     try {
       const saved = await save(spec)
       setOpen(false)

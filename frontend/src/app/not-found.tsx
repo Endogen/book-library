@@ -10,6 +10,7 @@ export default function NotFound() {
     <PageShell width="prose" className="py-16">
       <p className="eyebrow mb-3 text-center">Error 404</p>
       <EmptyState
+        level={1}
         title="This page is not on our shelves"
         description="The book or page you asked for has been moved, lent out, or never existed."
         action={

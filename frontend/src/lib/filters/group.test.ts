@@ -91,8 +91,21 @@ describe("BookFilters <-> FilterGroup", () => {
     expect(drilldownHref({ op: "or", children: [] })).toBeNull()
   })
 
-  it("drops invalid enum values instead of producing a wrong list", () => {
+  it("refuses invalid enum values: dropping them would list every book", () => {
     const g: FilterGroup = { op: "and", children: [{ field: "rarity", op: "eq", value: "mythic" }] }
-    expect(groupToBookFilters(g)?.rarity).toEqual([])
+    expect(groupToBookFilters(g)).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ field: "rarity", op: "in", value: [] }] })).toBeNull()
+  })
+
+  it("refuses ANDed conditions that one filter cannot express instead of widening or overwriting them", () => {
+    const and = (...children: FilterGroup["children"]): FilterGroup => ({ op: "and", children })
+    // rare AND common matches nothing; the collection's "rarity" is ANY-of, so it would list both.
+    expect(groupToBookFilters(and({ field: "rarity", op: "eq", value: "rare" }, { field: "rarity", op: "eq", value: "common" }))).toBeNull()
+    expect(groupToBookFilters(and({ field: "language", op: "in", value: ["en", "de"] }, { field: "language", op: "in", value: ["de", "fr"] }))).toBeNull()
+    // the later, weaker bound would overwrite the stricter one
+    expect(groupToBookFilters(and({ field: "rating", op: "gte", value: 4 }, { field: "rating", op: "gte", value: 3 }))).toBeNull()
+    expect(groupToBookFilters(and({ field: "title", op: "contains", value: "a" }, { field: "title", op: "contains", value: "b" }))).toBeNull()
+    // repeated ALL-of values are fine
+    expect(groupToBookFilters(and({ field: "tag", op: "eq", value: "a" }, { field: "tag", op: "eq", value: "b" }))?.tag).toEqual(["a", "b"])
   })
 })

@@ -26,14 +26,14 @@ import { useFileUploads, type UploadItem } from "../use-file-uploads"
 
 const ICON: Record<string, typeof FileText> = { epub: BookOpen, pdf: ScrollText, txt: FileText, md: FileText }
 
-function DeleteFileButton({ file, bookId }: { file: BookFileMeta; bookId: string }) {
+function DeleteFileButton({ file }: { file: BookFileMeta }) {
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const remove = useMutation({
     mutationFn: () => booksApi.removeFile(file.id),
     onSuccess: async () => {
       setOpen(false)
-      await qc.invalidateQueries({ queryKey: qk.books.detail(bookId) })
+      await qc.invalidateQueries({ queryKey: qk.books.all })
       toast.success("Digital copy removed", { description: file.filename })
     },
     onError: (e) => toast.error("Could not remove the file", { description: e instanceof Error ? e.message : undefined }),
@@ -85,7 +85,7 @@ function FileRow({ book, file, owner }: { book: Book; file: BookFileMeta; owner:
         <a href={`/api/v1/files/${encodeURIComponent(file.id)}?download=true`} download={file.filename} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <Download aria-hidden="true" /> Download
         </a>
-        {owner && <DeleteFileButton file={file} bookId={book.id} />}
+        {owner && <DeleteFileButton file={file} />}
       </div>
     </li>
   )

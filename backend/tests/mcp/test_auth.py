@@ -51,6 +51,24 @@ async def test_repeated_bad_tokens_from_one_client_are_throttled(app: FastAPI) -
     assert statuses[-1] == 429
 
 
+async def test_behind_a_trusted_proxy_the_throttle_counts_the_real_client(
+    make_app: AppFactory,
+) -> None:
+    async with make_app(trust_proxy=True) as app:
+        _, good = await new_token(app)
+
+        async def bad_from(address: str) -> int:
+            headers = {"X-Forwarded-For": address}
+            return (await rpc(app, "tools/list", token="cdx_guess", headers=headers)).status_code
+
+        assert [await bad_from("203.0.113.7") for _ in range(21)][-1] == 429
+        # another client behind the same proxy is not locked out by it
+        headers = {"X-Forwarded-For": "198.51.100.2"}
+        other = await rpc(app, "tools/list", token=good, headers=headers)
+        assert other.status_code == 200
+        assert await bad_from("198.51.100.2") == 401
+
+
 async def test_open_mode_serves_read_tools_without_a_token(make_app: AppFactory) -> None:
     async with make_app(mcp_require_token=False) as app, connect(app) as client:
         assert payload(await call(client, "collection_overview"))["total_books"] == 0

@@ -86,9 +86,6 @@ class DateWindow(BaseModel):
         return self
 
 
-DateRange = DatePreset | DateWindow
-
-
 class SortSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

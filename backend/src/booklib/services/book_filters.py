@@ -6,7 +6,7 @@ Reused by the list endpoint and (via ``build_conditions``) by analytics/stats.
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, exists, func, select
+from sqlalchemy import ColumnElement, exists, func, select
 
 from booklib.models import Book, BookFile
 from booklib.schemas.book_filters import BookFilters, BookListQuery
@@ -85,7 +85,3 @@ def order_by(query: BookListQuery) -> list[ColumnElement]:
     primary = _primary_order(query)
     tiebreak = [func.lower(Book.title), Book.id]
     return tiebreak if primary is None else [primary, *tiebreak]
-
-
-def filtered_books(filters: BookFilters) -> Select:
-    return select(Book).where(*build_conditions(filters))

@@ -7,16 +7,11 @@ import { useAuth } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { humanize } from "@/lib/filters/codec"
 import { formatCurrency } from "@/lib/format"
+import { calendarDate } from "../../lib/time"
 import { Ledger, LedgerRow } from "../section-frame"
 
-const day = (value: string | null): string | null => {
-  if (!value) return null
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" })
-}
-
 function acquisition(book: Book): string | null {
-  const parts = [book.buy_price !== null ? formatCurrency(book.buy_price, book.buy_currency) : null, book.bought_at ? `at ${book.bought_at}` : null, day(book.buy_date) ? `on ${day(book.buy_date)}` : null]
+  const parts = [book.buy_price !== null ? formatCurrency(book.buy_price, book.buy_currency) : null, book.bought_at ? `at ${book.bought_at}` : null, calendarDate(book.buy_date) ? `on ${calendarDate(book.buy_date)}` : null]
   const text = parts.filter(Boolean).join(" ")
   return text || null
 }
@@ -62,8 +57,8 @@ export function CollectorSection({ book }: { book: Book }) {
     ["Acquired", acquisition(book)],
     ["Shelf", book.location],
     ["Lent to", book.lent_to],
-    ["Started", day(book.started_date)],
-    ["Finished", day(book.read_date)],
+    ["Started", calendarDate(book.started_date)],
+    ["Finished", calendarDate(book.read_date)],
   ]
   const present = rows.filter(([, v]) => v)
   const hasChips = book.tags.length > 0 || book.categories.length > 0

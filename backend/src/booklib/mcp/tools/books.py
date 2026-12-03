@@ -284,6 +284,8 @@ async def update_book(ctx: Context, **arguments: Any) -> CallToolResult:
     rt = runtime_of(ctx)
     book_id = parse_book_id(arguments.pop("book_id"))
     clear = {name: None for name in arguments.pop("clear_fields", None) or []}
+    if "cover_url" in clear:  # the cover is stored as an image reference, not as a URL
+        clear["cover_image_id"] = clear.pop("cover_url")
     cover_url = arguments.get("cover_url")
     patch = {**_field_values(arguments), **clear}
     if not patch and not cover_url:

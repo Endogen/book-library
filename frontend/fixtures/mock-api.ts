@@ -258,7 +258,12 @@ export function createMockApi(options: MockApiOptions = {}) {
     const checked = new Date().toISOString()
     Object.assign(book, { live_price: price, live_availability: "in_stock", live_source: "openlibrary", live_checked_at: checked })
     book.price_history = [...book.price_history, { id: `ph-${checked}`, price, currency: book.live_currency, availability: "in_stock", source: "openlibrary", checked_at: checked }]
-    return json({ live_price: price, live_currency: book.live_currency, live_availability: "in_stock", live_source: "openlibrary", live_url: book.live_url, live_checked_at: checked })
+    return json({
+      live: { live_price: price, live_currency: book.live_currency, live_availability: "in_stock", live_source: "openlibrary", live_url: book.live_url, live_checked_at: checked },
+      answered: [{ provider: "openlibrary", price, currency: book.live_currency, availability: "in_stock", url: book.live_url }],
+      no_data: [],
+      failed: [],
+    })
   }
 
   const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail })

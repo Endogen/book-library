@@ -1,6 +1,8 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { FIXTURE_BOOKS, toApiBook } from "../../../../../fixtures/books"
+import { installFetchMock } from "@/test/fetch-mock"
 import { renderWithProviders } from "@/test/render"
 import { FilesSection } from "./files"
 
@@ -33,5 +35,14 @@ describe("FilesSection", () => {
     auth.authenticated = false
     renderWithProviders(<FilesSection book={{ ...book, files: [] }} />)
     expect(screen.getByText("No digital copies.")).toBeInTheDocument()
+  })
+  it("refreshes the collection lists after deleting a copy, since a list row says whether a book has one", async () => {
+    auth.authenticated = true
+    installFetchMock().on("DELETE", /^\/api\/v1\/files\//, { status: 204 })
+    const { client } = renderWithProviders(<FilesSection book={book} />)
+    const invalidate = vi.spyOn(client, "invalidateQueries")
+    await userEvent.click(screen.getAllByRole("button", { name: /^Delete / })[0])
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["books"] }))
   })
 })

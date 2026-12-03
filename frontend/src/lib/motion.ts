@@ -29,36 +29,11 @@ export const tween = {
   quick: { duration: duration.fast, ease: ease.standard },
 } as const satisfies Record<string, Transition>
 
-/** Stagger children by `step` seconds, capped so long lists don't take forever. */
-export function stagger(step = 0.035, cap = 0.4) {
-  return (index: number) => Math.min(index * step, cap)
-}
-
 export const variants = {
   fade: {
     hidden: { opacity: 0 },
     show: { opacity: 1, transition: tween.fade },
     exit: { opacity: 0, transition: tween.quick },
-  },
-  rise: {
-    hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0, transition: tween.fade },
-    exit: { opacity: 0, y: -4, transition: tween.quick },
-  },
-  scale: {
-    hidden: { opacity: 0, scale: 0.97 },
-    show: { opacity: 1, scale: 1, transition: spring.smooth },
-    exit: { opacity: 0, scale: 0.985, transition: tween.quick },
-  },
-  /** Container that staggers `rise` children. */
-  list: {
-    hidden: {},
-    show: { transition: { staggerChildren: 0.04, delayChildren: 0.03 } },
-  },
-  /** Page transition (template.tsx): a short lift-in, no exit (App Router unmounts instantly). */
-  page: {
-    hidden: { opacity: 0, y: 6 },
-    show: { opacity: 1, y: 0, transition: { duration: duration.base, ease: ease.paper } },
   },
 } as const satisfies Record<string, Variants>
 
@@ -72,9 +47,6 @@ export function useMotionPreset(name: VariantName): Variants {
   const reduce = useReducedMotion()
   return reduce ? reduced : variants[name]
 }
-
-export const hoverLift = { y: -4, transition: spring.snappy } as const
-export const press = { scale: 0.98, transition: spring.snappy } as const
 
 /**
  * Whether decorative motion may play: false for `prefers-reduced-motion` and for the Settings > Appearance override

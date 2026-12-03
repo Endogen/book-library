@@ -4,6 +4,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from booklib.api.auth import client_ip
 from booklib.errors import TooManyRequests
 from booklib.mcp.caller import ANONYMOUS, BASE_URL_KEY, CALLER_KEY, Caller
 from booklib.mcp.guard import AUTH_REQUIRED, RATE_LIMITED, TOKEN_HELP
@@ -58,7 +59,7 @@ class McpGate:
             if self._rt.settings.mcp_require_token:
                 raise Rejection(401, AUTH_REQUIRED, MISSING, {"WWW-Authenticate": "Bearer"})
             return ANONYMOUS
-        client = request.client.host if request.client else "unknown"
+        client = client_ip(request, self._rt.settings)  # behind a proxy: the real client
         self._guard_failures(client)
         async with self._rt.session() as session:
             principal = await auth_service.authenticate_request(

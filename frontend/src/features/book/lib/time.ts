@@ -20,3 +20,19 @@ export function relativeTime(iso: string | null, now: number = Date.now(), local
   }
   return fmt.format(Math.round(seconds / 60), "minute")
 }
+
+/** "2024", "2024-03" and "2024-03-18": the precisions a book's dates come in. */
+const PARTIAL_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/
+
+/**
+ * A book's date as people read it ("March 18, 2024"), at the precision it was given. A calendar date is not an instant:
+ * it is read and printed in UTC, so no time zone can move it to the day or month before.
+ */
+export function calendarDate(value: string | null, locale = "en"): string | null {
+  if (!value) return null
+  const parts = PARTIAL_DATE.exec(value)
+  if (parts && !parts[1]) return value
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString(locale, { year: "numeric", month: "long", day: !parts || parts[2] ? "numeric" : undefined, ...(parts ? { timeZone: "UTC" } : null) })
+}

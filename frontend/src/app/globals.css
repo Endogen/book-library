@@ -60,14 +60,6 @@
   --color-chart-axis: var(--chart-axis);
   --color-chart-positive: var(--chart-positive);
   --color-chart-negative: var(--chart-negative);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
   /* codex brand tokens (theme-aware) */
   --color-ink: var(--ink);
@@ -216,15 +208,6 @@
 
   --radius: 2px;
 
-  --sidebar: var(--paper-raised);
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--oxblood);
-  --sidebar-primary-foreground: #fbf4e4;
-  --sidebar-accent: #ecdfbc;
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--rule);
-  --sidebar-ring: #8a6a1f;
-
   --chamfer: 14px;
   --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .26 0 0 0 0 .17 0 0 0 0 .08 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --texture-cloth: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
@@ -298,15 +281,6 @@
   --chart-axis: #a99a80;
   --chart-positive: #6fb08f;
   --chart-negative: #ff6b71;
-
-  --sidebar: var(--paper-raised);
-  --sidebar-foreground: #ece0c6;
-  --sidebar-primary: #cfa64d;
-  --sidebar-primary-foreground: #1b1612;
-  --sidebar-accent: #33291c;
-  --sidebar-accent-foreground: #f4e9cf;
-  --sidebar-border: var(--rule);
-  --sidebar-ring: #d9b45f;
 
   --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .8 0 0 0 0 .6 0 0 0 .32 -.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --texture-cloth: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
@@ -486,15 +460,6 @@
 }
 
 /* Rules */
-@utility rule-b {
-  border-bottom: 1px solid var(--rule);
-}
-@utility rule-t {
-  border-top: 1px solid var(--rule);
-}
-@utility rule-double {
-  border-bottom: 3px double var(--rule-strong);
-}
 @utility hairline {
   border: 1px solid var(--rule);
 }
@@ -542,32 +507,12 @@
     0 max(0px, calc(var(--c-tl-set, 0px) - 0.586px))
   );
 }
-/* A turned-down page corner: cut + shaded flap */
-@utility dog-ear {
-  --fold: 18px;
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
-  &::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: var(--fold);
-    height: var(--fold);
-    background: linear-gradient(225deg, transparent 49.5%, var(--rule-strong) 50%, var(--sunken) 52%, var(--paper-raised) 100%);
-    pointer-events: none;
-  }
-}
-
 /* Ribbon bookmark with a swallow-tail notch */
 @utility ribbon-shape {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
 }
 
 /* Paper & cloth surfaces */
-@utility paper-grain {
-  background-image: var(--texture-noise);
-}
 @utility cloth {
   background-image: var(--texture-cloth);
 }
@@ -620,11 +565,6 @@
   background: linear-gradient(100deg, var(--muted) 30%, color-mix(in oklab, var(--muted) 55%, var(--paper-raised)) 50%, var(--muted) 70%);
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
-}
-
-/* Spine & cover helpers */
-@utility spine-lines {
-  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.18) 0 2px, transparent 2px calc(100% - 3px), rgb(0 0 0 / 0.25) calc(100% - 3px));
 }
 
 .scroll-x-hidden {

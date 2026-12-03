@@ -14,7 +14,7 @@ from booklib.models.enums import Binding, Condition, Rarity, ReadStatus
 
 SORT_KEYS = ("title", "author", "added", "published", "rating", "pages", "price", "rarity")
 SORT_KEYS_WITH_RELEVANCE = (*SORT_KEYS, "relevance")
-_SORT_PATTERN = re.compile(rf"^-?({'|'.join(SORT_KEYS_WITH_RELEVANCE)})$")
+_SORT_PATTERN = re.compile(rf"-?({'|'.join(SORT_KEYS_WITH_RELEVANCE)})")
 
 
 class BookFilters(BaseModel):
@@ -63,7 +63,7 @@ class BookListQuery(BookFilters):
     @field_validator("sort")
     @classmethod
     def _valid_sort(cls, value: str | None) -> str | None:
-        if value is not None and not _SORT_PATTERN.match(value):
+        if value is not None and not _SORT_PATTERN.fullmatch(value):
             raise ValueError(
                 f"sort must be one of {', '.join(SORT_KEYS)} (optionally prefixed by -)"
             )

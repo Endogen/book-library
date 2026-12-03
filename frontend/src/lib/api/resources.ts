@@ -1,6 +1,6 @@
 /** Typed, validated fetchers — one function per endpoint. Hooks (./hooks) wrap these. */
 import { api } from "./client"
-import { downloadExport, uploadForm, type UploadProgress } from "./transfer"
+import { uploadForm, type UploadProgress } from "./transfer"
 import {
   apiTokensSchema,
   authStateSchema,
@@ -9,7 +9,6 @@ import {
   bookSchema,
   createdTokenSchema,
   facetsSchema,
-  imageUploadSchema,
   importResultSchema,
   liveRefreshSchema,
   providersSchema,
@@ -32,34 +31,15 @@ export const booksApi = {
   list: (filters: BookFilters, paging: Paging, signal?: AbortSignal) =>
     api.get("/books", { query: toApiQuery(filters, paging), schema: bookPageSchema, signal }),
   get: (id: string, signal?: AbortSignal) => api.get(`/books/${encodeURIComponent(id)}`, { schema: bookSchema, signal }),
-  byBarcode: (barcode: string) => api.get(`/books/by-barcode/${encodeURIComponent(barcode)}`, { schema: bookSchema }),
   create: (input: BookInput) => api.post("/books", input, { schema: bookSchema }),
   update: (id: string, patch: BookPatch) => api.patch(`/books/${encodeURIComponent(id)}`, patch, { schema: bookSchema }),
   remove: (id: string) => api.delete(`/books/${encodeURIComponent(id)}`),
-  uploadCover: (id: string, file: File) => {
-    const form = new FormData()
-    form.set("file", file)
-    return api.post(`/books/${encodeURIComponent(id)}/cover`, form, { schema: bookSchema })
-  },
   coverFromUrl: (id: string, url: string) => api.post(`/books/${encodeURIComponent(id)}/cover-from-url`, { url }, { schema: bookSchema }),
-  uploadFile: (id: string, file: File) => {
-    const form = new FormData()
-    form.set("file", file)
-    return api.post(`/books/${encodeURIComponent(id)}/files`, form)
-  },
   removeFile: (fileId: string) => api.delete(`/files/${encodeURIComponent(fileId)}`),
   refreshLive: (id: string) => api.post(`/books/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: liveRefreshSchema }),
 }
 
 export const facetsApi = { get: (signal?: AbortSignal) => api.get("/facets", { schema: facetsSchema, signal }) }
-
-export const imagesApi = {
-  upload: (file: File | Blob) => {
-    const form = new FormData()
-    form.set("file", file)
-    return api.post("/images", form, { schema: imageUploadSchema })
-  },
-}
 
 export const providersApi = {
   list: () => api.get("/providers", { schema: providersSchema }),
@@ -124,6 +104,4 @@ export const dataApi = {
       onProgress: opts.onProgress,
       signal: opts.signal,
     }),
-  /** Streams a `.codex` archive (see `downloadExport`). */
-  exportArchive: downloadExport,
 }

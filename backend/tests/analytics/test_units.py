@@ -47,6 +47,22 @@ def test_period_series_is_contiguous_and_inclusive() -> None:
     ]
 
 
+def test_the_last_representable_period_ends_the_series_instead_of_overflowing() -> None:
+    assert temporal.period_series(date(9999, 11, 1), date(9999, 12, 31), "month") == [
+        date(9999, 11, 1),
+        date(9999, 12, 1),
+    ]
+    assert temporal.period_series(date(9999, 12, 30), date(9999, 12, 31), "day")[-1] == date.max
+    assert temporal.period_end(date(9999, 12, 1), "month") == date.max
+    assert temporal.period_end(date(9999, 1, 1), "year") == date.max
+
+
+def test_more_periods_than_is_a_cheap_lower_bound() -> None:
+    assert temporal.more_periods_than(date(1, 1, 1), date(9999, 12, 31), "day", 1000)
+    assert not temporal.more_periods_than(date(2024, 1, 1), date(2024, 12, 31), "day", 1000)
+    assert not temporal.more_periods_than(date(1, 1, 1), date(9999, 12, 31), "year", 10000)
+
+
 def test_period_end() -> None:
     assert temporal.period_end(date(2024, 2, 1), "month") == date(2024, 2, 29)
     assert temporal.period_end(date(2024, 4, 1), "quarter") == date(2024, 6, 30)

@@ -12,6 +12,6 @@ router = APIRouter(tags=["health"])
 async def health(session: SessionDep) -> JSONResponse:
     try:
         await session.execute(text("SELECT 1"))
-    except SQLAlchemyError:
+    except (SQLAlchemyError, OSError):  # a refused connection is a raw OSError, not wrapped
         return JSONResponse({"status": "degraded", "db": "error"}, status_code=503)
     return JSONResponse({"status": "ok", "db": "ok"})

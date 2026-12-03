@@ -1,11 +1,11 @@
 "use client"
 
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { useLocalSetting } from "@/hooks/use-local-setting"
 import { GroupControl, OptionsBar } from "./choice-control"
 import { GROUP_MODES, groupBooks, type GroupMode } from "./grouping"
-import { NAV_KEYS, moveFocus } from "./roving"
+import { NAV_KEYS, liveTabStop, moveFocus } from "./roving"
 import { useElementBox } from "./use-element-box"
 import { ShelfRowView } from "./shelf/ShelfRowView"
 import { ShelfSkeleton } from "./shelf/ShelfSkeleton"
@@ -23,8 +23,6 @@ function focusBookWhenMounted(id: string, attempts = 12) {
   else if (attempts > 0) requestAnimationFrame(() => focusBookWhenMounted(id, attempts - 1))
 }
 
-export { ShelfSkeleton } from "./shelf/ShelfSkeleton"
-
 /**
  * Books on a bookcase, spines out. Rows are packed from the container width, virtualised,
  * and every book is a real button with a roving tabindex (arrow keys walk the shelves).
@@ -32,7 +30,8 @@ export { ShelfSkeleton } from "./shelf/ShelfSkeleton"
 export function ShelfView({ books, onOpen, selection, loading }: CollectionViewProps) {
   const { ref, box } = useElementBox()
   const [group, setGroup] = useLocalSetting<GroupMode>("codex.shelf.group", "none", SHELF_GROUPS)
-  const [tabbableId, setTabbableId] = useState<string | null>(null)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const tabbableId = liveTabStop(focusedId, books)
   const { active, handlers, trackPointer } = useShelfInteraction(onOpen, selection)
 
   const groups = useMemo(() => groupBooks(books, group), [books, group])
@@ -49,10 +48,6 @@ export function ShelfView({ books, onOpen, selection, loading }: CollectionViewP
   // Row heights change with the container width: re-measure.
   useEffect(() => virtualizer.measure(), [rows, virtualizer])
 
-  const tabbableRef = useRef(tabbableId)
-  useEffect(() => {
-    tabbableRef.current = tabbableId
-  })
   const onKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
       const target = (e.target as Element).closest<HTMLElement>("[data-shelf-book]")
@@ -62,7 +57,7 @@ export function ShelfView({ books, onOpen, selection, loading }: CollectionViewP
       e.preventDefault()
       if (!next) return
       const id = rows[next.row].items[next.col].book.id
-      setTabbableId(id)
+      setFocusedId(id)
       virtualizer.scrollToIndex(next.row, { align: "auto" })
       focusBookWhenMounted(id)
     },

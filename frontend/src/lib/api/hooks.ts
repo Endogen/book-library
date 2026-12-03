@@ -13,16 +13,13 @@ import { useMemo } from "react"
 import { useHydrated } from "@/hooks/use-hydrated"
 import type { BookFilters } from "@/lib/filters/codec"
 import { qk } from "./keys"
-import { PAGE_SIZE, authApi, booksApi, dataApi, facetsApi, lookupApi, providersApi, settingsApi, tokensApi } from "./resources"
+import { PAGE_SIZE, authApi, booksApi, dataApi, facetsApi, providersApi, settingsApi, tokensApi } from "./resources"
 import type {
   AppSettings,
   AppSettingsUpdate,
   AuthState,
   Book,
-  BookCandidate,
-  BookInput,
   BookPage,
-  BookPatch,
   BookSummary,
   ProviderUpdate,
   ViewMode,
@@ -65,23 +62,6 @@ export const useProviders = () => useQuery({ queryKey: qk.providers, queryFn: pr
 export const useSettings = () => useQuery({ queryKey: qk.settings, queryFn: settingsApi.get })
 export const useTokens = () => useQuery({ queryKey: qk.tokens, queryFn: tokensApi.list })
 
-export function useBarcodeLookup(code: string, provider = "default") {
-  return useQuery({
-    queryKey: qk.lookup.barcode(code, provider),
-    queryFn: () => lookupApi.barcode(code, provider === "default" ? undefined : provider),
-    enabled: code.length >= 8,
-    staleTime: 5 * 60_000,
-  })
-}
-
-export function useTextLookup(title: string, author: string, provider = "default") {
-  return useQuery({
-    queryKey: qk.lookup.text(title, author, provider),
-    queryFn: () => lookupApi.text(title, author, provider === "default" ? undefined : provider),
-    enabled: title.trim().length >= 2,
-  })
-}
-
 /* -------------------------------------------------------------------- auth */
 
 const ANONYMOUS: AuthState = { authenticated: false, setup_required: false }
@@ -119,22 +99,6 @@ function invalidateBooks(qc: QueryClient) {
   return Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
 }
 
-export function useCreateBook() {
-  const qc = useQueryClient()
-  return useMutation({ mutationFn: (input: BookInput) => booksApi.create(input), onSuccess: () => invalidateBooks(qc) })
-}
-
-export function useUpdateBook(id: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (patch: BookPatch) => booksApi.update(id, patch),
-    onSuccess: (book) => {
-      qc.setQueryData(qk.books.detail(id), book)
-      return invalidateBooks(qc)
-    },
-  })
-}
-
 /** Sets or clears the star rating. The detail cache changes at once (the stars stay where the owner clicked) and rolls back on failure. */
 export function useRateBook(id: string) {
   const qc = useQueryClient()
@@ -164,35 +128,11 @@ export function useDeleteBooks() {
       if (failed) throw new Error(`${failed} of ${ids.length} books could not be deleted.`)
       return ids.length
     },
-    onSettled: () => invalidateBooks(qc),
-  })
-}
-
-export function useBulkTag() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async ({ books, add, remove }: { books: BookSummary[]; add?: string[]; remove?: string[] }) => {
-      await Promise.all(
-        books.map((b) => {
-          const tags = [...new Set([...b.tags, ...(add ?? [])])].filter((t) => !(remove ?? []).includes(t))
-          return booksApi.update(b.id, { tags })
-        }),
-      )
+    onSettled: (_done, _error, ids) => {
+      // A deleted book's detail must be forgotten, not refetched: the refetch would 404 and flash "not found" before the redirect lands.
+      for (const id of ids) qc.removeQueries({ queryKey: qk.books.detail(id) })
+      return invalidateBooks(qc)
     },
-    onSettled: () => invalidateBooks(qc),
-  })
-}
-
-export function useUploadCover(id: string) {
-  const qc = useQueryClient()
-  return useMutation({ mutationFn: (file: File) => booksApi.uploadCover(id, file), onSuccess: () => invalidateBooks(qc) })
-}
-
-export function useRefreshLive(id: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: () => booksApi.refreshLive(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.books.detail(id) }),
   })
 }
 
@@ -239,14 +179,6 @@ export function useCreateToken() {
 export function useRevokeToken() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: tokensApi.revoke, onSuccess: () => qc.invalidateQueries({ queryKey: qk.tokens }) })
-}
-
-export function useImportCandidate() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ candidate, extra }: { candidate: BookCandidate; extra?: BookPatch }) => lookupApi.importCandidate(candidate, extra),
-    onSuccess: () => invalidateBooks(qc),
-  })
 }
 
 export function useImportFile() {

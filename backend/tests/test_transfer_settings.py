@@ -208,3 +208,51 @@ async def test_invalid_settings_documents_are_ignored(auth: httpx.AsyncClient) -
         "settings": 0,
         "dashboards": 0,
     }
+
+
+async def test_values_the_settings_screen_would_refuse_are_not_restored(
+    configured: httpx.AsyncClient,
+) -> None:
+    from tests.transfer_support import build_archive
+
+    settings = {"currency": "euro", "locale": "x", "ui.default_view": "grid", "ui.columns": []}
+    providers = [
+        {"key": "alpha", "priority": "high"},
+        {"key": "alpha", "priority": 10**12},
+        {"key": "alpha", "enabled": "false"},
+        {"key": "ghost", "priority": 1},
+        {"key": "beta", "config": {"x": 1}, "priority": 7},
+    ]
+    archive = build_archive(
+        [{"title": "Fine"}],
+        extra={
+            "settings.json": json.dumps(settings).encode(),
+            "provider_settings.json": json.dumps(providers).encode(),
+        },
+    )
+    response = await import_archive(configured, archive, include_settings="true", strategy="update")
+    assert response.status_code == 200, response.text
+    assert response.json()["settings_imported"] == {
+        "provider_settings": 1,  # only beta: valid, and a provider this build has
+        "settings": 0,
+        "dashboards": 0,
+    }
+    shown = await configured.get(f"{API}/settings")
+    assert shown.status_code == 200  # the public settings still load
+    assert shown.json()["currency"] == "USD"
+    names = {p["key"]: p for p in (await configured.get(f"{API}/providers")).json()}
+    assert "ghost" not in names and names["alpha"]["priority"] == 5
+    assert names["beta"]["priority"] == 7 and names["beta"]["config"] == {}
+
+
+async def test_restored_currency_is_normalised_like_in_the_settings_screen(
+    configured: httpx.AsyncClient,
+) -> None:
+    from tests.transfer_support import build_archive
+
+    archive = build_archive(
+        [{"title": "Fine"}], extra={"settings.json": json.dumps({"currency": "gbp"}).encode()}
+    )
+    result = await import_ok(configured, archive, include_settings=True, strategy="update")
+    assert result["settings_imported"]["settings"] == 1
+    assert (await configured.get(f"{API}/settings")).json()["currency"] == "GBP"

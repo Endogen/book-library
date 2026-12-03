@@ -75,4 +75,12 @@ describe("uploadForm", () => {
     controller.abort()
     await expect(promise).rejects.toMatchObject({ name: "AbortError" })
   })
+
+  it("does not start an upload for a signal that is already cancelled", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr)
+    FakeXhr.last = undefined as unknown as FakeXhr
+    const promise = uploadForm("/import", new FormData(), { schema, signal: AbortSignal.abort() })
+    await expect(promise).rejects.toMatchObject({ name: "AbortError" })
+    expect(FakeXhr.last).toBeUndefined()
+  })
 })

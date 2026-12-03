@@ -77,14 +77,6 @@ export function reduceConfig(config: ColumnConfig, action: ColumnAction): Column
   }
 }
 
-export function columnWidth(config: ColumnConfig, key: string): number {
-  return config.widths[key] ?? specFor(key).width
-}
-
-export function totalWidth(config: ColumnConfig): number {
-  return config.columns.reduce((sum, key) => sum + columnWidth(config, key), 0)
-}
-
 /* -------------------------------------------------------------- persistence */
 
 export const STORAGE_KEY = "codex.list.config"

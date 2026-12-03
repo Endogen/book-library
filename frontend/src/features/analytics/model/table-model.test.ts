@@ -72,4 +72,8 @@ describe("buildLeaderboard", () => {
     expect(out.map((o) => o.share)).toEqual([1, 0.5, 0.5])
     expect(out[0].row).toBe(1)
   })
+  it("starts at rank 1 even when the leading values are missing (an average with no data)", () => {
+    const r = result([col("author", "dimension"), col("avg_rating", "measure")], [{ author: "A", avg_rating: null }, { author: "B", avg_rating: null }])
+    expect(buildLeaderboard(r).map((o) => o.rank)).toEqual([1, 1])
+  })
 })

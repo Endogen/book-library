@@ -23,6 +23,16 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
+/** Parses a response body as JSON; an empty or non-JSON body (a proxy's HTML error page) is `undefined`. */
+export function parseJsonBody(text: string): unknown {
+  if (!text) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
 const contractErrorSchema = z.object({
   error: z.object({
     code: z.string(),

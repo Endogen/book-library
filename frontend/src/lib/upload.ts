@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { ApiError, errorFromBody } from "./api/errors"
+import { ApiError, errorFromBody, parseJsonBody } from "./api/errors"
 import { formatBytes } from "./format"
 
 /** `BOOKLIB_MAX_UPLOAD_MB` defaults to 200 on the server; a 413 teaches us the real number. */
@@ -50,17 +50,11 @@ export function sizeProblem(file: Blob, maxBytes = knownLimit): string | null {
 
 const RETRYABLE = new Set([0, 502, 503, 504])
 
-function parseBody(text: string): unknown {
-  if (!text) return undefined
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    // An XHR that was never sent cannot be aborted (no `abort` event fires), so a signal that is already
+    // cancelled must reject here or the promise would hang forever.
+    if (opts.signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"))
     const xhr = (opts.createXhr ?? (() => new XMLHttpRequest()))()
     const form = new FormData()
     for (const [key, value] of Object.entries(opts.fields ?? {})) form.set(key, value)
@@ -74,7 +68,7 @@ function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
     xhr.ontimeout = xhr.onerror
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"))
     xhr.onload = () => {
-      const body = parseBody(xhr.responseText)
+      const body = parseJsonBody(xhr.responseText)
       if (xhr.status >= 200 && xhr.status < 300) {
         const parsed = opts.schema ? opts.schema.safeParse(body) : { success: true as const, data: body as T }
         if (parsed.success) resolve(parsed.data)
@@ -86,15 +80,14 @@ function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
       if (xhr.status === 413) rememberUploadLimit(max)
       reject(error)
     }
-    const abort = () => xhr.abort()
-    if (opts.signal?.aborted) return abort()
-    opts.signal?.addEventListener("abort", abort, { once: true })
+    opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
     xhr.send(form)
   })
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"))
     const timer = setTimeout(resolve, ms)
     signal?.addEventListener("abort", () => (clearTimeout(timer), reject(new DOMException("Upload cancelled", "AbortError"))), { once: true })
   })

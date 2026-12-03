@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Download } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import type { BookSummary } from "@/lib/api/schemas"
 import { pluralize } from "@/lib/format"
@@ -30,6 +31,8 @@ export function ListToolbar({ books, config, dispatch, locale, cards }: ListTool
     setExporting(true)
     try {
       await exportVisibleColumns(books, config.columns, locale, client)
+    } catch (error) {
+      toast.error("Could not export the CSV", { description: error instanceof Error ? error.message : undefined })
     } finally {
       setExporting(false)
     }

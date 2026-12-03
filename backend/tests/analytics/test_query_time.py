@@ -7,6 +7,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.services.analytics import results
 from tests.analytics.support import added, by, query, set_dates, small_library
 
 
@@ -126,6 +127,32 @@ async def test_gap_fill_can_be_disabled(auth: httpx.AsyncClient, library: Any) -
     assert by(result, "added_at", "books") == {"2024-01-01": 2, "2024-03-01": 1, "2024-06-01": 1}
 
 
+async def test_gap_fill_never_builds_a_huge_product_of_domains(
+    auth: httpx.AsyncClient,
+    library: dict[str, dict[str, Any]],
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three day-grain dimensions of ~100 days each are a million cells: skip, do not build."""
+    for title, when in {"A1": date(2024, 1, 1), "A2": date(2024, 4, 10)}.items():
+        await set_dates(
+            session, library[title]["id"], buy_date=when, started_date=when, read_date=when
+        )
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise AssertionError("the cartesian product must not be materialised")
+
+    monkeypatch.setattr(results, "product", refuse)
+    result = await query(
+        auth,
+        measures=["books"],
+        dimensions=["bought_at", "started_at", "finished_at"],
+        time_grain="day",
+    )
+    assert result["meta"]["truncated"] is False
+    assert 2 <= len(result["rows"]) < 100  # only the observed cells, no zero fill
+
+
 async def test_null_dates_form_an_unknown_bucket_at_the_end(
     auth: httpx.AsyncClient, library: dict[str, dict[str, Any]], session: AsyncSession
 ) -> None:
@@ -205,3 +232,33 @@ async def test_relative_presets_resolve_against_today(
     today = date.today()
     window = (await query(auth, measures=["books"], date_range="last_30d"))["meta"]["date_range"]
     assert window["to"] == today.isoformat()
+
+
+@pytest.mark.parametrize("grain", ["day", "week", "month", "quarter", "year"])
+async def test_a_window_reaching_year_9999_is_not_a_500(
+    auth: httpx.AsyncClient, library: Any, grain: str
+) -> None:
+    result = await query(
+        auth,
+        measures=["books"],
+        dimensions=["added_at"],
+        time_grain=grain,
+        date_range={"from": "0001-01-01", "to": "9999-12-31"},
+    )
+    assert sum(row["books"] for row in result["rows"]) == 4  # too wide to gap-fill, still correct
+
+
+@pytest.mark.parametrize("mode", ["previous_period", "previous_year"])
+async def test_comparing_a_window_that_starts_in_year_1_is_a_422(
+    auth: httpx.AsyncClient, library: Any, mode: str
+) -> None:
+    response = await auth.post(
+        "/api/v1/analytics/query",
+        json={
+            "measures": ["books"],
+            "date_range": {"from": "0001-01-01", "to": "0001-06-30"},
+            "compare": mode,
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_query"

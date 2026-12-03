@@ -39,6 +39,23 @@ describe("parseFilters", () => {
     expect(f.read_status).toEqual([])
   })
 
+  it("ignores numbers the backend would reject (a 422 would blank the whole list)", () => {
+    const f = parseFilters(qs("rating_min=7&pages_min=-3&pages_max=1.5&year_min=10000&year_max=1999&price_min=-1&price_max=12.5"))
+    expect(f.rating_min).toBeUndefined()
+    expect(f.pages_min).toBeUndefined()
+    expect(f.pages_max).toBeUndefined()
+    expect(f.year_min).toBeUndefined()
+    expect(f.year_max).toBe(1999)
+    expect(f.price_min).toBeUndefined()
+    expect(f.price_max).toBe(12.5)
+    expect(parseFilters(qs("rating_min=4.5")).rating_min).toBe(4.5)
+    expect(parseFilters(qs("rating_min=0")).rating_min).toBe(0)
+  })
+
+  it("cuts a search text at the backend's 200 characters", () => {
+    expect(parseFilters(qs(`q=${"a".repeat(250)}`)).q).toHaveLength(200)
+  })
+
   it("accepts plain records as used by Next searchParams", () => {
     const f = parseFilters({ tag: ["a", "b"], q: "x", view: "shelf" })
     expect(f.tag).toEqual(["a", "b"])

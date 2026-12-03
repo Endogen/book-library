@@ -258,8 +258,3 @@ export function fieldErrorsFromApi(error: unknown): Partial<Record<keyof BookFor
   }
   return out
 }
-
-/** Applies a candidate's/merge's resolved fields on top of empty values (the barcode result -> review hand-off). */
-export function valuesFromPartial(partial: Partial<BookFormValues>, defaults: Partial<BookFormValues> = {}): BookFormValues {
-  return { ...EMPTY_VALUES, ...defaults, ...partial }
-}

@@ -31,12 +31,11 @@ export function useCommandPalette(): PaletteApi {
 
 const isPaletteShortcut = (e: KeyboardEvent) => e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)
 
-function useBookResults(text: string) {
+export function useBookResults(text: string) {
   const q = useDebouncedValue(text.trim(), 200)
-  const filters = useMemo(() => ({ ...emptyFilters(), q }), [q])
   return useQuery({
-    queryKey: qk.books.list(filters),
-    queryFn: ({ signal }) => booksApi.list(filters, { limit: 6, offset: 0 }, signal),
+    queryKey: qk.books.search(q),
+    queryFn: ({ signal }) => booksApi.list({ ...emptyFilters(), q }, { limit: 6, offset: 0 }, signal),
     enabled: q.length >= 2,
     staleTime: 15_000,
   })

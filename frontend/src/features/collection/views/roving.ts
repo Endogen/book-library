@@ -65,3 +65,11 @@ export function moveFocus(key: string, at: Cell, rows: Rows, ctrl = false): Cell
 
 /** Keys the roving handler consumes (so the page does not scroll on arrows). */
 export const NAV_KEYS = new Set(["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"])
+
+/**
+ * The id that holds the roving tabindex, if that book is still on screen. A filter, a sort or a delete can remove it; then
+ * nothing would hold the tab stop and the keyboard could not enter the view, so the caller falls back to its first item (null).
+ */
+export function liveTabStop(id: string | null, shown: readonly { id: string }[]): string | null {
+  return id !== null && shown.some((b) => b.id === id) ? id : null
+}

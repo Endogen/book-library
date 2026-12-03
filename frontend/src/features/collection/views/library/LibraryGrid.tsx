@@ -3,7 +3,7 @@
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import type { BookSummary } from "@/lib/api/schemas"
-import { NAV_KEYS, moveFocus } from "../roving"
+import { NAV_KEYS, liveTabStop, moveFocus } from "../roving"
 import { GRID_GAP, chunk, gridMetrics, type Density } from "./grid-layout"
 import { focusPosterWhenMounted } from "./focus"
 import { PosterCard, type PosterHandlers } from "./PosterCard"
@@ -23,7 +23,8 @@ export function LibraryGrid({ books, width, top, density, activeId, selectedIds,
   const metrics = useMemo(() => gridMetrics(width, density), [width, density])
   const rows = useMemo(() => chunk(books, metrics.cols), [books, metrics.cols])
   const centers = useMemo(() => rows.map((r) => r.map((_, i) => i)), [rows])
-  const [tabbableId, setTabbableId] = useState<string | null>(null)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const tabbableId = liveTabStop(focusedId, books)
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
@@ -42,7 +43,7 @@ export function LibraryGrid({ books, width, top, density, activeId, selectedIds,
       e.preventDefault()
       if (!next) return
       const id = rows[next.row][next.col].id
-      setTabbableId(id)
+      setFocusedId(id)
       virtualizer.scrollToIndex(next.row, { align: "auto" })
       focusPosterWhenMounted(id)
     },

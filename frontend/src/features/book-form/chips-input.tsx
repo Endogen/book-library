@@ -48,11 +48,17 @@ export function ChipsInput({ label, value, onChange, options = [], placeholder, 
     commit(suggestions[active]?.value ?? text)
   }
 
+  /** A comma ends the typed text as it stands; only Enter takes the highlighted suggestion. */
+  const comma = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.preventDefault()
+    commit(text)
+  }
+
   const handlers: Record<string, (event: KeyboardEvent<HTMLInputElement>) => void> = {
     ArrowDown: move,
     ArrowUp: move,
     Enter: accept,
-    ",": accept,
+    ",": comma,
     Backspace: () => text === "" && value.length > 0 && onChange(value.slice(0, -1)),
     Escape: () => setOpen(false),
   }

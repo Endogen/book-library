@@ -6,17 +6,13 @@ import { PageShell } from "@/components/codex/PageShell"
 import { PaperCard } from "@/components/codex/PaperCard"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/lib/api/hooks"
+import { safeReturnTo } from "@/lib/return-to"
 import { LoginForm } from "./login-form"
-
-/** Only same-origin paths are allowed as `?next=`; anything else falls back to `/`. */
-export function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/"
-}
 
 /** `/login` — the full-page twin of the login dialog. */
 export function LoginPage() {
   const router = useRouter()
-  const next = safeNext(useSearchParams().get("next"))
+  const next = safeReturnTo(useSearchParams().get("next")) ?? "/"
   const { authenticated, isLoading, setupRequired } = useAuth()
   useEffect(() => {
     if (authenticated) router.replace(next)

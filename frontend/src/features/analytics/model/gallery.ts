@@ -36,8 +36,6 @@ export const GALLERY: GalleryEntry[] = [
   entry("text", "Text", "A note or a heading, in light markdown.", "Notes", undefined, { markdown: "Write a **note** for this dashboard." }),
 ]
 
-export const galleryEntry = (type: GalleryEntry["type"]): GalleryEntry => GALLERY.find((g) => g.type === type) ?? GALLERY[1]
-
 /* ---------------------------------------------------------------- templates */
 
 export interface DashboardTemplate {

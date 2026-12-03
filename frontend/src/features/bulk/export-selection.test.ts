@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   EXPORT_HANDOFF_KEY,
   MAX_EXPORT_IDS,
-  consumeHandoff,
+  clearHandoff,
   mergeSelection,
   parseIdsParam,
+  readHandoff,
   stashHandoff,
   toSelectionItem,
   type SelectionItem,
@@ -56,20 +57,22 @@ describe("toSelectionItem", () => {
 describe("hand-off from the collection", () => {
   beforeEach(() => window.sessionStorage.clear())
 
-  it("round-trips once: consuming clears the stash", () => {
+  it("reads what was stashed without clearing it, and clearing empties it", () => {
     stashHandoff([item("a"), item("b")])
-    expect(consumeHandoff().map((i) => i.id)).toEqual(["a", "b"])
+    expect(readHandoff().map((i) => i.id)).toEqual(["a", "b"])
+    expect(readHandoff().map((i) => i.id)).toEqual(["a", "b"])
+    clearHandoff()
     expect(window.sessionStorage.getItem(EXPORT_HANDOFF_KEY)).toBeNull()
-    expect(consumeHandoff()).toEqual([])
+    expect(readHandoff()).toEqual([])
   })
 
   it("ignores a corrupted stash instead of throwing", () => {
     window.sessionStorage.setItem(EXPORT_HANDOFF_KEY, "{not json")
-    expect(consumeHandoff()).toEqual([])
+    expect(readHandoff()).toEqual([])
   })
 
   it("ignores entries with the wrong shape", () => {
     window.sessionStorage.setItem(EXPORT_HANDOFF_KEY, JSON.stringify([{ id: 5 }, item("ok")]))
-    expect(consumeHandoff().map((i) => i.id)).toEqual(["ok"])
+    expect(readHandoff().map((i) => i.id)).toEqual(["ok"])
   })
 })

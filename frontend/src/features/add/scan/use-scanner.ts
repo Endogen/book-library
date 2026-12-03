@@ -62,18 +62,18 @@ export function useScanner({ active, accept, onCode, onRejected, warmMs = 45_000
     const open = async () => {
       setStatus("starting")
       setError(null)
-      try {
-        const [source, decoder] = await Promise.all([services.camera.open(video), services.createDecoder()])
-        if (cancelled) source.stop()
-        else {
-          setHeld({ source, decoder })
-          setStatus("live")
-        }
-      } catch (e) {
-        if (cancelled) return
-        setError(e instanceof CameraError ? e : new CameraError("unknown", "The camera could not be started."))
-        setStatus("error")
+      // Settled, not Promise.all: a decoder that fails to load must not strand a camera that did open.
+      const [camera, decoder] = await Promise.allSettled([services.camera.open(video), services.createDecoder()])
+      if (camera.status === "fulfilled" && (cancelled || decoder.status === "rejected")) camera.value.stop()
+      if (cancelled) return
+      if (camera.status === "fulfilled" && decoder.status === "fulfilled") {
+        setHeld({ source: camera.value, decoder: decoder.value })
+        setStatus("live")
+        return
       }
+      const reason = camera.status === "rejected" ? camera.reason : decoder.status === "rejected" ? decoder.reason : null
+      setError(reason instanceof CameraError ? reason : new CameraError("unknown", "The camera could not be started."))
+      setStatus("error")
     }
     void open()
     return () => {

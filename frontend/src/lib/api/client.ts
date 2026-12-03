@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { ApiError, errorFromBody } from "./errors"
+import { ApiError, errorFromBody, parseJsonBody } from "./errors"
 
 export type QueryScalar = string | number | boolean
 export type QueryValue = QueryScalar | readonly QueryScalar[] | null | undefined
@@ -45,16 +45,6 @@ function encodeBody(body: unknown, headers: Headers): BodyInit | undefined {
   return JSON.stringify(body)
 }
 
-async function readJson(res: Response): Promise<unknown> {
-  const text = await res.text()
-  if (!text) return undefined
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init)
@@ -85,7 +75,7 @@ export async function request<T = unknown>(path: string, opts: RequestOptions<T>
     headers,
     body: encodeBody(opts.body, headers),
   })
-  const data = await readJson(res)
+  const data = parseJsonBody(await res.text())
   if (!res.ok) throw errorFromBody(res.status, data)
   return validate(res.status, data, opts.schema)
 }

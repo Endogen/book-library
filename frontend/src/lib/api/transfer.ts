@@ -4,7 +4,7 @@
  */
 import type { z } from "zod"
 import { apiBase } from "./client"
-import { ApiError, errorFromBody } from "./errors"
+import { ApiError, errorFromBody, parseJsonBody } from "./errors"
 
 export interface TransferProgress {
   loaded: number
@@ -109,14 +109,6 @@ export interface UploadProgress {
   total: number
 }
 
-function parseJson(text: string): unknown {
-  try {
-    return text ? JSON.parse(text) : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * Multipart POST with upload progress. `phase` flips to "processing" once every byte is sent and the server
  * is still working (dry runs and imports can take a while on big archives).
@@ -127,6 +119,8 @@ export function uploadForm<T>(
   opts: { schema: z.ZodType<T>; onProgress?: (progress: UploadProgress) => void; signal?: AbortSignal },
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    // `abort` never fires for an already-cancelled signal: do not start the upload at all.
+    if (opts.signal?.aborted) return reject(abortError())
     const xhr = new XMLHttpRequest()
     xhr.open("POST", `${apiBase()}${path}`)
     xhr.withCredentials = true
@@ -137,7 +131,7 @@ export function uploadForm<T>(
     xhr.onerror = () => reject(networkError())
     xhr.onabort = () => reject(abortError())
     xhr.onload = () => {
-      const data = parseJson(xhr.responseText)
+      const data = parseJsonBody(xhr.responseText)
       if (xhr.status < 200 || xhr.status >= 300) return reject(errorFromBody(xhr.status, data))
       const parsed = opts.schema.safeParse(data)
       if (parsed.success) return resolve(parsed.data)

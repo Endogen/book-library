@@ -14,6 +14,8 @@ Parsed = tuple[object | None, str | None]
 
 _LIST_SEPARATORS = re.compile(r"[;|\n]")
 _TAG_SEPARATORS = re.compile(r"[,;|\n]")
+_GROUPED_INT = re.compile(r"\d{1,3}(?:[.,\s]\d{3})+")
+_WHOLE_NUMBER = re.compile(r"(\d+)(?:[.,]0+)?")
 _WRAPPED = re.compile(r'^=?\s*"?(.*?)"?\s*$', re.DOTALL)
 _YEAR = re.compile(r"\b(1\d{3}|20\d{2})\b")
 _DATE_FORMATS = (
@@ -122,12 +124,15 @@ def parse_published(value: str | None) -> Parsed:
 
 
 def parse_int(value: str | None, label: str) -> Parsed:
+    """A whole number: ``1,024`` / ``1.024`` / ``1 024`` are a thousand and a bit (groups of
+    three digits), ``312.0`` / ``312,00`` (spreadsheets and pandas) are 312."""
     text = clean(value)
     if text is None:
         return None, None
-    digits = re.sub(r"[.,\s]", "", text)
-    if digits.isdigit():
-        return int(digits), None
+    if _GROUPED_INT.fullmatch(text):
+        return int(re.sub(r"[.,\s]", "", text)), None
+    if whole := _WHOLE_NUMBER.fullmatch(text):
+        return int(whole[1]), None
     return None, f"ignored unreadable {label} {text!r}"
 
 

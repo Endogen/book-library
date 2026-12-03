@@ -148,9 +148,6 @@ mark.rd-mark-hit {
 .rd-gutter-right {
   background: linear-gradient(to right, rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.07) 7%, transparent 16%);
 }
-.rd-edge-lit {
-  background: linear-gradient(to right, transparent 94%, rgb(255 255 255 / 0.12));
-}
 
 /* Stack of page edges: hairlines of paper. */
 .rd-stack-right {

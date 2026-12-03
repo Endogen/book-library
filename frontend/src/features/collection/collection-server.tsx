@@ -7,7 +7,7 @@ import { CollectionPage } from "./collection-page"
 import { CollectionSkeleton } from "./collection-skeleton"
 
 /** First page for SSR. A down backend must not break the page: the client refetches and shows the error state. */
-export async function fetchInitialBooks(filters: BookFilters): Promise<BookPage | undefined> {
+async function fetchInitialBooks(filters: BookFilters): Promise<BookPage | undefined> {
   try {
     return await booksApi.list(filters, { limit: PAGE_SIZE, offset: 0 })
   } catch {

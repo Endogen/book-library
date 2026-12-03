@@ -107,4 +107,15 @@ describe("uploadFile", () => {
     controller.abort()
     await expect(pending).rejects.toMatchObject({ name: "AbortError" })
   })
+
+  it("rejects at once for a signal that is already cancelled (an unsent XHR fires no abort event) and never sends", async () => {
+    const { make, log } = fakeXhrFactory([{ status: 200, body: {} }])
+    const factory = () => {
+      const x = make()
+      x.abort = () => undefined // like a real XHR that has not been sent
+      return x
+    }
+    await expect(uploadFile({ path: "/images", file: blob(), createXhr: factory, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" })
+    expect(log.sent).toBe(0)
+  })
 })

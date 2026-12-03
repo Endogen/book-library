@@ -11,7 +11,7 @@ async function Intercepted({ params }: { params: Params }) {
 /**
  * Intercepts soft navigations to /books/[id] (links from anywhere under the root layout)
  * and shows the preview over the current page. Hard navigation / refresh renders
- * app/books/[id]/page.tsx instead. WAVE 2: fill in `BookPreview`, keep this file thin.
+ * app/books/[id]/page.tsx instead. Keep this file thin.
  */
 export default function Page({ params }: { params: Params }) {
   return (

@@ -15,6 +15,7 @@ import {
 import {
   emptyFilters,
   FLAG_FIELDS,
+  MULTI_FIELDS,
   parseFilters,
   serializeFilters,
   type BookFilters,
@@ -113,22 +114,31 @@ export function bookFiltersToGroup(filters: BookFilters): FilterGroup {
 
 const toStrings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [String(value)])
 
+/**
+ * An ANY-of field (rarity, ...) can be set once: two ANDed conditions on it intersect, which one list cannot say.
+ * Values the collection does not know (`rarity eq mythic`) cannot be expressed either: dropping them would list every book.
+ */
 function applyMulti(filters: BookFilters, c: FilterCondition): boolean {
   const key = c.field as MultiField
-  const allOf = (ALL_OF as readonly string[]).includes(c.field) && c.op === "eq"
-  const anyOf = (ANY_OF as readonly string[]).includes(c.field) && (c.op === "eq" || c.op === "in")
-  if (allOf || anyOf) filters[key].push(...toStrings(c.value))
-  return allOf || anyOf
+  if ((ALL_OF as readonly string[]).includes(c.field) && c.op === "eq") return (filters[key].push(...toStrings(c.value)), true)
+  if (!(ANY_OF as readonly string[]).includes(c.field) || (c.op !== "eq" && c.op !== "in")) return false
+  const values = toStrings(c.value)
+  const allowed: readonly string[] | null = MULTI_FIELDS[key]
+  if (filters[key].length > 0 || values.length === 0 || (allowed && !values.every((v) => allowed.includes(v)))) return false
+  filters[key].push(...values)
+  return true
 }
 
+/** Two bounds on the same field (`rating >= 3` AND `rating >= 4`) cannot both be kept in one number. */
 function applyRange(filters: BookFilters, c: FilterCondition): boolean {
   const num = numberKeys.find((k) => RANGES[k][0] === c.field && RANGES[k][1] === c.op)
-  if (num && typeof c.value === "number") return ((filters[num] = c.value), true)
-  return false
+  if (!num || typeof c.value !== "number" || filters[num] !== undefined) return false
+  filters[num] = c.value
+  return true
 }
 
 function applyCondition(filters: BookFilters, c: FilterCondition): boolean {
-  if (c.field === "title" && c.op === "contains") return ((filters.q = String(c.value)), true)
+  if (c.field === "title" && c.op === "contains") return filters.q === undefined && ((filters.q = String(c.value)), true)
   if ((FLAG_FIELDS as readonly string[]).includes(c.field)) return c.op === "eq" && c.value === true && ((filters[c.field as FlagField] = true), true)
   return applyMulti(filters, c) || applyRange(filters, c)
 }

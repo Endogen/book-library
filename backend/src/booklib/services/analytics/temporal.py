@@ -4,7 +4,11 @@ import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from booklib.errors import ValidationFailed
 from booklib.schemas.analytics import DateWindow
+
+_OVERFLOW = (OverflowError, ValueError)  # arithmetic past year 9999 / before year 1
+_MAX_DAYS = {"day": 1, "week": 7, "month": 31, "quarter": 92, "year": 366}
 
 
 @dataclass(frozen=True)
@@ -45,7 +49,15 @@ def next_period(start: date, grain: str) -> date:
 
 
 def period_end(start: date, grain: str) -> date:
-    return next_period(start, grain) - timedelta(days=1)
+    try:
+        return next_period(start, grain) - timedelta(days=1)
+    except _OVERFLOW:
+        return date.max
+
+
+def more_periods_than(first: date, last: date, grain: str, limit: int) -> bool:
+    """True when [first, last] certainly spans more than ``limit`` periods (cheap, builds none)."""
+    return (last - first).days // _MAX_DAYS[grain] > limit
 
 
 def period_series(first: date, last: date, grain: str) -> list[date]:
@@ -54,7 +66,10 @@ def period_series(first: date, last: date, grain: str) -> list[date]:
     periods = []
     while current <= stop:
         periods.append(current)
-        current = next_period(current, grain)
+        try:
+            current = next_period(current, grain)
+        except _OVERFLOW:  # the last representable period (December 9999) ends the series
+            break
     return periods
 
 
@@ -81,7 +96,13 @@ def _years_back(value: date, years: int) -> date:
 
 
 def comparison_window(window: Window, mode: str) -> Window:
-    if mode == "previous_year":
-        return Window(_years_back(window.start, 1), _years_back(window.end, 1))
-    end = window.start - timedelta(days=1)
-    return Window(end - timedelta(days=window.days - 1), end)
+    try:
+        if mode == "previous_year":
+            return Window(_years_back(window.start, 1), _years_back(window.end, 1))
+        end = window.start - timedelta(days=1)
+        return Window(end - timedelta(days=window.days - 1), end)
+    except _OVERFLOW as error:
+        raise ValidationFailed(
+            f"The '{mode}' comparison period would start before year 1",
+            code="invalid_query",
+        ) from error

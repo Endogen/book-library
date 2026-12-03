@@ -48,3 +48,18 @@ describe("store", () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("store without usable storage", () => {
+  it("keeps the choice for the page view when the browser refuses the write (private mode, full quota)", () => {
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    try {
+      setPrefs({ motion: "reduce" })
+      expect(getPrefs().motion).toBe("reduce")
+      expect(document.documentElement.dataset.motion).toBe("reduce")
+    } finally {
+      refuse.mockRestore()
+    }
+  })
+})

@@ -2,6 +2,7 @@
  * The detail page orders its sections by relevance for THIS book, not by a fixed template:
  * what is populated stays, what is not disappears (owners keep an "add" affordance).
  */
+import { isReadableKind } from "@/features/reader/sources/open"
 import type { Book } from "@/lib/api/schemas"
 
 export type SectionId = "about" | "facts" | "collector" | "market" | "files" | "related"
@@ -42,7 +43,7 @@ export function hasMarketData(b: Book): boolean {
   return b.live_price !== null || b.price_history.length > 0
 }
 
-export const isReadable = (b: Book) => b.files.some((f) => ["epub", "pdf", "txt", "md"].includes(f.kind))
+export const isReadable = (b: Book) => b.files.some((f) => isReadableKind(f.kind))
 
 const RARE = new Set(["rare", "very_rare", "legendary"])
 export const isCollectible = (b: Book) => (b.rarity !== null && RARE.has(b.rarity)) || b.is_signed || b.is_first_edition

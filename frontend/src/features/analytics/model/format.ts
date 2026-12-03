@@ -56,9 +56,6 @@ export function formatValue(value: unknown, format: string | null | undefined, o
   return format_(value, opts, opts.locale ?? "en")
 }
 
-/** Formatter bound to a measure (or a result column). */
-export const measureFormatter = (m: Pick<Measure, "format"> | { format?: string | null }, opts: FormatOptions = {}) => (v: unknown) => formatValue(v, m.format, opts)
-
 /* -------------------------------------------------------------------- deltas */
 
 export interface DeltaView {

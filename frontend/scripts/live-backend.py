@@ -10,7 +10,6 @@ Admin password: BOOKLIB_ADMIN_PASSWORD, default ``codex-dev-password``.
 import argparse
 import asyncio
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -19,9 +18,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import dev_db  # noqa: E402
 import uvicorn  # noqa: E402
-
-BACKEND = REPO / "backend"
-DEFAULT_PASSWORD = "codex-dev-password"
+from run_dev import DEFAULT_PASSWORD, migrate  # noqa: E402
 
 
 def main() -> None:
@@ -33,12 +30,7 @@ def main() -> None:
 
     dev_db.PGDATA = args.pgdata.resolve()
     _server, url = dev_db.start_database()
-    subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
-        cwd=BACKEND,
-        env={**os.environ, "BOOKLIB_DATABASE_URL": url},
-        check=True,
-    )
+    migrate(url)
     if not args.no_seed:
         from seed_demo import seed
 

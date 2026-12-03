@@ -1,4 +1,4 @@
-/** Pure helpers behind BookCover / Spine: image URLs, bookcloth colours, spine geometry. */
+/** Pure helpers behind BookCover / GeneratedCover: image URLs, bookcloth colours, title sizing. */
 import type { BookSummary } from "@/lib/api/schemas"
 
 /* ------------------------------------------------------------------ images */
@@ -7,10 +7,6 @@ const IMAGE_ROUTE = "/api/v1/images"
 
 export function imageSrc(id: string, width?: number): string {
   return `${IMAGE_ROUTE}/${encodeURIComponent(id)}${width ? `?w=${width}` : ""}`
-}
-
-export function imageSrcSet(id: string, widths: readonly number[]): string {
-  return widths.map((w) => `${imageSrc(id, w)} ${w}w`).join(", ")
 }
 
 /* ------------------------------------------------------------------ colour */
@@ -76,15 +72,6 @@ export function clothFor(book: Pick<BookSummary, "title" | "spine_color">): Clot
 
 /* -------------------------------------------------------------------- text */
 
-export function initialsOf(title: string): string {
-  return title
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("")
-}
-
 /** Title font-size in container-width percent (cqw): long titles shrink. */
 export function titleScale(title: string): number {
   const len = title.length
@@ -92,21 +79,4 @@ export function titleScale(title: string): number {
   if (len <= 24) return 12
   if (len <= 40) return 9.5
   return 8
-}
-
-/* ------------------------------------------------------------------- spine */
-
-const DEFAULT_HEIGHT_MM = 210
-const DEFAULT_THICKNESS_MM = 24
-const MM_PER_PAGE = 0.07
-
-export function spineMetrics(
-  book: Pick<BookSummary, "dimensions" | "page_count">,
-  pxPerMm: number,
-): { width: number; height: number } {
-  const dims = book.dimensions
-  const fromPages = book.page_count ? Math.max(10, book.page_count * MM_PER_PAGE) : DEFAULT_THICKNESS_MM
-  const thickness = dims?.thickness_mm ?? fromPages
-  const height = dims?.height_mm ?? DEFAULT_HEIGHT_MM
-  return { width: Math.round(thickness * pxPerMm), height: Math.round(height * pxPerMm) }
 }

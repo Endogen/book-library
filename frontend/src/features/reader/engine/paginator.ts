@@ -102,11 +102,6 @@ export function pageOfAnchor(pages: readonly Page[], anchor: number): number {
   return Math.max(0, lo)
 }
 
-/** Global unit index of a block's first unit within the page list (for TOC entries). */
-export function anchorOfBlock(blocks: readonly Block[], block: number): number {
-  return unitOffsets(blocks)[block] ?? 0
-}
-
 export interface TextHit {
   anchor: number
   snippet: string

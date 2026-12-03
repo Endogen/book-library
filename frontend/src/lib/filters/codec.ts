@@ -32,6 +32,9 @@ export type BookFilters = { q?: string; sort?: Sort } & { [K in MultiField]: str
   [K in NumberField]?: number
 }
 
+/** The backend rejects a longer `q` (422). */
+const MAX_QUERY_LENGTH = 200
+
 const MULTI_KEYS = Object.keys(MULTI_FIELDS) as MultiField[]
 
 /** Every URL key owned by the filter codec (everything else — view, book — is left alone). */
@@ -57,10 +60,23 @@ function clean(values: string[], allowed: readonly string[] | null): string[] {
   return [...new Set(valid)]
 }
 
-function parseNumber(raw: string | undefined): number | undefined {
+/** What the backend accepts per number filter (`schemas/book_filters.py`): anything else is a 422 for the whole list. */
+const NUMBER_RULES: Record<NumberField, { min: number; max: number; integer: boolean }> = {
+  rating_min: { min: 0, max: 5, integer: false },
+  pages_min: { min: 0, max: Number.MAX_SAFE_INTEGER, integer: true },
+  pages_max: { min: 0, max: Number.MAX_SAFE_INTEGER, integer: true },
+  year_min: { min: 0, max: 9999, integer: true },
+  year_max: { min: 0, max: 9999, integer: true },
+  price_min: { min: 0, max: Number.MAX_VALUE, integer: false },
+  price_max: { min: 0, max: Number.MAX_VALUE, integer: false },
+}
+
+/** A hand-edited URL (`?pages_min=-3`, `?year_min=1.5`) is ignored instead of making the list request fail. */
+function parseNumber(raw: string | undefined, key: NumberField): number | undefined {
   if (raw === undefined || raw.trim() === "") return undefined
   const n = Number(raw)
-  return Number.isFinite(n) ? n : undefined
+  const { min, max, integer } = NUMBER_RULES[key]
+  return Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n)) ? n : undefined
 }
 
 export function isSort(value: string | undefined): value is Sort {
@@ -74,14 +90,14 @@ function assignScalars(filters: BookFilters, source: Source) {
     if (raw === "true" || raw === "1") filters[key] = true
   }
   for (const key of NUMBER_FIELDS) {
-    const n = parseNumber(readOne(source, key))
+    const n = parseNumber(readOne(source, key), key)
     if (n !== undefined) filters[key] = n
   }
 }
 
 export function parseFilters(source: Source): BookFilters {
   const filters = emptyFilters()
-  const q = readOne(source, "q")?.trim()
+  const q = readOne(source, "q")?.trim().slice(0, MAX_QUERY_LENGTH)
   if (q) filters.q = q
   for (const key of MULTI_KEYS) filters[key] = clean(readAll(source, key), MULTI_FIELDS[key])
   assignScalars(filters, source)

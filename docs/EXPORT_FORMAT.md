@@ -191,7 +191,7 @@ JSON `{"csv header": "book field"}`), template at `GET /import/csv/template`. Sa
 above; line numbers are CSV line numbers. Delimiter (`,` `;` tab) and encoding (UTF-8/BOM, else Windows-1252) are
 detected. Generic headers are matched case/`_`/`-` insensitively against aliases (English and some German):
 `title, authors (split on ; | & or newline), isbn/isbn13/ean/barcode, publisher, year/published (also month-name dates),
-pages, rating (0 = unrated, decimal comma ok), tags/shelves, categories/genre, status/shelf (read, reading,
+pages (`312`, `1,024` and `312.0` all read as whole numbers), rating (0 = unrated, decimal comma ok), tags/shelves, categories/genre, status/shelf (read, reading,
 unread, to-read, abandoned, dnf...), date started, date read, notes, language, series, series number, binding/format,
 price (+ currency symbol), purchase date, shop, condition, location, summary, date added`, plus the physical size as
 `height`, `width`, `thickness` (alias `depth`, `spine`; a bare number is millimetres, or write the unit: `19,8 cm`,

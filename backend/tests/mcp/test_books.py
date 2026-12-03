@@ -7,8 +7,9 @@ import pytest
 from fastapi import FastAPI
 from mcp import Client
 
-from tests.helpers import LIBRARY, ean13, epub_bytes
+from tests.helpers import LIBRARY, ean13, epub_bytes, png_bytes
 from tests.mcp.support import call, connect, payload, text_of
+from tests.providers.support import FakeWeb
 
 TODAY = date.today().isoformat()
 
@@ -138,6 +139,21 @@ async def test_update_changes_only_given_fields_and_clear_fields_empties(
     assert updated["title"] == "New"
     assert updated["publisher"] == "Ace"
     assert "location" not in updated
+
+
+async def test_clear_fields_can_remove_the_cover_that_cover_url_set(
+    app: FastAPI, token: str, web: FakeWeb
+) -> None:
+    web.on(
+        "https://img.example.org/c.png", content=png_bytes(), headers={"content-type": "image/png"}
+    )
+    async with connect(app, token) as client:
+        book = await add(client, title="Covered", cover_url="https://img.example.org/c.png")
+        cleared = payload(
+            await call(client, "update_book", book_id=book["id"], clear_fields=["cover_url"])
+        )["book"]
+    assert book["has_cover"] is True
+    assert cleared["has_cover"] is False
 
 
 async def test_dimensions_are_flat_millimetre_fields_and_come_back_as_one_object(

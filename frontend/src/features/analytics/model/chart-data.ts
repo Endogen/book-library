@@ -123,12 +123,14 @@ function foldOther(data: SeriesData, keep: number[], rest: number[], additive: b
   const categories = pick(data.categories, keep)
   const values = data.values.map((s) => pick(s, keep))
   const rows = data.rows.map((s) => pick(s, keep))
+  const compare = data.compare?.map((s) => pick(s, keep))
   if (additive && rest.length > 0) {
     categories.push({ key: OTHER, raw: OTHER, label: OTHER, row: -1 })
     data.values.forEach((s, si) => values[si].push(rest.reduce((n, c) => n + (s[c] ?? 0), 0)))
+    data.compare?.forEach((s, si) => compare?.[si].push(rest.reduce((n, c) => n + (s[c] ?? 0), 0)))
     rows.forEach((s) => s.push(-1))
   }
-  return { ...data, categories, values, rows }
+  return { ...data, categories, values, rows, compare }
 }
 
 function applyTopN(data: SeriesData, opts: BuildOptions): SeriesData {

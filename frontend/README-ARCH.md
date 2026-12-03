@@ -63,8 +63,6 @@ internals (go through its exported components/hooks); anything used by two featu
 5. Add a smoke case to `e2e/smoke.spec.ts` (use `hydrated(page)` before interacting; server HTML is visible
    before React attaches).
 
-Placeholder pages that exist only so navigation never 404s use `<PlannedPage/>`; replace the body, keep the file.
-
 ## Data layer
 
 - **One typed client**: `api.get/post/put/patch/delete(path, { schema, query, signal })`. Every response is
@@ -73,8 +71,8 @@ Placeholder pages that exist only so navigation never 404s use `<PlannedPage/>`;
 - **Schemas** in `lib/api/schemas/*`; use `z.infer` types, never hand-write response types.
   `schemas/analytics.ts` must stay import-free except `zod`: the Node mock server executes it without a bundler.
 - **Hooks** (`lib/api/hooks.ts`, `analytics.ts`): `useBooks(filters)` (infinite, 60/page), `useBook`, `useFacets`,
-  `useProviders`, `useSettings`, `useTokens`, lookups, mutations (`useCreateBook`, `useUpdateBook`, `useDeleteBooks`,
-  `useBulkTag`, `useUploadCover`, `useImportFile`, `useImportCsv` ...; export is `downloadExport` in `lib/api/transfer.ts`, not a hook), `useAuth()` and the analytics set
+  `useProviders`, `useSettings`, `useTokens`, mutations (`useDeleteBooks`, `useRateBook`,
+  `useImportFile`, `useImportCsv` ...; lookups and book create/update go through `booksApi` / `lookupApi` directly; export is `downloadExport` in `lib/api/transfer.ts`, not a hook), `useAuth()` and the analytics set
   (`useAnalyticsCatalog`, `useAnalyticsQuery`, `useAnalyticsBooks`, `useInsights`, `useAnalyticsHealth`, `useGoals`,
   `useDashboards`, `useDashboard`, dashboard mutations). Keys come from `qk` in `keys.ts`; invalidate by prefix.
 - **Filters have ONE codec** (`lib/filters`). `parseFilters/serializeFilters/applyFilters/toApiQuery/activeChips`
@@ -98,8 +96,7 @@ and swap the entry in `views/registry.ts`. Nothing else knows which component ba
 **Preview**: clicking a book pushes `/?book=<id>` and opens `BookPreview` in a dialog (close = history back if we
 pushed, else replace). `@modal/(.)books/[id]` shows the same preview for soft links to `/books/[id]`; a hard load
 renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit are plain `<a>`: soft links to
-`/books/[id]` would be intercepted right back into the modal. Wave 2 replaces the internals of `BookPreview`
-(keep the `{ bookId }` prop), `BookDetail`, and the `read/` and `edit/` pages.
+`/books/[id]` would be intercepted right back into the modal.
 
 ## Design system
 
@@ -108,11 +105,11 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   Brand: ink `#1b1612`, parchment `#f4ecdc`, oxblood `#6e1f2a`, forest `#1f3a2e`, brass `#b08d3c`, navy `#1c2a44`.
   Radius is capped at 2px (`--radius-*`), so `rounded-xl` still renders square-ish. Use hairlines (`border-border`), not shadows, for structure.
 - **Utilities** (`@utility`): `font-display`, `eyebrow`, `small-caps`, `numeric`, `foil`, `chamfer` (+ `chamfer-tl|tr|br|bl`,
-  `--chamfer` size), `dog-ear`, `ribbon-shape`, `paper-grain`, `cloth`, `paper-drop`, `ledger`, `skeleton-paper`, `safe-pb|pt|px`,
+  `--chamfer` size), `ribbon-shape`, `cloth`, `paper-drop`, `ledger`, `skeleton-paper`, `safe-pb|pt|px`,
   `shadow-paper|lifted|float|stack`. The `touch:` variant targets `(pointer: coarse)`: use `touch:min-h-11` for 44px targets.
 - **Fonts** (`app/fonts.ts`): Fraunces (display), Geist (UI), Geist Mono (barcodes/ISBN) via `next/font`.
-- **Primitives** (`components/codex`): `BookCover`, `GeneratedCover` (typographic fallback), `Spine`, `Chamfer`, `PaperCard`,
-  `RatingStars` (slider semantics), `RarityBadge`, `Ribbon`, `SectionHeading`, `EmptyState`, `PageShell/PageHeader`, `StatTile`,
+- **Primitives** (`components/codex`): `BookCover`, `GeneratedCover` (typographic fallback), `Chamfer`, `PaperCard`,
+  `RatingStars` (slider semantics), `RarityBadge`, `Ribbon`, `EmptyState`, `PageShell/PageHeader`,
   `ChartCard` + `ChartLegend`.
 - **Chart tokens**: `--chart-1..8` categorical (checked under deuteranopia/protanopia/tritanopia simulation, min pairwise
   CIE76 distance 19, >= 3:1 against the card), `--seq-1..7` sequential (parchment to oxblood; inverted luminance in dark),
@@ -121,8 +118,8 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   strings that work in SVG `fill`/`stroke` and flip with the theme. Never hard-code a chart colour. `ChartCard` supplies the
   frame (title, actions, legend, loading/error/empty states, "View as table" `<table>` twin for a11y); pass the data table
   as its `table` prop.
-- **Motion** (`lib/motion.ts`): `ease`, `duration` (0.15/0.25/0.4 s), `spring.{snappy,smooth,book}`, `tween`, `stagger()`,
-  `variants.{fade,rise,scale,list,page}`, `hoverLift`, `press`, and `useMotionPreset(name)` which returns the reduced-motion
+- **Motion** (`lib/motion.ts`): `ease`, `duration` (0.15/0.25/0.4 s), `spring.{snappy,smooth,book}`, `tween`,
+  `variants.fade`, and `useMotionPreset(name)` which returns the reduced-motion
   twin automatically. `<MotionConfig reducedMotion="user">` is global; CSS animations are disabled by a global reduced-motion rule.
   Shared-element cover transitions use `layoutId={`cover-${id}`}` (grid -> preview). Page enter is CSS (`template.tsx`, `animate-rise`),
   deliberately without an exit animation: the App Router unmounts the old page synchronously. Use `AnimatePresence` inside a page
@@ -138,7 +135,7 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   `buildUpdate` sends only what changed, `null` clears). The one-time API token lives only in `TokensSection` state and the reveal dialog;
   `useCreateToken` has `gcTime: 0` so the mutation cache cannot keep it. Appearance (theme, motion override, density) is a
   `useSyncExternalStore` store (`appearance/prefs.ts`) applied as `<html data-motion data-density>` by `AppearanceRoot`.
-- **`/data`** (`features/data`): `?tab=export|import|backup` (`?kind=csv` for the CSV importer). The import wizard is a reducer
+- **Import / export** (`features/data`, rendered as the Data tab of `/settings`; `/data?tab=export|import|backup` redirects to `/settings?tab=data&section=...`, see `next.config.ts`): `?kind=csv` selects the CSV importer. The import wizard is a reducer
   (`import/import-flow.ts`): a dry run is mandatory and any change to the file or options discards the preview, so
   `canConfirm` is only true for a fresh preview that would change something. `.codex` archives are read client-side by a small ZIP reader
   (`archive/zip-reader.ts`, `DecompressionStream`) to show the manifest and cover thumbnails in the preview, because dry runs return no images.
@@ -147,7 +144,7 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   multipart FORM fields, not query params.
 - **Bulk bar** (`features/bulk`): tag/untag, delete (typed `DELETE` above 10) and "Export selected". The collection's selection store
   dies with the page, so export stashes the chosen books in `sessionStorage` (`stashHandoff`) and navigates to
-  `/data?tab=export&scope=selection`, which reads and clears it. `?ids=a,b` works too (capped at 50).
+  `/data?tab=export&scope=selection` (redirected into Settings), which reads and clears it. `?ids=a,b` works too (capped at 50).
 - **Shared**: `lib/book-columns.ts` (list column catalogue used by the collection and by Settings > Library), `features/auth/password-field.tsx`
   and `password-rules.ts` (login/setup and Settings > Security), `components/codex/CopyButton` and `CodeSnippet`.
 - **Live e2e**: `npm run e2e:live` (`playwright.live.config.ts`, specs in `e2e-live/`) starts two REAL backends (`scripts/live-backend.py`,
@@ -166,11 +163,13 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   `mock.session.authed`, `problems` collects console errors. The Next server's own SSR fetches hit the mock server on :8200.
   WebKit note: use `pressSequentially`, not `fill`, on the header search (`type=search` never reaches React's onChange).
 
-## Contract assumptions to reconcile
+## Contract notes
 
-- `FilterGroup` wire shape is `{ op: "and"|"or", children: (condition|group)[] }`, condition `{ field, op, value }`; the spec names the
-  pieces but not the keys. Insight/health/goals payloads are parsed loosely (extras kept, optionals defaulted). Change in
-  `schemas/analytics.ts` once the engine's OpenAPI exists; fixtures and tests will tell you what else moves.
+- `FilterGroup` wire shape is `{ op: "and"|"or", children: (condition|group)[] }`, condition `{ field, op, value }`
+  (`schemas/analytics.ts` mirrors `backend/src/booklib/schemas/analytics.py`; the catalog, insights, health and goals schemas
+  are `looseObject`s with defaults, so new backend fields pass through).
 - `/books` is strict about unknown params, so the collection never sends analytics-only filters (`started_*`).
 - `GET /facets` entries are `{ value, count }`; settings are the nested `{ ui:{columns,default_view}, currency, locale }`;
   `GET /providers` carries non-secret `config` (verified against the real backend by `live-contract.test.ts`).
+- The mock backend (`fixtures/mock-api.ts`) must answer with the same shapes as the real one; a schema that only the mock
+  satisfies is invisible to the e2e suite. Extend `live-contract.test.ts` when you add or change an endpoint's schema.

@@ -36,7 +36,7 @@ interface FilesSectionProps {
   onQueueChange?: (queue: QueuedFile[]) => void
 }
 
-function Dropzone({ onFiles, busy }: { onFiles: (files: File[]) => void; busy?: boolean }) {
+function Dropzone({ onFiles }: { onFiles: (files: File[]) => void }) {
   const id = useId()
   const [over, setOver] = useState(false)
   const onDrop = (event: DragEvent) => {
@@ -61,7 +61,7 @@ function Dropzone({ onFiles, busy }: { onFiles: (files: File[]) => void; busy?: 
       <Upload className="size-7 text-brass-text" strokeWidth={1.25} aria-hidden="true" />
       <p className="text-sm text-muted-foreground">Drop an EPUB, PDF, text or Markdown file here.</p>
       <input id={id} type="file" multiple accept={ACCEPT} className="sr-only" onChange={onPick} data-testid="digital-file-input" />
-      <Button type="button" variant="outline" nativeButton={false} render={<label htmlFor={id} />} className="cursor-pointer" disabled={busy}>
+      <Button type="button" variant="outline" nativeButton={false} render={<label htmlFor={id} />} className="cursor-pointer">
         Choose files
       </Button>
     </div>
@@ -110,7 +110,7 @@ export function FilesSection({ bookId, existing = [], queue = [], onQueueChange 
     try {
       await uploadFile({ path: `/books/${bookId}/files`, file, signal: controller.signal, onProgress: (p) => patch(key, { fraction: p.fraction }) })
       setTransfers((all) => all.filter((t) => t.key !== key))
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.books.detail(bookId as string) }), qc.invalidateQueries({ queryKey: qk.books.all })])
+      await qc.invalidateQueries({ queryKey: qk.books.all })
     } catch (error) {
       if (isAbort(error)) setTransfers((all) => all.filter((t) => t.key !== key))
       else patch(key, { fraction: null, error: error instanceof Error ? error.message : "Upload failed" })
@@ -128,9 +128,12 @@ export function FilesSection({ bookId, existing = [], queue = [], onQueueChange 
 
   const remove = async (file: BookFileMeta) => {
     setRemoving(file.id)
+    setProblem(null)
     try {
       await booksApi.removeFile(file.id)
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.books.detail(bookId as string) }), qc.invalidateQueries({ queryKey: qk.books.all })])
+      await qc.invalidateQueries({ queryKey: qk.books.all })
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "The file could not be removed.")
     } finally {
       setRemoving(null)
     }

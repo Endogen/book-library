@@ -171,6 +171,8 @@ class Temporal(Grouping):
             first, last = min(observed), max(observed)
         else:
             return None
+        if temporal.more_periods_than(first, last, plan.grain, MAX_DOMAIN):
+            return None  # e.g. a 9999-year window: do not even build the list
         series = temporal.period_series(first, last, plan.grain)
         return series if len(series) <= MAX_DOMAIN else None
 

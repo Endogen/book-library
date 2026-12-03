@@ -9,6 +9,8 @@ interface EmptyStateProps {
   illustration?: ReactNode
   className?: string
   role?: "status" | "alert"
+  /** Heading level of the title: 2 inside a page that has its own h1, 1 when the empty state IS the page (404, error). */
+  level?: 1 | 2
 }
 
 /** Hand-ruled stack of books: three slabs and a ribbon. */
@@ -24,11 +26,12 @@ function BookStack() {
   )
 }
 
-export function EmptyState({ title, description, action, illustration, className, role = "status" }: EmptyStateProps) {
+export function EmptyState({ title, description, action, illustration, className, role = "status", level = 2 }: EmptyStateProps) {
+  const Heading = level === 1 ? "h1" : "h2"
   return (
     <div role={role} className={cn("mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-14 text-center", className)}>
       {illustration ?? <BookStack />}
-      <h2 className="font-display text-title font-medium">{title}</h2>
+      <Heading className="font-display text-title font-medium">{title}</Heading>
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

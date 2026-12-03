@@ -2,7 +2,6 @@
 
 import re
 import uuid
-from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
@@ -22,7 +21,6 @@ SETTINGS = "settings.json"
 DASHBOARDS = "dashboards.json"
 IMAGE_DIR = "images"
 FILE_DIR = "files"
-SETTINGS_ENTRIES = (PROVIDER_SETTINGS, SETTINGS, DASHBOARDS)
 
 IMAGE_EXTENSIONS = {
     "image/jpeg": "jpg",
@@ -132,7 +130,3 @@ class BookRecord(BookCreate):
     updated_at: AwareDatetime | None = None
     price_history: list[PricePointRecord] = []
     files: list[FileRecord] = []
-
-
-def utc_iso(moment: datetime) -> str:
-    return moment.isoformat().replace("+00:00", "Z")

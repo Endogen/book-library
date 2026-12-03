@@ -34,8 +34,11 @@ export function motionConfig(motion: Prefs["motion"]): "user" | "always" | "neve
 /* A tiny external store so every consumer (settings screen, MotionConfig, the root applier) agrees. */
 const listeners = new Set<() => void>()
 let cache: { raw: string | null; prefs: Prefs } | null = null
+/** Set when the browser refused the write (private mode, full quota): the choice still holds for this page view. */
+let unsaved: Prefs | null = null
 
 function read(): Prefs {
+  if (unsaved) return unsaved
   let raw: string | null = null
   try {
     raw = window.localStorage.getItem(PREFS_KEY)
@@ -54,8 +57,9 @@ export function setPrefs(patch: Partial<Prefs>): void {
   const next = { ...read(), ...patch }
   try {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+    unsaved = null
   } catch {
-    cache = { raw: JSON.stringify(next), prefs: next }
+    unsaved = next
   }
   applyPrefs(next)
   listeners.forEach((l) => l())

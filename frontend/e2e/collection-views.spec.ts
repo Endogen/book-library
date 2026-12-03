@@ -131,6 +131,33 @@ test.describe("opening a book", () => {
   }
 })
 
+test.describe("keyboard entry", () => {
+  const entries = [
+    { name: "library grid", url: "/?view=library", item: "[data-poster]", layout: null },
+    { name: "library rails", url: "/?view=library", item: "[data-poster]", layout: "rails" },
+    { name: "shelf", url: "/?view=shelf", item: "[data-shelf-book]", layout: null },
+  ] as const
+  for (const { name, url, item, layout } of entries) {
+    test(`the ${name} keeps one Tab stop when the book that held it is filtered out`, async ({ page, mock }) => {
+      test.skip(isPhone(page), "needs a keyboard")
+      void mock
+      if (layout) await page.addInitScript((value) => window.localStorage.setItem("codex.library.layout", value), layout)
+      await page.goto(url)
+      await hydrated(page)
+      const books = page.locator(item)
+      await books.first().focus()
+      await page.keyboard.press("ArrowRight")
+      const moved = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))
+      expect(moved).not.toBe(await books.first().getAttribute("aria-label"))
+      // The book the arrow moved to is not "Dune": searching for Dune removes it from the list, and with it the Tab stop.
+      await page.evaluate((to) => (window as unknown as { next: { router: { replace: (url: string) => void } } }).next.router.replace(to), `${url}&q=Dune`)
+      await expect(page).toHaveURL(/[?&]q=Dune/)
+      await expect(books.first()).toHaveAttribute("aria-label", /^Dune/)
+      await expect(page.locator(`${item}[tabindex="0"]`)).toHaveCount(1)
+    })
+  }
+})
+
 test.describe("touch", () => {
   for (const view of ["Library", "Shelf"] as const) {
     test(`in the ${view} view the first tap peeks at a book and the second opens it`, async ({ page, mock, hasTouch }) => {

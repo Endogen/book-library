@@ -36,6 +36,8 @@ function SortMenu({ value, onChange }: { value: Sort; onChange: (sort: Sort) => 
 function FilterDrawer({ filters, onChange, total }: { filters: BookFilters; onChange: (f: BookFilters) => void; total: number }) {
   const [open, setOpen] = useState(false)
   const active = countActive(filters)
+  // "Clear all" here leaves the search text alone (it is not one of the panel's filters), so it has nothing to do for a search alone.
+  const clearable = active - (filters.q ? 1 : 0)
   return (
     <>
       <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setOpen(true)}>
@@ -54,7 +56,7 @@ function FilterDrawer({ filters, onChange, total }: { filters: BookFilters; onCh
             <FilterPanel filters={filters} onChange={onChange} />
           </div>
           <SheetFooter className="safe-pb flex-row gap-2 border-t border-border bg-muted/50 p-4">
-            <Button variant="outline" className="flex-1" disabled={active === 0} onClick={() => onChange({ ...emptyFilters(), q: filters.q, sort: filters.sort })}>
+            <Button variant="outline" className="flex-1" disabled={clearable === 0} onClick={() => onChange({ ...emptyFilters(), q: filters.q, sort: filters.sort })}>
               Clear all
             </Button>
             <Button className="flex-1" onClick={() => setOpen(false)}>

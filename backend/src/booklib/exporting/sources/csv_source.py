@@ -98,8 +98,21 @@ class CsvSource:
         self.adapter.finish(cells, converted)
         return converted
 
+    def _next_row(self) -> dict[str, Any] | LineIssue | None:
+        """The next row; a LineIssue when the CSV is broken (e.g. a cell above the csv module's
+        128 KiB field limit: reading cannot go on after that); None at the end."""
+        try:
+            return next(self._reader, None)
+        except csv.Error as error:
+            line = self._reader.line_num + 1  # the record that failed starts on the next line
+            message = f"The CSV cannot be read past this line ({error}); the rest was ignored"
+            return LineIssue(line=line, message=message)
+
     def records(self) -> Iterator[tuple[int, BookRecord | LineIssue]]:
-        for row in self._reader:
+        while (row := self._next_row()) is not None:
+            if isinstance(row, LineIssue):
+                yield row.line, row
+                return
             if not any((value or "").strip() for value in row.values() if isinstance(value, str)):
                 continue
             line = self._reader.line_num

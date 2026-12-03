@@ -67,6 +67,17 @@ describe("buildSeriesData", () => {
     expect(buildSeriesData(byLabel).compare).toEqual([[null, 5]])
   })
 
+  it("keeps the previous period aligned with the categories that survive the top N (and folds it into Other)", () => {
+    const rows = [{ category: "A", books: 1 }, { category: "B", books: 50 }, { category: "C", books: 2 }, { category: "D", books: 40 }]
+    const cmp = { range: { field: "added_at", from: "2025-01-01", to: "2025-02-28" }, rows: [{ category: "A", books: 10 }, { category: "B", books: 20 }, { category: "C", books: 30 }, { category: "D", books: 5 }], totals: {}, delta: {} }
+    const r = result([col("category", "dimension"), col("books", "measure")], rows, { comparison: cmp })
+    const additive = buildSeriesData(r, { topN: 2, additive: () => true })
+    expect(additive.categories.map((c) => c.label)).toEqual(["B", "D", "Other"])
+    expect(additive.compare).toEqual([[20, 5, 40]])
+    const dropped = buildSeriesData(r, { topN: 2, additive: () => false })
+    expect(dropped.compare).toEqual([[20, 5]])
+  })
+
   it("humanizes enum labels via the label formatter", () => {
     const r = result([col("rarity", "dimension"), col("books", "measure")], [{ rarity: "very_rare", books: 1 }])
     expect(buildSeriesData(r, { enumKeys: new Set(["rarity"]) }).categories[0].label).toBe("Very rare")

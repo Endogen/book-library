@@ -96,7 +96,6 @@ GENERIC = Adapter(key="generic", detect=lambda headers: True, fixed_columns={})
 
 ADAPTERS = (GOODREADS, GENERIC)  # first match wins; the generic adapter accepts anything
 _BY_KEY = {adapter.key: adapter for adapter in ADAPTERS}
-SOURCE_KEYS = tuple(_BY_KEY)
 
 
 def adapter_for(headers: list[str], source: str | None) -> Adapter:

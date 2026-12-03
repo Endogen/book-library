@@ -49,6 +49,19 @@ describe("Limiter", () => {
     expect(started).toBe(false)
   })
 
+  it("refuses a signal that is already aborted, with a free slot or without", async () => {
+    const limiter = new Limiter(1)
+    let started = 0
+    await expect(limiter.run(async () => void started++, AbortSignal.abort())).rejects.toBeDefined()
+    const g = gate()
+    const first = limiter.run(() => g.promise)
+    await expect(limiter.run(async () => void started++, AbortSignal.abort())).rejects.toBeDefined()
+    g.open()
+    await first
+    expect(started).toBe(0)
+    expect(await limiter.run(async () => 1)).toBe(1) // no slot leaked
+  })
+
   it("releases the slot when a task throws", async () => {
     const limiter = new Limiter(1)
     await expect(limiter.run(() => Promise.reject(new Error("x")))).rejects.toThrow("x")

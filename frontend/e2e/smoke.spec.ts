@@ -111,6 +111,22 @@ test.describe("shell", () => {
     void isMobile
   })
 
+  test("the bottom navigation shares the full width between its links", async ({ page, mock }) => {
+    void mock
+    test.skip(!isPhoneWidth(page), "the bottom navigation only exists below 768px")
+    await page.goto("/")
+    await hydrated(page)
+    const nav = page.getByRole("navigation", { name: "Primary" }).filter({ visible: true })
+    const links = await nav.getByRole("link").all()
+    expect(links.length).toBeGreaterThan(1)
+    const boxes = await Promise.all(links.map((link) => link.boundingBox()))
+    const viewport = page.viewportSize()?.width ?? 0
+    const widths = boxes.map((box) => box?.width ?? 0)
+    // the old `grid-cols-4` with three links left a dead quarter on the right
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1)
+    expect(widths.reduce((sum, w) => sum + w, 0)).toBeGreaterThan(Math.min(viewport, 448) - 2)
+  })
+
   test("/stats redirects to /analytics", async ({ page, mock }) => {
     void mock
     await page.goto("/stats")
@@ -121,7 +137,7 @@ test.describe("shell", () => {
     void mock
     const res = await page.goto("/no-such-page")
     expect(res?.status()).toBe(404)
-    await expect(page.getByText("This page is not on our shelves")).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "This page is not on our shelves" })).toBeVisible()
   })
 
   test("the theme toggle cycles light, dark, system", async ({ page, mock }) => {

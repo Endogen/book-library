@@ -49,16 +49,20 @@ def text_of(result: CallToolResult) -> str:
 
 
 async def rpc(
-    app: FastAPI, method: str, params: dict[str, Any] | None = None, token: str | None = None
+    app: FastAPI,
+    method: str,
+    params: dict[str, Any] | None = None,
+    token: str | None = None,
+    headers: dict[str, str] | None = None,
 ):
     """One raw JSON-RPC POST (no handshake needed on the stateless server)."""
     body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
-    headers = {"Accept": "application/json, text/event-stream"}
+    sent = {"Accept": "application/json, text/event-stream", **(headers or {})}
     if token:
-        headers["Authorization"] = f"Bearer {token}"
+        sent["Authorization"] = f"Bearer {token}"
     async with http_client(app) as http:
         return await http.post(
-            URL, content=json.dumps(body), headers={**headers, "Content-Type": "application/json"}
+            URL, content=json.dumps(body), headers={**sent, "Content-Type": "application/json"}
         )
 
 

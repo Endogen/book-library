@@ -105,16 +105,23 @@ async def setup(
 @router.post("/change-password", response_model=AuthStatus, dependencies=[Depends(require_auth)])
 async def change_password(
     body: ChangePasswordRequest,
+    request: Request,
     response: Response,
     session: SessionDep,
     state: AuthStateDep,
     settings: SettingsDep,
 ) -> AuthStatus:
+    # Same throttle as login: an API token (or a stolen session) must not be able to
+    # guess the admin password here without limit.
+    ip = client_ip(request, settings)
+    state.throttle.check(ip)
     current = await auth_service.get_password_hash(session)
     if current is None or not await auth_service.verify_password(
         state.hasher, current, body.current_password
     ):
+        state.throttle.record_failure(ip)
         raise ForbiddenError("Current password is incorrect", code="invalid_current_password")
+    state.throttle.reset(ip)
     new_hash = await auth_service.set_password(session, state.hasher, body.new_password)
     _set_session_cookie(response, state, settings, new_hash)
     return AuthStatus(authenticated=True)

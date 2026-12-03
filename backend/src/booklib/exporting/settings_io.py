@@ -4,6 +4,7 @@ import json
 import uuid
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from booklib.exporting.format import DASHBOARDS, PROVIDER_SETTINGS, SETTINGS
 from booklib.models import AppSetting, ProviderSetting
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.settings import SiteSettingsUpdate
 from booklib.schemas.transfer import Strategy
 from booklib.services import site_settings
 
@@ -76,13 +78,26 @@ async def collect(session: AsyncSession, registry: ProviderRegistry) -> dict[str
 # --- import ---------------------------------------------------------------------------------
 
 
-def _provider_values(row: dict[str, Any], registry: ProviderRegistry) -> dict[str, Any]:
+def _provider_values(row: dict[str, Any], registry: ProviderRegistry) -> dict[str, Any] | None:
+    """The restorable values of one provider row; None for a provider this build does not have
+    or a malformed row (restoring must never store what the settings screen would not accept)."""
     key = str(row["key"])
+    priority, enabled = row.get("priority", 100), row.get("enabled", True)
+    if registry.get(key) is None or not isinstance(enabled, bool):
+        return None
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 10000:
+        return None
     return {
-        "enabled": bool(row.get("enabled", True)),
-        "priority": int(row.get("priority", 100)),
-        "config": _public_config(registry, key, dict(row.get("config") or {})),
+        "enabled": enabled,
+        "priority": priority,
+        "config": _public_config(registry, key, _string_values(row.get("config"))),
     }
+
+
+def _string_values(config: Any) -> dict[str, str]:
+    """Provider config values are strings (``ProviderUpdate.config``); anything else is dropped."""
+    items = config.items() if isinstance(config, dict) else ()
+    return {name: value for name, value in items if isinstance(value, str)}
 
 
 async def _can_be_default(session: AsyncSession, key: str) -> bool:
@@ -95,6 +110,8 @@ async def _restore_provider(
 ) -> bool:
     key = str(row["key"])
     values = _provider_values(row, registry)
+    if values is None:
+        return False
     existing = await session.get(ProviderSetting, key)
     if existing is not None and strategy is Strategy.skip:
         return False
@@ -123,17 +140,33 @@ async def restore_providers(
     return sum(restored)
 
 
+_UI_FIELDS = {site_settings.KEY_COLUMNS: "columns", site_settings.KEY_VIEW: "default_view"}
+
+
+def _clean_setting(key: str, value: Any) -> Any:
+    """The value as the settings screen would store it, or None when it would not accept it
+    (an invalid stored value would make ``GET /settings``, the public front page, fail)."""
+    ui_field = _UI_FIELDS.get(key)
+    payload = {"ui": {ui_field: value}} if ui_field else {key: value}
+    try:
+        update = SiteSettingsUpdate.model_validate(payload)
+    except ValidationError:
+        return None
+    return getattr(update.ui, ui_field) if ui_field else getattr(update, key)
+
+
 async def restore_settings(
     session: AsyncSession, values: dict[str, Any], strategy: Strategy
 ) -> int:
     count = 0
     for key in PUBLIC_SETTING_KEYS:
-        if key not in values:
+        value = _clean_setting(key, values.get(key))
+        if value is None:
             continue
-        statement = insert(AppSetting).values(key=key, value=values[key])
+        statement = insert(AppSetting).values(key=key, value=value)
         if strategy is Strategy.update:
             statement = statement.on_conflict_do_update(
-                index_elements=["key"], set_={"value": values[key]}
+                index_elements=["key"], set_={"value": value}
             )
         else:
             statement = statement.on_conflict_do_nothing(index_elements=["key"])

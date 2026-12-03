@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from itertools import product
+from math import prod
 from typing import Any
 
 from booklib.schemas.analytics import ColumnInfo, DeltaValue, FilterGroup, FilterRule
@@ -73,10 +74,18 @@ def _domains(plan: Plan, raw: list[RawRow]) -> dict[int, list[Any]]:
     return domains
 
 
-def _combinations(plan: Plan, raw: list[RawRow], domains: dict[int, list[Any]]) -> list[tuple]:
-    """Full dimension tuples: observed combos of other dims x the product of the domains."""
+def _combinations(
+    plan: Plan, raw: list[RawRow], domains: dict[int, list[Any]]
+) -> list[tuple] | None:
+    """Full dimension tuples: observed combos of other dims x the product of the domains.
+
+    None when that is more than ``MAX_FILLED_ROWS``: counted first, because three day-grain
+    dimensions can multiply to a billion tuples (a public query must not be able to build them).
+    """
     free = [i for i in range(len(plan.dims)) if i not in domains]
     observed = list(dict.fromkeys(tuple(dims[i] for i in free) for dims, _ in raw)) or [()]
+    if len(observed) * prod(len(domain) for domain in domains.values()) > MAX_FILLED_ROWS:
+        return None
     combos = []
     for others in observed:
         for filled in product(*(domains[i] for i in sorted(domains))):
@@ -96,7 +105,7 @@ def gap_fill(plan: Plan, raw: list[RawRow]) -> list[RawRow]:
     if not domains:
         return raw
     combos = _combinations(plan, raw, domains)
-    if len(combos) > MAX_FILLED_ROWS:
+    if combos is None:
         return raw
     known = {dims for dims, _ in raw}
     blank = tuple(0 if m.additive else None for m in plan.measures)

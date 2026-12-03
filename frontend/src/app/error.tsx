@@ -15,6 +15,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     <PageShell width="prose" className="py-16">
       <EmptyState
         role="alert"
+        level={1}
         title="A page came loose"
         description={detail}
         action={<Button onClick={() => retry()}>Try again</Button>}

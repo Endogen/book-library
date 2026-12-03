@@ -360,3 +360,36 @@ async def test_generic_csv_collector_columns_and_forgiving_cells(auth: httpx.Asy
     assert len(result["warnings"]) >= 5
     assert books["Quarter"]["buy_date"] == "2020-05-06" and books["Quarter"]["binding"] == "ebook"
     assert books["Quarter"]["published_date"] == "1999-03"
+
+
+async def test_a_cell_above_the_csv_field_limit_is_reported_not_a_server_error(
+    auth: httpx.AsyncClient,
+) -> None:
+    huge = "x" * 200_000  # the csv module refuses fields above 128 KiB
+    content = f'title,notes\nFirst,fine\nSecond,"{huge}"\nThird,never read\n'
+    result = await csv_ok(auth, content)
+    assert result["imported"] == 1
+    assert [e["line"] for e in result["errors"]] == [3]
+    assert "rest was ignored" in result["errors"][0]["message"]
+    assert set(await library(auth)) == {"First"}
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("312", 312),
+        ("312.0", 312),  # Excel / pandas write whole numbers as floats
+        ("312,00", 312),
+        ("1,024", 1024),
+        ("1.024", 1024),
+        ("1 024", 1024),
+        ("12.345.678", 12345678),
+        ("312.5", None),
+        ("many", None),
+        ("-3", None),
+    ],
+)
+def test_whole_number_cells(cell: str, expected: int | None) -> None:
+    from booklib.exporting.sources.fields import parse_int
+
+    assert parse_int(cell, "page count")[0] == expected

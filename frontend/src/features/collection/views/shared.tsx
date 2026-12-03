@@ -41,7 +41,3 @@ export function SelectMark({ selected, className }: { selected: boolean; classNa
 export function authorLine(book: Pick<BookSummary, "authors">): string {
   return book.authors.join(", ")
 }
-
-export function publishedYear(date: string | null): string {
-  return date ? date.slice(0, 4) : "—"
-}

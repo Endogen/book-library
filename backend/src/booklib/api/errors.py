@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from booklib.errors import AppError
@@ -65,6 +66,15 @@ async def _http_error(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _database_error(request: Request, exc: Exception) -> JSONResponse:
+    """SQLSTATE class 22 (numeric overflow, NUL byte, bad text) is the caller's value, not ours."""
+    assert isinstance(exc, DBAPIError)
+    if str(getattr(exc.orig, "sqlstate", "")).startswith("22"):
+        message = "A value is out of range or contains characters the database cannot store"
+        return JSONResponse(error_body("invalid_value", message), status_code=422)
+    return await _unhandled(request, exc)
+
+
 async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error", exc_info=exc)
     return JSONResponse(error_body("internal_error", "Internal server error"), status_code=500)
@@ -74,4 +84,5 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(DBAPIError, _database_error)
     app.add_exception_handler(Exception, _unhandled)

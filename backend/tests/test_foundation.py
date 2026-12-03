@@ -7,13 +7,23 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.conftest import run_alembic
+from booklib.main import create_app
+from tests.conftest import client_for, make_settings, run_alembic
 
 
 async def test_health_reports_database(client: httpx.AsyncClient) -> None:
     response = await client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "db": "ok"}
+
+
+async def test_health_is_503_not_500_when_the_database_is_unreachable() -> None:
+    # No lifespan: the app is never started, so only the health query touches the dead port.
+    app = create_app(make_settings("postgresql://nobody:nothing@127.0.0.1:1/none"))
+    async with client_for(app) as http:
+        response = await http.get("/api/v1/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "degraded", "db": "error"}
 
 
 async def test_unknown_route_uses_error_envelope(client: httpx.AsyncClient) -> None:

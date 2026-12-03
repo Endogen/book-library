@@ -24,7 +24,6 @@ BookIdsArg = Annotated[
         max_length=MAX_BATCH,
     ),
 ]
-StringList = Annotated[list[str], Field(description="List of strings", max_length=200)]
 
 
 def parse_book_id(value: str) -> uuid.UUID:

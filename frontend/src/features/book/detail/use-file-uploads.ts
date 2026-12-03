@@ -34,7 +34,8 @@ export function useFileUploads(bookId: string) {
         try {
           await uploadFile({ path: `/books/${encodeURIComponent(bookId)}/files`, file, signal: controller.signal, onProgress: (p) => patch(key, { fraction: p.fraction }) })
           patch(key, { status: "done", fraction: 1 })
-          await qc.invalidateQueries({ queryKey: qk.books.detail(bookId) })
+          // the whole books prefix: list rows and the "has a digital copy" filter carry `has_file` too
+          await qc.invalidateQueries({ queryKey: qk.books.all })
           toast.success("Digital copy added", { description: file.name })
         } catch (error) {
           if (isAbort(error)) setItems((list) => list.filter((it) => it.key !== key))

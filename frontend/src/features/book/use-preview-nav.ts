@@ -3,7 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { createContext, useCallback, useContext } from "react"
 
-const PREVIEW_PARAM = "book"
+/** The query parameter that opens a book's preview over a page (`/?book=<id>`). */
+export const PREVIEW_PARAM = "book"
 
 /** The host (dialog, drawer or intercepted route) tells the preview how to close itself. */
 export const PreviewCloseContext = createContext<(() => void) | null>(null)

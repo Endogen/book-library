@@ -65,10 +65,3 @@ export function clearHandoff(): void {
     /* nothing to clear */
   }
 }
-
-/** Read once and clear: the hand-off is a one-shot. */
-export function consumeHandoff(): SelectionItem[] {
-  const items = readHandoff()
-  clearHandoff()
-  return items
-}

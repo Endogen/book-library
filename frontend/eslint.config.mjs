@@ -15,7 +15,7 @@ const eslintConfig = defineConfig([
   },
   {
     // Vendored shadcn primitives: keep upstream shape, only enforce correctness.
-    files: ["src/components/ui/**", "src/hooks/use-mobile.ts"],
+    files: ["src/components/ui/**"],
     rules: { complexity: "off", "react-hooks/set-state-in-effect": "off" },
   },
   {

@@ -4,12 +4,10 @@ import { specFor } from "./columns"
 import {
   DEFAULT_CONFIG,
   MAX_WIDTH,
-  columnWidth,
   parseStored,
   reduceConfig,
   resolveColumns,
   serialise,
-  totalWidth,
   type ColumnConfig,
 } from "./column-config"
 
@@ -62,17 +60,6 @@ describe("reduceConfig", () => {
   it("replaces the column list wholesale, normalised", () => {
     expect(reduceConfig(base, { type: "set", keys: ["title", "title", "bogus", "tags"] }).columns).toEqual(["title", "tags"])
     expect(reduceConfig(base, { type: "set", keys: [] }).columns).toEqual([...DEFAULT_COLUMNS])
-  })
-})
-
-describe("columnWidth and totalWidth", () => {
-  it("falls back to the catalogue width", () => {
-    expect(columnWidth(base, "title")).toBe(280)
-    expect(columnWidth({ ...base, widths: { title: 333 } }, "title")).toBe(333)
-  })
-
-  it("adds the visible columns", () => {
-    expect(totalWidth({ ...base, columns: ["cover", "title"] })).toBe(72 + 280)
   })
 })
 

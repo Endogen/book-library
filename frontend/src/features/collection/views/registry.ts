@@ -7,17 +7,10 @@ import type { CollectionViewProps } from "./types"
 
 /**
  * THE view registry. The collection page renders `viewRegistry[view]` and nothing else
- * knows which component backs which view. To ship a real implementation, replace the
- * import + entry below (keep the `CollectionViewProps` contract from ./types).
- *
- *   list    -> ./list-view.tsx    (placeholder ledger table)
- *   shelf   -> ./shelf-view.tsx   (placeholder flat planks)
- *   library -> ./library-view.tsx (placeholder cover grid)
+ * knows which component backs which view (every view takes the `CollectionViewProps` contract from ./types).
  */
 export const viewRegistry: Record<ViewMode, ComponentType<CollectionViewProps>> = {
   list: ListView,
   shelf: ShelfView,
   library: LibraryView,
 }
-
-export type { CollectionViewProps } from "./types"

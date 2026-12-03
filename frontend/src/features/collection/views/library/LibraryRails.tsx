@@ -3,7 +3,7 @@
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import type { Virtualizer } from "@tanstack/react-virtual"
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { NAV_KEYS, moveFocus } from "../roving"
+import { NAV_KEYS, liveTabStop, moveFocus } from "../roving"
 import type { Density } from "./grid-layout"
 import { focusPosterWhenMounted } from "./focus"
 import type { PosterHandlers } from "./PosterCard"
@@ -24,7 +24,9 @@ type RailVirtualizer = Virtualizer<HTMLDivElement, Element>
 /** Rails stacked vertically (virtualised); each rail scrolls sideways and can be folded away. */
 export function LibraryRails({ rails, top, density, activeId, selectedIds, selecting, ...handlers }: LibraryRailsProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const [tabbableId, setTabbableId] = useState<string | null>(null)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const shown = useMemo(() => rails.flatMap((r) => r.books), [rails])
+  const tabbableId = liveTabStop(focusedId, shown)
   const inner = useRef(new Map<string, RailVirtualizer>())
 
   const toggle = useCallback(
@@ -62,7 +64,7 @@ export function LibraryRails({ rails, top, density, activeId, selectedIds, selec
       e.preventDefault()
       if (!next) return
       const book = rails[next.row].books[next.col]
-      setTabbableId(book.id)
+      setFocusedId(book.id)
       virtualizer.scrollToIndex(next.row, { align: "auto" })
       inner.current.get(rails[next.row].key)?.scrollToIndex(next.col, { align: "auto" })
       focusPosterWhenMounted(book.id)

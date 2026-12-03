@@ -103,6 +103,14 @@ async def test_sorting(
     assert (await titles(anonymous, sort=sort))[0] == first
 
 
+@pytest.mark.parametrize("sort", ["title\n", "-rating\n", "title ", "tit", "--title"])
+async def test_a_malformed_sort_is_a_validation_error_not_a_server_error(
+    anonymous: httpx.AsyncClient, library: dict[str, Any], sort: str
+) -> None:
+    response = await anonymous.get(BOOKS, params={"sort": sort})
+    assert response.status_code == 422, response.text
+
+
 async def test_null_values_sort_last_in_both_directions(
     anonymous: httpx.AsyncClient, library: dict[str, Any]
 ) -> None:
@@ -323,3 +331,20 @@ async def test_facets_empty_library(anonymous: httpx.AsyncClient) -> None:
 
 async def test_barcode_unique_across_library_fixture(library: dict[str, Any]) -> None:
     assert library["The Hobbit"]["barcode"] == ean13("978026110221")
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"price_max": "1e400"},  # beyond numeric(12,2)
+        {"pages_min": str(2**40)},  # beyond int4
+        {"offset": str(2**70)},  # beyond int8
+        {"author": "a\x00b"},  # NUL cannot be stored or compared in text
+    ],
+)
+async def test_values_postgres_cannot_hold_are_a_422_not_a_500(
+    client: httpx.AsyncClient, params: dict[str, str]
+) -> None:
+    response = await client.get(BOOKS, params=params)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_value"

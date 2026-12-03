@@ -126,6 +126,21 @@ async def test_successful_login_resets_failure_counter(pg_url: str) -> None:
             assert (await http.post(LOGIN, json={"password": "bad"})).status_code == 401
 
 
+async def test_change_password_guesses_are_throttled_like_login(pg_url: str) -> None:
+    async with running_app(pg_url, login_max_attempts=2) as app, client_for(app) as http:
+        await http.post(LOGIN, json={"password": ADMIN_PASSWORD})
+        body = {"current_password": "wrong", "new_password": "brand-new-password"}
+        for _ in range(2):
+            guess = await http.post("/api/v1/auth/change-password", json=body)
+            assert guess.status_code == 403
+        blocked = await http.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": ADMIN_PASSWORD, "new_password": "brand-new-password"},
+        )
+        assert blocked.status_code == 429
+        assert int(blocked.headers["retry-after"]) > 0
+
+
 PUBLIC_WRITES = {
     "/api/v1/auth/login",
     "/api/v1/auth/logout",
