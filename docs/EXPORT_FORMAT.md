@@ -147,7 +147,10 @@ entry names (absolute, `..`, `.`, empty segments, backslashes, drive letters, NU
 `BOOKLIB_MAX_UPLOAD_MB`; total expanded size within 8x that; at most 200 000 entries; no entry above 1 MiB that
 is compressed more than 200:1 (zip bomb); `manifest.json` valid and `version` supported; `books.jsonl` hash equals the
 manifest. Failures are HTTP 422 with code `invalid_archive`, `unsupported_format_version` or
-`archive_integrity_error` (upload above the limit: 413 `payload_too_large`). Nothing is written.
+`archive_integrity_error` (upload above the limit: 413 `payload_too_large`). Nothing is written. With
+`include_settings`, `provider_settings.json`, `settings.json` and `dashboards.json` are parsed in this same step, before the
+first book: one that is not valid JSON or is too large fails the whole import with 422 `invalid_archive`. A valid
+document of the wrong shape (or a row the settings screen would refuse) is ignored, not an error.
 
 **Records.** `books.jsonl` is streamed line by line (lines over 4 MiB are rejected). A bad line (invalid JSON,
 wrong type, out-of-range value, unknown enum...) is reported as `errors: [{line, message}]` and skipped; the rest

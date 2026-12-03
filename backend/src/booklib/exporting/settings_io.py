@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import ValidationError
@@ -226,29 +227,47 @@ def _dict_rows(document: Any) -> list[dict[str, Any]]:
     return [row for row in rows if isinstance(row, dict)]
 
 
+@dataclass(frozen=True)
+class SideDocuments:
+    """The parsed settings documents of an archive (structure not yet checked row by row)."""
+
+    providers: list[dict[str, Any]]
+    values: dict[str, Any]
+    dashboards: list[dict[str, Any]]
+
+
+def load_documents(reader: Any) -> SideDocuments:
+    """Read and parse the side documents. Raises ``InvalidArchive`` (422) when one is unreadable,
+    so callers can do it before the first book is written; wrong-shaped content is ignored."""
+    values = reader.document(SETTINGS)
+    return SideDocuments(
+        providers=[r for r in _dict_rows(reader.document(PROVIDER_SETTINGS)) if r.get("key")],
+        values=values if isinstance(values, dict) else {},
+        dashboards=_dict_rows(reader.document(DASHBOARDS)),
+    )
+
+
 async def import_documents(
     session: AsyncSession,
-    reader: Any,
+    documents: SideDocuments,
     registry: ProviderRegistry,
     strategy: Strategy,
     *,
     dry_run: bool,
 ) -> dict[str, int]:
     """Restore the side documents of a whole-collection archive; returns counts per document."""
-    providers = [r for r in _dict_rows(reader.document(PROVIDER_SETTINGS)) if r.get("key")]
-    values = reader.document(SETTINGS)
-    values = values if isinstance(values, dict) else {}
-    dashboards = _dict_rows(reader.document(DASHBOARDS))
     if dry_run:
         return {
-            "provider_settings": len(providers),
-            "settings": len(values),
-            "dashboards": len(dashboards),
+            "provider_settings": len(documents.providers),
+            "settings": len(documents.values),
+            "dashboards": len(documents.dashboards),
         }
     counts = {
-        "provider_settings": await restore_providers(session, providers, registry, strategy),
-        "settings": await restore_settings(session, values, strategy),
-        "dashboards": await restore_dashboards(session, dashboards, strategy),
+        "provider_settings": await restore_providers(
+            session, documents.providers, registry, strategy
+        ),
+        "settings": await restore_settings(session, documents.values, strategy),
+        "dashboards": await restore_dashboards(session, documents.dashboards, strategy),
     }
     await session.commit()
     return counts

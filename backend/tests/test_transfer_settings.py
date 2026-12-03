@@ -256,3 +256,44 @@ async def test_restored_currency_is_normalised_like_in_the_settings_screen(
     result = await import_ok(configured, archive, include_settings=True, strategy="update")
     assert result["settings_imported"]["settings"] == 1
     assert (await configured.get(f"{API}/settings")).json()["currency"] == "GBP"
+
+
+async def books_total(http: httpx.AsyncClient) -> int:
+    return (await http.get(f"{API}/books", params={"limit": 1})).json()["total"]
+
+
+async def test_unreadable_settings_document_fails_before_any_book_is_written(
+    auth: httpx.AsyncClient,
+) -> None:
+    from tests.transfer_support import build_archive
+
+    for name in ("settings.json", "provider_settings.json"):
+        archive = build_archive([{"title": "Never written"}], extra={name: b"{not json"})
+        before = await books_total(auth)
+        response = await import_archive(auth, archive, include_settings="true")
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "invalid_archive"
+        assert await books_total(auth) == before  # the archive failed: nothing was written
+
+
+async def test_settings_documents_are_not_read_unless_asked(auth: httpx.AsyncClient) -> None:
+    from tests.transfer_support import build_archive
+
+    archive = build_archive([{"title": "Fine"}], extra={"settings.json": b"{not json"})
+    result = await import_ok(auth, archive)
+    assert result["imported"] == 1 and result["settings_imported"] is None
+
+
+async def test_importing_twice_with_settings_is_idempotent(
+    configured: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    content = await export_all(configured)
+    await reset_settings(configured, engine)
+    first = await import_ok(configured, content, include_settings=True)
+    second = await import_ok(configured, content, include_settings=True)
+    assert second["imported"] == 0 and second["settings_imported"] == {
+        "provider_settings": 0,
+        "settings": 0,
+        "dashboards": 0,
+    }
+    assert first["settings_imported"]["settings"] == 2

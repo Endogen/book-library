@@ -55,10 +55,13 @@ async def import_archive(
     """Import a ``.codex`` archive. Archive-level damage raises (422), bad records are reported."""
     reader = await asyncio.to_thread(_open_verified, source, limits)
     try:
+        # Parsed before the first book is written: an unreadable settings document is archive-level
+        # damage (422) and must leave the library untouched.
+        documents = settings_io.load_documents(reader) if options.include_settings else None
         result = await import_records(session, reader.records(), reader, options)
-        if options.include_settings:
+        if documents is not None:
             result.settings_imported = await settings_io.import_documents(
-                session, reader, registry, options.strategy, dry_run=options.dry_run
+                session, documents, registry, options.strategy, dry_run=options.dry_run
             )
         return result
     finally:
