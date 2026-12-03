@@ -106,6 +106,8 @@ cd backend;  uv run pytest          # about a thousand tests, several minutes, r
 cd frontend; npm run typecheck; npm run lint; npm test; npm run test:e2e
 ```
 
+**CI** (`.github/workflows/ci.yml`, on pushes to `main` and pull requests): `ruff check`, `ruff format --check` and `pytest` for the backend; `tsc --noEmit`, `eslint` and `vitest` for the frontend; the live-contract tests (`npm test -- live-contract`), which round-trip every endpoint family through the frontend's zod schemas against a real backend started by `scripts/ci_backend.py` (embedded Postgres, demo library, stub price providers, no network); and the Playwright smoke suite on desktop. To run the live-contract tests yourself: start `cd backend && uv run python ../scripts/ci_backend.py --port 8300 --pgdata <empty dir>`, then `cd frontend && BOOKLIB_LIVE_URL=http://127.0.0.1:8300 BOOKLIB_LIVE_STUBBED=1 npm test -- live-contract`.
+
 ## Docs
 
 - `docs/ARCHITECTURE.md` — contract, data model, API, and "as built" notes

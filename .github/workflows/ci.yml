@@ -1,0 +1,128 @@
+# Continuous integration: backend lint + tests, frontend type check + lint + unit tests, the live-contract
+# tests against a REAL backend, and the Playwright smoke suite. See the "CI" paragraph of README.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      # Real embedded PostgreSQL (pgserver) through the test fixtures: no service container needed.
+      - run: uv run pytest
+
+  frontend:
+    name: Frontend (tsc, eslint, vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint .
+      # The live-contract files are part of this run and skip themselves (no BOOKLIB_LIVE_URL); the next job runs them.
+      - run: npx vitest run
+
+  live-contract:
+    name: Live contract (real backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACKEND_PORT: "8300"
+      BOOKLIB_ADMIN_PASSWORD: ci-contract-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend and frontend
+        run: |
+          (cd backend && uv sync --locked)
+          (cd frontend && npm ci)
+      - name: Start the backend (embedded Postgres, migrations, demo library, stub price providers)
+        working-directory: backend
+        run: |
+          nohup uv run python ../scripts/ci_backend.py --port "$BACKEND_PORT" --pgdata "$RUNNER_TEMP/codex-pg" \
+            > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 120); do
+            curl -sf "http://127.0.0.1:$BACKEND_PORT/api/v1/health" && exit 0
+            sleep 2
+          done
+          echo "backend did not become healthy" >&2
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+      - name: Run the live-contract tests
+        working-directory: frontend
+        env:
+          BOOKLIB_LIVE_URL: http://127.0.0.1:${{ env.BACKEND_PORT }}
+          BOOKLIB_LIVE_PASSWORD: ci-contract-password
+          BOOKLIB_LIVE_STUBBED: "1"
+        run: npx vitest run live-contract
+      - name: Backend log
+        if: failure()
+        run: cat "$RUNNER_TEMP/backend.log"
+
+  e2e:
+    name: E2E (Playwright, desktop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The app runs against the fixture-backed mock API (playwright.config.ts starts both servers).
+      - run: npm run test:e2e -- --project=desktop
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          if-no-files-found: ignore
