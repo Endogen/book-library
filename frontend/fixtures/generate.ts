@@ -64,6 +64,12 @@ function roll({ rand, pick, between }: Rng) {
 
 type Roll = ReturnType<typeof roll>
 
+/** Every book has its cover's colour on the spine (a missing one drew a mismatched default). The roll stays so seeded libraries do not change. */
+function spineColor(d: Roll, rand: () => number): string {
+  rand()
+  return d.color
+}
+
 /** Identity, physical shape and classification. */
 function bibliographic(i: number, d: Roll, { rand, pick, between }: Rng): Partial<Book> {
   return {
@@ -73,7 +79,7 @@ function bibliographic(i: number, d: Roll, { rand, pick, between }: Rng): Partia
     subtitle: rand() > 0.85 ? "A collector's edition" : null,
     barcode: String(9780000000000 + i * 7),
     cover_image_id: d.hasCover ? `img-g${i}` : null,
-    spine_color: rand() > 0.1 ? d.color : null,
+    spine_color: spineColor(d, rand),
     spine_image_id: null,
     dimensions: d.hasDims ? { height_mm: between(170, 262), width_mm: between(105, 170), thickness_mm: Math.max(8, Math.round(d.pages * 0.05 + between(-3, 6))) } : null,
     page_count: rand() > 0.05 ? d.pages : null,

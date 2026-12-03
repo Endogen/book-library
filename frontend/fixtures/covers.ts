@@ -4,6 +4,8 @@
  */
 
 const FOIL = "#e1c37a"
+/** Room for the title between the two foil frames, in the 400-wide viewBox. */
+export const TEXT_WIDTH = 290
 
 function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -43,7 +45,9 @@ function framePoints(inset: number, cut: number): string {
 
 export function coverSvg(title: string, author: string, color: string): string {
   const lines = wrapWords(title, title.length > 28 ? 15 : 12)
-  const size = lines.length > 3 ? 40 : 52
+  // Shrink until the longest line fits inside the inner frame (Georgia averages about 0.56em per character).
+  const longest = Math.max(...lines.map((l) => l.length))
+  const size = Math.min(lines.length > 3 ? 40 : 52, Math.floor(TEXT_WIDTH / (longest * 0.56)))
   const startY = 300 - ((lines.length - 1) * size * 1.15) / 2
   const tspans = lines
     .map((l, i) => `<text x="200" y="${startY + i * size * 1.15}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${size}" fill="url(#foil)">${escapeXml(l)}</text>`)
