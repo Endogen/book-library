@@ -9,6 +9,7 @@ import { humanize } from "@/lib/filters/codec"
 import { formatCurrency } from "@/lib/format"
 import { calendarDate } from "../../lib/time"
 import { Ledger, LedgerRow } from "../section-frame"
+import { withBase } from "@/lib/base-path"
 
 function acquisition(book: Book): string | null {
   const parts = [book.buy_price !== null ? formatCurrency(book.buy_price, book.buy_currency) : null, book.bought_at ? `at ${book.bought_at}` : null, calendarDate(book.buy_date) ? `on ${calendarDate(book.buy_date)}` : null]
@@ -37,7 +38,7 @@ function Notes({ notes, bookId }: { notes: string | null; bookId: string }) {
   const { authenticated } = useAuth()
   if (!notes) {
     return authenticated ? (
-      <a href={`/books/${bookId}/edit`} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-6 print:hidden" })}>
+      <a href={withBase(`/books/${bookId}/edit`)} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-6 print:hidden" })}>
         <Plus aria-hidden="true" /> Add notes
       </a>
     ) : null

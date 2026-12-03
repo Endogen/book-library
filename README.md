@@ -9,6 +9,8 @@ A website for one person's book collection. The front page shows the books direc
 - **Export / import** one `.codex` file (whole library or a selection), plus Goodreads CSV import
 - **REST API and MCP server** so AI agents can manage the collection (`docs/MCP.md`, `/llms.txt`, `/api/docs`)
 
+**[Try the live demo](https://endogen.github.io/book-library/)** — the real frontend running entirely in your browser, no account needed (`docs/DEMO.md`).
+
 ## A look around
 
 Every picture is the demo library that `scripts/run_dev.py` seeds (64 books), in the app's light "paper" and dark "reading room" themes.
@@ -104,5 +106,6 @@ cd frontend; npm run typecheck; npm run lint; npm test; npm run test:e2e
 - `docs/ARCHITECTURE.md` — contract, data model, API, and "as built" notes
 - `docs/MCP.md` — connect Claude Desktop / Claude Code / Cursor
 - `docs/EXPORT_FORMAT.md` — the `.codex` file format
+- `docs/DEMO.md` — the browser-only demo on GitHub Pages: how it works, how to publish it
 - `docs/LOG.md` — what was built, why, and how it was proven
 - `frontend/README-ARCH.md` — frontend conventions

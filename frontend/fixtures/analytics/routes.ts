@@ -21,6 +21,7 @@ export interface AnalyticsDeps {
   summarize: (b: Book) => BookSummary
   json: (data: unknown, status?: number) => Res
   fail: (status: number, code: string, message: string, details?: unknown) => Res
+  newDashboardId: () => string
 }
 
 const DAY = 86_400_000
@@ -46,7 +47,8 @@ export function enrichBooks(books: Book[]): Book[] {
 
 /** "Today" for the mock: just after the newest fixture date, so rolling ranges (last 12 months) show data. MOCK_TODAY overrides. */
 export function mockToday(books: Book[]): Date {
-  if (process.env.MOCK_TODAY) return new Date(`${process.env.MOCK_TODAY}T12:00:00Z`)
+  const pinned = globalThis.process?.env?.MOCK_TODAY
+  if (pinned) return new Date(`${pinned}T12:00:00Z`)
   const latest = books.flatMap((b) => [dayOf(b.created_at), dayOf(b.read_date), dayOf(b.buy_date)]).reduce<string>((m, d) => (d && d > m ? d : m), "2024-01-01")
   return new Date(`${shift(latest, 30)}T12:00:00Z`)
 }
@@ -95,7 +97,7 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
   const toNext = (data: Parameters<typeof toDashboardInput>[0], previous: Dashboard | undefined, id?: string): Dashboard => {
     const keepDefault = Boolean(previous?.is_default)
     const body = toDashboardInput({ ...data, is_default: data.is_default || keepDefault })
-    const identity = { id: id ?? crypto.randomUUID(), slug: previous?.slug ?? null, builtin: previous?.builtin ?? false, position: previous?.position ?? dashboards.length }
+    const identity = { id: id ?? deps.newDashboardId(), slug: previous?.slug ?? null, builtin: previous?.builtin ?? false, position: previous?.position ?? dashboards.length }
     return { ...previous, ...body, ...identity } as Dashboard
   }
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useCallback } from "react"
+import { withBase } from "@/lib/base-path"
 
 /** Soft links to /books/[id] are intercepted into the preview modal (over the edit form), so those go out by a real navigation. */
 const needsHardNavigation = (target: string) => target.startsWith("/books/")
@@ -23,7 +24,7 @@ const cameFromThisSite = () => {
 export function useLeaveEdit(from: string | null, bookId: string) {
   const router = useRouter()
   const target = from ?? `/books/${bookId}`
-  const go = useCallback(() => (needsHardNavigation(target) ? window.location.replace(target) : router.replace(target)), [target, router])
-  const cancel = useCallback(() => (from && cameFromThisSite() ? window.history.back() : window.location.replace(target)), [from, target])
+  const go = useCallback(() => (needsHardNavigation(target) ? window.location.replace(withBase(target)) : router.replace(target)), [target, router])
+  const cancel = useCallback(() => (from && cameFromThisSite() ? window.history.back() : window.location.replace(withBase(target))), [from, target])
   return { target, cancel, done: go }
 }

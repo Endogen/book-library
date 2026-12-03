@@ -19,6 +19,7 @@ import { DangerZone } from "./danger-zone"
 import { valuesFromBook } from "./model"
 import { useLeaveEdit } from "./leave-edit"
 import { updateBookFromForm, type SaveProgress } from "./save"
+import { withBase } from "@/lib/base-path"
 
 function describe(step: Parameters<SaveProgress>[0], detail?: Parameters<SaveProgress>[1]): string {
   const pct = detail?.fraction != null ? ` ${Math.round(detail.fraction * 100)}%` : ""
@@ -81,7 +82,7 @@ export function EditBook({ id }: { id: string }) {
   return (
     <div className="mx-auto w-full max-w-4xl">
       <div className="mb-6 space-y-3">
-        <a href={backTo} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5" })}>
+        <a href={withBase(backTo)} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5" })}>
           <ArrowLeft aria-hidden="true" /> {from ? "Back" : "Back to the book"}
         </a>
         <p className="eyebrow">Edit</p>

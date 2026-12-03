@@ -1,27 +1,32 @@
 "use client"
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
+
+interface Box {
+  width: number
+  top: number
+}
+
+const read = (el: HTMLElement): Box => ({ width: Math.round(el.clientWidth), top: Math.round(el.getBoundingClientRect().top + window.scrollY) })
+const same = (a: Box | null, b: Box) => a !== null && a.width === b.width && Math.abs(a.top - b.top) < 2
 
 /**
  * Width and page offset of the element a virtualised view lives in. `box` is null until measured so
  * the server never renders a layout for the wrong viewport (phones would flash a desktop layout).
+ * `ref` is a callback ref: a view that first renders a skeleton (no data yet) attaches the element later, and is measured then.
  */
 export function useElementBox() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState<{ width: number; top: number } | null>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const [box, setBox] = useState<Box | null>(null)
 
-  const measure = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    const width = Math.round(el.clientWidth)
-    const top = Math.round(el.getBoundingClientRect().top + window.scrollY)
-    setBox((cur) => (cur && cur.width === width && Math.abs(cur.top - top) < 2 ? cur : { width, top }))
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    setEl(node)
+    setBox(node ? read(node) : null)
   }, [])
 
-  useLayoutEffect(() => {
-    const el = ref.current
+  useEffect(() => {
     if (!el) return
-    measure()
+    const measure = () => setBox((cur) => (same(cur, read(el)) ? cur : read(el)))
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     // Content inserted above the element (a banner, a wrapped toolbar) moves it without resizing it.
@@ -31,7 +36,7 @@ export function useElementBox() {
       observer.disconnect()
       window.removeEventListener("resize", measure)
     }
-  }, [measure])
+  }, [el])
 
   return { ref, box }
 }

@@ -7,8 +7,9 @@ import { fitInto, matchBoxes, occurrences, pageText, snippetAt, type Box, type P
 import type { Anchor } from "../storage"
 import { SourceBase, nextTask } from "./base"
 import type { DocumentSource, Layout, SearchHit, SourceStatus, TocEntry } from "./types"
+import { withBase } from "@/lib/base-path"
 
-const ASSETS = "/pdfjs/"
+const ASSETS = withBase("/pdfjs/")
 const CACHE_PAGES = 10
 const MAX_HITS = 200
 const MAX_OUTLINE = 400

@@ -194,6 +194,8 @@ export interface LookupContext {
   createBook: (req: MockRequest) => MockResponse
   /** Points an existing book at another image (cover upload / cover from URL on the edit page). */
   setCover: (req: MockRequest, id: string, imageId: string) => MockResponse
+  /** The cover a book in the collection owns under this image id (null: not one of theirs, so it is an upload or a provider cover). */
+  ownedImage: (id: string) => MockResponse | null
 }
 
 type FieldError = { field: string; message: string; type: string }
@@ -341,7 +343,7 @@ export function createLookupRoutes(ctx: LookupContext) {
     ["GET", /^\/lookup\/text$/, text],
     ["POST", /^\/lookup\/candidate\/import$/, importCandidate],
     ["GET", /^\/mock-covers\/([^/]+)$/, (_r, slug) => coverImage(slug)],
-    ["GET", /^\/images\/((?:img-|cover-)[^/]+)$/, (_r, id) => coverImage(id)],
+    ["GET", /^\/images\/((?:img-|cover-)[^/]+)$/, (_r, id) => ctx.ownedImage(id) ?? coverImage(id)],
     ["POST", /^\/images$/, uploadImage],
     ["POST", /^\/books\/([^/]+)\/cover$/, (r, id) => ctx.setCover(r, id, `img-${++uploads}`)],
     ["POST", /^\/books\/([^/]+)\/cover-from-url$/, (r, id) => ctx.setCover(r, id, `cover-${String((r.body as { url?: string } | null)?.url ?? "remote").split("/").pop()}`)],

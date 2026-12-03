@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { ToggleRow } from "../toggle-row"
 import type { FlowOptions, Phase } from "./import-flow"
 import type { ImportKind } from "./file-check"
+import { withBase } from "@/lib/base-path"
 
 const STEPS = ["Choose file", "Preview", "Import"] as const
 
@@ -109,7 +110,7 @@ export function UploadProgressBlock({ progress, label, onCancel }: { progress: U
 export function TemplateLink() {
   return (
     <a
-      href="/api/v1/import/csv/template"
+      href={withBase("/api/v1/import/csv/template")}
       download="codex-import-template.csv"
       className="inline-flex min-h-11 items-center gap-1.5 text-sm text-brass-text underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
     >

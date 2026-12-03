@@ -1,4 +1,5 @@
 import type { OcrLine } from "./guess"
+import { withBase } from "@/lib/base-path"
 
 export interface OcrProgress {
   phase: "loading" | "reading"
@@ -27,7 +28,7 @@ export class OcrCancelled extends Error {
 }
 
 export const OCR_LANGUAGES = ["eng", "deu"] as const
-const ASSET_BASE = "/ocr"
+const ASSET_BASE = withBase("/ocr")
 const IDLE_MS = 90_000
 
 type TesseractWorker = import("tesseract.js").Worker

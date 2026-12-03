@@ -1,6 +1,7 @@
 import type { z } from "zod"
 import { ApiError, errorFromBody, parseJsonBody } from "./api/errors"
 import { formatBytes } from "./format"
+import { withBase } from "@/lib/base-path"
 
 /** `BOOKLIB_MAX_UPLOAD_MB` defaults to 200 on the server; a 413 teaches us the real number. */
 export const DEFAULT_MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -59,7 +60,7 @@ function attemptOnce<T>(opts: UploadOptions<T>): Promise<T> {
     const form = new FormData()
     for (const [key, value] of Object.entries(opts.fields ?? {})) form.set(key, value)
     form.set(opts.field ?? "file", opts.file, opts.filename ?? (opts.file instanceof File ? opts.file.name : "upload"))
-    xhr.open("POST", `/api/v1${opts.path}`)
+    xhr.open("POST", withBase(`/api/v1${opts.path}`))
     xhr.withCredentials = true
     xhr.setRequestHeader("accept", "application/json")
     xhr.upload.onprogress = (e) =>

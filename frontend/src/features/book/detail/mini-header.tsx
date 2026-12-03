@@ -7,6 +7,7 @@ import { BookCover } from "@/components/codex/BookCover"
 import { buttonVariants } from "@/components/ui/button"
 import type { Book } from "@/lib/api/schemas"
 import { isReadable } from "../lib/sections"
+import { withBase } from "@/lib/base-path"
 
 /** True while the element is scrolled out of view above the viewport. */
 export function useScrolledPast(ref: RefObject<HTMLElement | null>): boolean {
@@ -42,7 +43,7 @@ export function MiniHeader({ book, show }: { book: Book; show: boolean }) {
               {book.authors[0] && <p className="truncate text-xs text-muted-foreground">{book.authors.join(", ")}</p>}
             </div>
             {isReadable(book) && (
-              <a href={`/books/${book.id}/read`} className={buttonVariants({ variant: "brass", size: "sm" })}>
+              <a href={withBase(`/books/${book.id}/read`)} className={buttonVariants({ variant: "brass", size: "sm" })}>
                 <ScrollText aria-hidden="true" /> Read
               </a>
             )}

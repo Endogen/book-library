@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { ThemeProvider } from "next-themes"
 import { useEffect, type ReactNode } from "react"
 import { CommandPaletteProvider } from "@/components/shell/command-palette"
@@ -17,20 +18,29 @@ function HydrationFlag() {
   return null
 }
 
+/**
+ * The browser-only demo holds the app back until its in-browser API is up (src/demo). The test is written out here, not
+ * imported, so a bundler sees it is false in every other build and leaves the demo's code, mock API included, out.
+ */
+const DemoGate = process.env.NEXT_PUBLIC_DEMO === "1" ? dynamic(() => import("@/demo/demo-gate").then((m) => m.DemoGate)) : null
+
 /** Every app-wide context in one place. Order matters: query -> auth UI -> palette. */
 export function Providers({ children }: { children: ReactNode }) {
+  const app = (
+    <QueryProvider>
+      <TooltipProvider delay={250}>
+        <AuthUiProvider>
+          <CommandPaletteProvider>{children}</CommandPaletteProvider>
+          <Toaster />
+        </AuthUiProvider>
+      </TooltipProvider>
+    </QueryProvider>
+  )
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <AppearanceRoot>
         <HydrationFlag />
-        <QueryProvider>
-          <TooltipProvider delay={250}>
-            <AuthUiProvider>
-              <CommandPaletteProvider>{children}</CommandPaletteProvider>
-              <Toaster />
-            </AuthUiProvider>
-          </TooltipProvider>
-        </QueryProvider>
+        {DemoGate ? <DemoGate>{app}</DemoGate> : app}
       </AppearanceRoot>
     </ThemeProvider>
   )

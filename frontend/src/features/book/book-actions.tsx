@@ -22,12 +22,13 @@ import { currentUrl, editHref } from "@/lib/return-to"
 import { cn } from "@/lib/utils"
 import { isReadable } from "./lib/sections"
 import { previewUrl } from "./use-preview-nav"
+import { withBase } from "@/lib/base-path"
 
 /** Copies the link people can share: the preview URL from the collection, or the detail page itself. */
 export function CopyLinkButton({ book, target, className }: { book: Pick<Book, "id" | "title">; target: "preview" | "detail"; className?: string }) {
   const onClick = async () => {
     const origin = window.location.origin
-    const url = target === "preview" ? previewUrl(origin, book.id) : `${origin}/books/${encodeURIComponent(book.id)}`
+    const url = target === "preview" ? previewUrl(origin, book.id) : `${origin}${withBase(`/books/${encodeURIComponent(book.id)}`)}`
     if (await copyText(url)) toast.success("Link copied", { description: book.title })
     else toast.error("Could not copy the link", { description: url })
   }
@@ -94,19 +95,19 @@ export function BookActions({ book, context, onDeleted, className }: ActionsProp
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {/* Hard navigation on purpose: soft links to /books/[id] are intercepted back into the preview modal. */}
       {context === "preview" && (
-        <a href={`/books/${book.id}`} className={buttonVariants({ variant: "default" })}>
+        <a href={withBase(`/books/${book.id}`)} className={buttonVariants({ variant: "default" })}>
           <BookOpen aria-hidden="true" /> Open details
         </a>
       )}
       {isReadable(book) && (
-        <a href={`/books/${book.id}/read`} className={buttonVariants({ variant: context === "preview" ? "outline" : "brass" })}>
+        <a href={withBase(`/books/${book.id}/read`)} className={buttonVariants({ variant: context === "preview" ? "outline" : "brass" })}>
           <ScrollText aria-hidden="true" /> Read online
         </a>
       )}
       <CopyLinkButton book={book} target={context} />
       {authenticated && (
         <>
-          <a href={editHref(book.id, editFrom)} className={buttonVariants({ variant: "ghost" })}>
+          <a href={withBase(editHref(book.id, editFrom))} className={buttonVariants({ variant: "ghost" })}>
             <Pencil aria-hidden="true" /> Edit
           </a>
           <DeleteBookButton book={book} onDeleted={onDeleted} />

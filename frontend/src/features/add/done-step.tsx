@@ -6,6 +6,7 @@ import { PaperCard } from "@/components/codex/PaperCard"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBook } from "@/lib/api/hooks"
+import { withBase } from "@/lib/base-path"
 
 interface DoneStepProps {
   bookId: string
@@ -35,11 +36,11 @@ export function DoneStep({ bookId, againLabel, onAgain }: DoneStepProps) {
             <Button size="lg" variant="brass" className="min-h-12" onClick={onAgain} autoFocus>
               <Plus aria-hidden="true" /> {againLabel}
             </Button>
-            <a href={`/books/${bookId}`} className={buttonVariants({ size: "lg", variant: "outline", className: "min-h-12" })}>
+            <a href={withBase(`/books/${bookId}`)} className={buttonVariants({ size: "lg", variant: "outline", className: "min-h-12" })}>
               Open book
             </a>
           </div>
-          <a href={`/books/${bookId}/edit`} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-brass-text underline underline-offset-4">
+          <a href={withBase(`/books/${bookId}/edit`)} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-brass-text underline underline-offset-4">
             <Pencil className="size-3.5" aria-hidden="true" /> Edit details
           </a>
         </div>

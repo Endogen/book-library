@@ -3,6 +3,13 @@ import type { NextConfig } from "next"
 /** Where /api/* and /mcp/* are proxied to. Server-side only. */
 const BACKEND = (process.env.BOOKLIB_BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "")
 
+/**
+ * The browser-only demo (GitHub Pages): a static export whose `/api/v1/*` is answered inside the visitor's browser
+ * (see src/demo). It has no server, so no rewrites, redirects or headers, and it lives below a base path.
+ */
+const DEMO = process.env.NEXT_PUBLIC_DEMO === "1"
+const BASE_PATH = DEMO ? (process.env.NEXT_PUBLIC_BASE_PATH ?? "") : ""
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -11,24 +18,8 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
 ]
 
-const nextConfig: NextConfig = {
-  // Playwright runs its own dev server beside a developer's; separate build dirs keep them from fighting over `.next`.
-  distDir: process.env.NEXT_DIST_DIR || ".next",
-  // The dev badge floats over the mobile bottom nav and swallows clicks in e2e runs.
-  ...(process.env.E2E ? { devIndicators: false as const } : {}),
-  cacheComponents: true,
-  partialPrefetching: true,
-  // The backend serves /mcp/ with a trailing slash; do not let Next strip it.
-  skipTrailingSlashRedirect: true,
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+/** What only a running server can do: proxy the backend, redirect legacy URLs, set response headers. */
+const serverOnly: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },
@@ -54,6 +45,45 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },
+}
+
+const staticExport: NextConfig = {
+  output: "export",
+  basePath: BASE_PATH,
+  trailingSlash: true,
+  images: { unoptimized: true },
+}
+
+/**
+ * The preview popup that opens over the page on a soft navigation to /books/[id] is an intercepting route, which a static
+ * export cannot serve (it needs the request). Its page file carries a `.modal.tsx` extension that only server builds
+ * register; the export has the full page instead (the collection's own `?book=` popup still works there).
+ */
+const pageExtensions = ["tsx", "ts", "jsx", "js", ...(DEMO ? [] : ["modal.tsx"])]
+
+const nextConfig: NextConfig = {
+  pageExtensions,
+  // Always defined, so the bundler can fold `process.env.NEXT_PUBLIC_DEMO === "1"` to false and drop the demo's code from other builds.
+  env: { NEXT_PUBLIC_DEMO: DEMO ? "1" : "0", NEXT_PUBLIC_BASE_PATH: BASE_PATH },
+  // Playwright runs its own dev server beside a developer's; separate build dirs keep them from fighting over `.next`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // The dev badge floats over the mobile bottom nav and swallows clicks in e2e runs.
+  ...(process.env.E2E ? { devIndicators: false as const } : {}),
+  // PPR cannot be enabled in a static export; the export is fully static anyway.
+  cacheComponents: !DEMO,
+  partialPrefetching: !DEMO,
+  // The backend serves /mcp/ with a trailing slash; do not let Next strip it.
+  skipTrailingSlashRedirect: true,
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  ...(DEMO ? staticExport : serverOnly),
 }
 
 export default nextConfig

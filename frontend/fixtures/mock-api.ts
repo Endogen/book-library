@@ -3,8 +3,6 @@
  * Shared by the standalone mock server (`npm run mock`) and Playwright's network
  * mocking (`e2e/support/mock-api.ts`), so UI work never needs the real backend.
  */
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
 import type { Book, BookSummary } from "../src/lib/api/schemas"
 import { decodeDataUrl } from "./covers.ts"
 import { createLookupRoutes, lookupProviders, validateBookInput } from "./lookup.ts"
@@ -37,6 +35,10 @@ export interface MockApiOptions {
   password?: string
   setupRequired?: boolean
   books?: FixtureBook[]
+  /** Bytes of a sample document (`sample.pdf`, ...). Node callers read `fixtures/files`; the browser demo fetches them. */
+  readSample?: (name: string) => Uint8Array
+  /** Ids for what a visitor creates. The static demo can only route to ids it pre-rendered, so it hands out a fixed pool. */
+  newId?: (kind: "book" | "dashboard") => string
 }
 
 const PREFIX = "/api/v1"
@@ -56,7 +58,6 @@ const SAMPLE_FILE: Record<string, { mime: string; name: string }> = {
   pdf: { mime: "application/pdf", name: "sample.pdf" },
   epub: { mime: "application/epub+zip", name: "sample.epub" },
 }
-const sampleBytes = (name: string): Uint8Array => new Uint8Array(readFileSync(join(process.cwd(), "fixtures", "files", name)))
 
 const SUMMARY_KEYS = [
   "id", "title", "subtitle", "authors", "barcode", "cover_image_id", "spine_color", "spine_image_id", "dimensions",
@@ -148,6 +149,12 @@ export function createMockApi(options: MockApiOptions = {}) {
   let setupRequired = options.setupRequired ?? false
   let books: FixtureBook[] = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
   const providers = lookupProviders()
+  const sampleBytes =
+    options.readSample ??
+    ((name: string): Uint8Array => {
+      throw new Error(`No sample files configured (asked for ${name})`)
+    })
+  const newId = options.newId ?? ((kind) => (kind === "book" ? `b${Date.now()}` : crypto.randomUUID()))
   let settings = { ui: { columns: ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"], default_view: "library" }, currency: "EUR", locale: "en" }
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
 
@@ -172,7 +179,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     const taken = typeof input.barcode === "string" && input.barcode ? books.find((b) => b.barcode === input.barcode) : undefined
     if (taken) return fail(409, "barcode_exists", `A book with barcode ${input.barcode} already exists`, { book_id: taken.id })
     const base = FIXTURE_BOOKS[0]
-    const book: FixtureBook = { ...base, ...input, id: `b${Date.now()}`, title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
+    const book: FixtureBook = { ...base, ...input, id: newId("book"), title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
     books = [book, ...books]
     return json(toApiBook(book), 201)
   }
@@ -196,12 +203,13 @@ export function createMockApi(options: MockApiOptions = {}) {
     return { status: 204 }
   }
 
-  const image = (id: string): MockResponse => {
+  const ownedImage = (id: string): MockResponse | null => {
     const owner = books.find((b) => b.cover_image_id === id) ?? FIXTURE_BOOKS.find((b) => b.cover_image_id === id)
-    if (!owner?.coverDataUrl) return fail(404, "image_not_found", "No such image.")
+    if (!owner?.coverDataUrl) return null
     const { mime, bytes } = decodeDataUrl(owner.coverDataUrl)
     return { status: 200, body: bytes, headers: { "content-type": mime, "cache-control": "public, max-age=31536000, immutable" } }
   }
+  const image = (id: string): MockResponse => ownedImage(id) ?? fail(404, "image_not_found", "No such image.")
 
 
   const login = (req: MockRequest): MockResponse => {
@@ -266,7 +274,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     })
   }
 
-  const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail })
+  const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail, newDashboardId: () => newId("dashboard") })
 
   type Route = [method: string, pattern: RegExp, handler: (req: MockRequest, ...groups: string[]) => MockResponse]
   const lookup = createLookupRoutes({
@@ -274,6 +282,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     fail,
     needAuth,
     providers: () => providers,
+    ownedImage,
     findByBarcode: (code) => books.find((b) => b.barcode === code),
     createBook: (req) => createBook(req),
     setCover: (req, id, imageId) => {

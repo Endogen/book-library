@@ -18,6 +18,7 @@ import { currentTocEntry, isBookmarked, useBookmarks, useDocumentSearch, usePref
 import { useTurn } from "./use-turn"
 import { ReaderStage } from "./reader-stage"
 import { LoadingBook, ReaderMessage } from "./reader-states"
+import { withBase } from "@/lib/base-path"
 
 interface ShellProps {
   book: Book
@@ -37,7 +38,7 @@ function usePrefs(): [ReaderPrefs, Dispatch<PrefsAction>] {
   return [prefs, dispatch]
 }
 
-const backHref = (book: Book) => `/books/${book.id}`
+const backHref = (book: Book) => withBase(`/books/${book.id}`)
 const subtitleOf = (book: Book, file: BookFileMeta) => [book.authors.join(", "), file.kind.toUpperCase()].filter(Boolean).join(" · ")
 
 /** Opens one file of a book as a physical book. */

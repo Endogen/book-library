@@ -1,9 +1,10 @@
 /** Pure helpers behind BookCover / GeneratedCover: image URLs, bookcloth colours, title sizing. */
 import type { BookSummary } from "@/lib/api/schemas"
+import { withBase } from "@/lib/base-path"
 
 /* ------------------------------------------------------------------ images */
 
-const IMAGE_ROUTE = "/api/v1/images"
+const IMAGE_ROUTE = withBase("/api/v1/images")
 
 export function imageSrc(id: string, width?: number): string {
   return `${IMAGE_ROUTE}/${encodeURIComponent(id)}${width ? `?w=${width}` : ""}`

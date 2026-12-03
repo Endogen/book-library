@@ -1,4 +1,6 @@
 /** "Test the connection" for the connect guide: does this token work over REST, and does the MCP endpoint answer? */
+import { withBase } from "@/lib/base-path"
+
 
 export interface CheckResult {
   id: "rest" | "mcp" | "input"
@@ -23,7 +25,7 @@ async function bodyOf(res: Response): Promise<string> {
 async function checkRest(token: string, fetchImpl: FetchLike): Promise<CheckResult> {
   const label = "REST API"
   try {
-    const res = await fetchImpl("/api/v1/auth/me", { credentials: "omit", headers: { authorization: `Bearer ${token}`, accept: "application/json" } })
+    const res = await fetchImpl(withBase("/api/v1/auth/me"), { credentials: "omit", headers: { authorization: `Bearer ${token}`, accept: "application/json" } })
     if (!res.ok) return { id: "rest", label, ok: false, message: `The server answered ${res.status}.` }
     const data = (await res.json().catch(() => null)) as { authenticated?: boolean } | null
     return data?.authenticated

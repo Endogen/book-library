@@ -65,13 +65,20 @@ ${tspans}
 </svg>`
 }
 
-export function svgDataUrl(svg: string): string {
-  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`
+function toBase64(bytes: Uint8Array): string {
+  let binary = ""
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
 }
 
-export function decodeDataUrl(dataUrl: string): { mime: string; bytes: Buffer } {
+export function svgDataUrl(svg: string): string {
+  return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(svg))}`
+}
+
+export function decodeDataUrl(dataUrl: string): { mime: string; bytes: Uint8Array } {
   const match = /^data:([^;,]+)(;base64)?,([\s\S]*)$/.exec(dataUrl)
   if (!match) throw new Error("not a data URL")
   const [, mime, base64, payload] = match
-  return { mime, bytes: base64 ? Buffer.from(payload, "base64") : Buffer.from(decodeURIComponent(payload)) }
+  const bytes = base64 ? Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(payload))
+  return { mime, bytes }
 }

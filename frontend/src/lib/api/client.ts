@@ -1,5 +1,6 @@
 import type { z } from "zod"
 import { ApiError, errorFromBody, parseJsonBody } from "./errors"
+import { withBase } from "@/lib/base-path"
 
 export type QueryScalar = string | number | boolean
 export type QueryValue = QueryScalar | readonly QueryScalar[] | null | undefined
@@ -7,7 +8,7 @@ export type QueryParams = Record<string, QueryValue>
 
 /** Base URL: same-origin in the browser, direct to the backend during SSR. */
 export function apiBase(): string {
-  if (typeof window !== "undefined") return "/api/v1"
+  if (typeof window !== "undefined") return withBase("/api/v1")
   const backend = process.env.BOOKLIB_BACKEND_URL ?? "http://127.0.0.1:8000"
   return `${backend.replace(/\/$/, "")}/api/v1`
 }

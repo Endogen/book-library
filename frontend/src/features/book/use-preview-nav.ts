@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { createContext, useCallback, useContext } from "react"
+import { withBase } from "@/lib/base-path"
 
 /** The query parameter that opens a book's preview over a page (`/?book=<id>`). */
 export const PREVIEW_PARAM = "book"
@@ -29,4 +30,4 @@ export function usePreviewNav() {
 }
 
 /** URL that opens the preview of a book on the collection (what "Copy link" shares). */
-export const previewUrl = (origin: string, id: string) => `${origin}/?${PREVIEW_PARAM}=${encodeURIComponent(id)}`
+export const previewUrl = (origin: string, id: string) => `${origin}${withBase("/")}?${PREVIEW_PARAM}=${encodeURIComponent(id)}`

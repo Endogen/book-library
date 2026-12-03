@@ -10,6 +10,7 @@
 import { createServer, type IncomingMessage } from "node:http"
 import { createMockApi, type MockResponse } from "../fixtures/mock-api.ts"
 import { generateBooks } from "../fixtures/generate.ts"
+import { readSampleFile } from "../fixtures/node-samples.ts"
 
 const port = Number(process.env.PORT ?? 8000)
 const latency = Number(process.env.MOCK_LATENCY_MS ?? 0)
@@ -19,6 +20,7 @@ const api = createMockApi({
   password: process.env.MOCK_PASSWORD ?? "codex",
   setupRequired: process.env.MOCK_SETUP === "1",
   books: generated > 0 ? generateBooks(generated) : undefined,
+  readSample: readSampleFile,
 })
 
 async function readBody(req: IncomingMessage): Promise<unknown> {

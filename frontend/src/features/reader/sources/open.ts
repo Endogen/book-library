@@ -1,7 +1,8 @@
 import type { BookFileMeta } from "@/lib/api/schemas"
 import type { DocumentSource } from "./types"
+import { withBase } from "@/lib/base-path"
 
-export const fileUrl = (id: string, download = false) => `/api/v1/files/${encodeURIComponent(id)}${download ? "?download=true" : ""}`
+export const fileUrl = (id: string, download = false) => withBase(`/api/v1/files/${encodeURIComponent(id)}${download ? "?download=true" : ""}`)
 
 export const READABLE_KINDS = ["epub", "pdf", "txt", "md"] as const
 export const isReadableKind = (kind: string): boolean => (READABLE_KINDS as readonly string[]).includes(kind)

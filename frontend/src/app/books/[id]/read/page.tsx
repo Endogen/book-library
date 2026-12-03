@@ -1,5 +1,10 @@
 import { Suspense } from "react"
+import { DEMO } from "@/demo/config"
+import { bookParams } from "@/demo/dataset"
 import { ReaderPage } from "@/features/reader/reader-page"
+
+/** The static export (GitHub Pages demo) must name every id it renders; a server build renders them on demand. */
+export const generateStaticParams = DEMO ? bookParams : undefined
 
 export const metadata = { title: "Reading" }
 

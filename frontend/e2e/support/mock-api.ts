@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test"
 import { createMockApi, type MockApi, type MockApiOptions } from "../../fixtures/mock-api"
+import { readSampleFile } from "../../fixtures/node-samples"
 
 export interface InstalledMock {
   api: MockApi
@@ -17,7 +18,7 @@ export interface InstalledMock {
  *   await page.goto("/")
  */
 export async function mockApi(page: Page, options: MockApiOptions & { authed?: boolean } = {}): Promise<InstalledMock> {
-  const api = createMockApi(options)
+  const api = createMockApi({ readSample: readSampleFile, ...options })
   const session = { authed: options.authed ?? false }
   const requests: string[] = []
 

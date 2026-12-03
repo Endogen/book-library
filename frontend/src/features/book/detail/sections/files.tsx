@@ -23,6 +23,7 @@ import { formatBytes } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { isReadableKind } from "@/features/reader/sources/open"
 import { useFileUploads, type UploadItem } from "../use-file-uploads"
+import { withBase } from "@/lib/base-path"
 
 const ICON: Record<string, typeof FileText> = { epub: BookOpen, pdf: ScrollText, txt: FileText, md: FileText }
 
@@ -78,11 +79,11 @@ function FileRow({ book, file, owner }: { book: Book; file: BookFileMeta; owner:
       </div>
       <div className="flex items-center gap-1.5">
         {isReadableKind(file.kind) && (
-          <a href={`/books/${book.id}/read?file=${encodeURIComponent(file.id)}`} className={buttonVariants({ variant: "brass", size: "sm" })}>
+          <a href={withBase(`/books/${book.id}/read?file=${encodeURIComponent(file.id)}`)} className={buttonVariants({ variant: "brass", size: "sm" })}>
             <ScrollText aria-hidden="true" /> Read online
           </a>
         )}
-        <a href={`/api/v1/files/${encodeURIComponent(file.id)}?download=true`} download={file.filename} className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <a href={withBase(`/api/v1/files/${encodeURIComponent(file.id)}?download=true`)} download={file.filename} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <Download aria-hidden="true" /> Download
         </a>
         {owner && <DeleteFileButton file={file} />}

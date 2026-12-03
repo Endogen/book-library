@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useAuthUi } from "@/features/auth/auth-ui"
 import type { Draft } from "./draft"
 import type { Failure } from "./use-form-flow"
+import { withBase } from "@/lib/base-path"
 
 export type SectionId = "general" | "collector" | "live" | "cover" | "files" | "dimensions"
 
@@ -47,7 +48,7 @@ export function SubmitFailure({ failure }: { failure: Failure }) {
       <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">{failure.message}</span>
       {failure.existingId && (
-        <a href={`/books/${failure.existingId}`} className="min-h-8 underline underline-offset-4">
+        <a href={withBase(`/books/${failure.existingId}`)} className="min-h-8 underline underline-offset-4">
           View the existing copy
         </a>
       )}
