@@ -44,22 +44,29 @@ export function AddMethods() {
         <li key={m.href}>
           <Link
             href={m.href}
-            className="group relative flex h-full min-h-44 flex-col border border-rule-strong bg-card p-5 outline-none transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:border-brass hover:shadow-paper focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background md:min-h-64 md:p-6"
+            style={{ ["--chamfer" as string]: "36px" }}
+            className="group paper-drop relative block h-full outline-none transition-[transform,filter] hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
           >
-            <span aria-hidden="true" className="chamfer chamfer-tr absolute top-0 right-0 size-9 bg-brass/25 transition-colors group-hover:bg-brass/50 [--chamfer:36px]" />
-            <span className="mb-4 flex items-center gap-3 md:mb-8">
-              <span className={cn("flex size-12 items-center justify-center border border-border bg-muted text-brass-text md:size-14")}>
-                <m.icon className="size-6 md:size-7" strokeWidth={1.4} aria-hidden="true" />
+            {/* The corner is really cut away (outer + inner clip-path), so the hairline follows the diagonal. */}
+            <span className="chamfer chamfer-tr block h-full bg-rule-strong p-px transition-colors group-hover:bg-brass">
+              <span className="chamfer-inner chamfer-tr relative flex h-full min-h-44 flex-col bg-card p-5 md:min-h-64 md:p-6">
+                {/* the folded-back flap, lying against the diagonal */}
+                <span aria-hidden="true" className="absolute top-0 right-0 size-9 bg-brass/25 transition-colors [clip-path:polygon(0_0,100%_100%,0_100%)] group-hover:bg-brass/50" />
+                <span className="mb-4 flex items-center gap-3 md:mb-8">
+                  <span className={cn("flex size-12 items-center justify-center border border-border bg-muted text-brass-text md:size-14")}>
+                    <m.icon className="size-6 md:size-7" strokeWidth={1.4} aria-hidden="true" />
+                  </span>
+                  <span className="numeric text-sm text-muted-foreground">0{i + 1}</span>
+                  {m.badge && <span className="small-caps border border-brass/60 bg-brass/10 px-1.5 py-0.5 text-[0.6875rem] tracking-wider">{m.badge}</span>}
+                </span>
+                <h2 className="font-display text-xl leading-snug font-medium md:text-2xl">{m.title}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{m.blurb}</p>
+                <p className="mt-auto flex items-center justify-between gap-2 pt-5 text-xs text-muted-foreground">
+                  <span>{m.detail}</span>
+                  <ArrowUpRight className="size-5 shrink-0 text-brass-text transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                </p>
               </span>
-              <span className="numeric text-sm text-muted-foreground">0{i + 1}</span>
-              {m.badge && <span className="small-caps border border-brass/60 bg-brass/10 px-1.5 py-0.5 text-[0.6875rem] tracking-wider">{m.badge}</span>}
             </span>
-            <h2 className="font-display text-xl leading-snug font-medium md:text-2xl">{m.title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{m.blurb}</p>
-            <p className="mt-auto flex items-center justify-between gap-2 pt-5 text-xs text-muted-foreground">
-              <span>{m.detail}</span>
-              <ArrowUpRight className="size-5 shrink-0 text-brass-text transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-            </p>
           </Link>
         </li>
       ))}
