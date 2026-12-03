@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from itertools import product
 
 from booklib.models.enums import Binding, Condition, ReadStatus
+from booklib.providers.dimensions import parse_dimensions, parse_length
 from booklib.services import isbn
 
 Parsed = tuple[object | None, str | None]
@@ -140,6 +141,26 @@ def parse_decimal(value: str | None, label: str) -> Parsed:
         return Decimal(number), None
     except InvalidOperation:
         return None, f"ignored unreadable {label} {text!r}"
+
+
+def parse_length_cell(value: str | None, label: str) -> Parsed:
+    """A size cell in millimetres, or with its own unit ("19,8 cm", "5.1 in")."""
+    text = clean(value)
+    if text is None:
+        return None, None
+    length = parse_length(text, default_unit="mm")
+    return (length, None) if length else (None, f"ignored unreadable {label} {text!r}")
+
+
+def parse_size_cell(value: str | None) -> Parsed:
+    """A combined size cell ("24 x 16 x 3.2 cm"): height x width x thickness, unit required."""
+    text = clean(value)
+    if text is None:
+        return None, None
+    found = parse_dimensions(text)
+    if found is None:
+        return None, f"ignored unreadable dimensions {text!r} (write e.g. 24 x 16 x 3.2 cm)"
+    return found.model_dump(exclude_none=True), None
 
 
 def parse_rating(value: str | None) -> Parsed:

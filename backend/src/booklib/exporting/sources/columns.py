@@ -32,6 +32,10 @@ TARGETS = (
     "condition",
     "location",
     "summary",
+    "height",
+    "width",
+    "thickness",
+    "dimensions",
     "added",  # date the book entered the source library -> created_at
 )
 
@@ -91,6 +95,10 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "condition": ("condition", "zustand"),
     "location": ("location", "shelf location", "place", "standort"),
     "summary": ("summary", "description", "blurb", "abstract", "beschreibung"),
+    "height": ("height", "height mm", "height (mm)", "book height", "hoehe", "höhe"),
+    "width": ("width", "width mm", "width (mm)", "book width", "breite"),
+    "thickness": ("thickness", "thickness mm", "thickness (mm)", "depth", "spine", "dicke"),
+    "dimensions": ("dimensions", "size", "measurements", "masse", "maße"),
     "added": ("date added", "added", "hinzugefuegt am"),
 }
 ALIASES = {alias: target for target, aliases in _ALIASES.items() for alias in aliases}

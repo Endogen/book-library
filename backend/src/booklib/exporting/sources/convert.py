@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from booklib.exporting.sources import fields
@@ -83,6 +84,22 @@ def _price_fields(cells: Cells, out: Converted) -> None:
         out.values["buy_currency"] = code
 
 
+_SIZE_COLUMNS = {"height": "height_mm", "width": "width_mm", "thickness": "thickness_mm"}
+
+
+def _dimension_fields(cells: Cells, out: Converted) -> None:
+    """The combined "dimensions" cell fills what height/width/thickness columns leave open."""
+    out.take("dimensions", _first_parsed(cells.get("dimensions", []), fields.parse_size_cell))
+    sizes: dict[str, Any] = out.values.pop("dimensions", {})
+    for column, axis in _SIZE_COLUMNS.items():
+        parser = partial(fields.parse_length_cell, label=column)
+        out.take(axis, _first_parsed(cells.get(column, []), parser))
+        if axis in out.values:
+            sizes[axis] = out.values.pop(axis)
+    if sizes:
+        out.values["dimensions"] = sizes
+
+
 def _added_as_created_at(out: Converted) -> None:
     added = out.values.pop("added", None)
     if added is not None:
@@ -101,5 +118,6 @@ def convert_cells(cells: Cells) -> Converted:
     out.values["notes"] = "\n\n".join(cells.get("notes", [])) or None
     _list_fields(cells, out)
     _price_fields(cells, out)
+    _dimension_fields(cells, out)
     _added_as_created_at(out)
     return out

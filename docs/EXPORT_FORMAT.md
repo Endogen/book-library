@@ -67,7 +67,7 @@ One JSON object per line. Readers ignore unknown fields (forward compatibility);
 | `rating` | number \| null | 0-5, one decimal. |
 | `cover_image`, `spine_image` | string \| null | Reference `images/<sha256>` (no extension); the bytes are the entry `images/<sha256>.<ext>`. |
 | `spine_color` | string \| null | `#rrggbb`. |
-| `dimensions` | object \| null | `{height_mm, width_mm, thickness_mm}` |
+| `dimensions` | object \| null | `{height_mm, width_mm, thickness_mm}`: cover height, cover width and spine thickness in **millimetres**; each a number above 0 and at most 1000, or null when unknown (independent of each other). The whole field is null when nothing is known. Archives written before dimensions existed simply lack the key and import with `dimensions: null`; a value outside the range rejects that line. |
 | `condition` | enum \| null | `mint near_mint very_good good fair poor` |
 | `buy_price` | number \| null | |
 | `buy_date`, `started_date`, `read_date` | date \| null | `YYYY-MM-DD` |
@@ -193,7 +193,10 @@ detected. Generic headers are matched case/`_`/`-` insensitively against aliases
 `title, authors (split on ; | & or newline), isbn/isbn13/ean/barcode, publisher, year/published (also month-name dates),
 pages, rating (0 = unrated, decimal comma ok), tags/shelves, categories/genre, status/shelf (read, reading,
 unread, to-read, abandoned, dnf...), date started, date read, notes, language, series, series number, binding/format,
-price (+ currency symbol), purchase date, shop, condition, location, summary, date added`. Unknown status/dates/ISBNs
+price (+ currency symbol), purchase date, shop, condition, location, summary, date added`, plus the physical size as
+`height`, `width`, `thickness` (alias `depth`, `spine`; a bare number is millimetres, or write the unit: `19,8 cm`,
+`5.1 in`) and/or one `dimensions`/`size` cell such as `24 x 16 x 3.2 cm` (height x width x thickness, the unit is
+required; the separate columns win). Unknown status/dates/ISBNs
 are dropped with a warning. **Goodreads** (detected by `Book Id` + `Exclusive Shelf` + `My Rating`): ISBNs written as
 `="978..."` are unwrapped; `Exclusive Shelf` -> `read_status` (a custom exclusive shelf becomes a tag);
 `Bookshelves` -> tags (minus `read`, `currently-reading`, `to-read`); `My Rating` 0 -> unrated; `Additional Authors`

@@ -193,6 +193,42 @@ async def test_generic_csv_header_aliases_and_multi_author_separators(
     assert (book["started_date"], book["read_date"]) == ("2021-01-02", "2021-02-03")
 
 
+async def test_generic_csv_size_columns_take_millimetres_or_a_unit(
+    auth: httpx.AsyncClient,
+) -> None:
+    content = (
+        "title,height,width,thickness,dimensions\n"
+        "Plain mm,198,129,30,\n"
+        'With units,"19,8 cm",5.1 in,12 mm,\n'
+        '"One cell","","","","24 x 16 x 3.2 cm"\n'
+        "Cell loses to columns,210,,,24 x 16 x 3.2 cm\n"
+        "Nothing,,,,\n"
+    )
+    result = await csv_ok(auth, content)
+    assert (result["imported"], result["errors"]) == (5, [])
+    books = await library(auth)
+    plain = {"height_mm": 198.0, "width_mm": 129.0, "thickness_mm": 30.0}
+    assert books["Plain mm"]["dimensions"] == plain
+    units = {"height_mm": 198.0, "width_mm": 129.5, "thickness_mm": 12.0}
+    assert books["With units"]["dimensions"] == units
+    cell = {"height_mm": 240.0, "width_mm": 160.0, "thickness_mm": 32.0}
+    assert books["One cell"]["dimensions"] == cell
+    mixed = books["Cell loses to columns"]["dimensions"]
+    assert (mixed["height_mm"], mixed["width_mm"]) == (210.0, 160.0)
+    assert books["Nothing"]["dimensions"] is None
+
+
+async def test_unreadable_sizes_are_warned_about_and_the_book_is_still_imported(
+    auth: httpx.AsyncClient,
+) -> None:
+    content = "title,height,dimensions\nTall tale,tall,24 x 16\nHuge,5000,\n"
+    result = await csv_ok(auth, content)
+    assert (result["imported"], result["errors"]) == (2, [])
+    messages = " ".join(w["message"] for w in result["warnings"])
+    assert "height" in messages and "dimensions" in messages
+    assert all(book["dimensions"] is None for book in (await library(auth)).values())
+
+
 async def test_explicit_mapping_overrides_header_guessing(auth: httpx.AsyncClient) -> None:
     content = "Name of work,By,Code\nMoby Dick,Herman Melville,9780142437247\n"
     mapping = {"Name of work": "title", "By": "authors", "Code": "isbn"}
