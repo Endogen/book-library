@@ -24,7 +24,8 @@ from booklib.schemas.types import (
 )
 from booklib.services.isbn import isbn10_to_isbn13, isbn13_to_isbn10
 
-Millimetres = Annotated[float, Field(gt=0, le=10000)]
+MAX_MM = 1000  # the largest thing anyone shelves is a folio; beyond this is a typo
+Millimetres = Annotated[float, Field(gt=0, le=MAX_MM)]
 
 
 class Dimensions(BaseModel):
