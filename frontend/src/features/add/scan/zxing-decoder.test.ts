@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 import { cameraScene, decodeGreyPng, ean13Frame, ean13Modules, ean8Frame, encodePng, renderModules } from "../../../../fixtures/barcodes"
 import { checkBarcode } from "@/lib/isbn"
 import { createZxingDecoder } from "./zxing-decoder"
@@ -6,6 +6,12 @@ import { createZxingDecoder } from "./zxing-decoder"
 const CODES = ["9780441478125", "9783826662560", "9781526613639", "9780141439518"]
 
 describe("real ZXing decoder on generated barcodes", () => {
+  // The first call loads the whole @zxing/library bundle, which takes seconds when the full suite runs in parallel.
+  // Pay for that here, with room, so each test below is only held to the time decoding takes.
+  beforeAll(async () => {
+    await createZxingDecoder()
+  }, 60_000)
+
   it.each(CODES)("reads %s from a PNG round trip", async (code) => {
     const decoder = await createZxingDecoder()
     const frame = decodeGreyPng(encodePng(ean13Frame(code, { scale: 3 })))
