@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic"
 import { ThemeProvider } from "next-themes"
 import { useEffect, type ReactNode } from "react"
+import { QueryProvider } from "@/components/providers/query-provider"
 import { CommandPaletteProvider } from "@/components/shell/command-palette"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { AuthUiProvider } from "@/features/auth/auth-ui"
-import { AppearanceRoot } from "@/features/settings/appearance/appearance-root"
+import { AuthUiProvider } from "@/features/auth"
+import { AppearanceRoot } from "@/features/settings"
 import { useRefetchWhenViewerChanges } from "@/lib/api/hooks"
-import { QueryProvider } from "./query-provider"
+import { PaletteBody } from "./command-palette-body"
 
 /** Marks <html data-hydrated> once React owns the page: e2e tests (and any "is it interactive yet" check) wait for it. */
 function HydrationFlag() {
@@ -31,14 +32,14 @@ function ViewerSync() {
  */
 const DemoGate = process.env.NEXT_PUBLIC_DEMO === "1" ? dynamic(() => import("@/demo/demo-gate").then((m) => m.DemoGate)) : null
 
-/** Every app-wide context in one place. Order matters: query -> auth UI -> palette. */
+/** Every app-wide context in one place (the composition root: it may name features, the shell may not). Order matters: query -> auth UI -> palette. */
 export function Providers({ children }: { children: ReactNode }) {
   const app = (
     <QueryProvider>
       <ViewerSync />
       <TooltipProvider delay={250}>
         <AuthUiProvider>
-          <CommandPaletteProvider>{children}</CommandPaletteProvider>
+          <CommandPaletteProvider Body={PaletteBody}>{children}</CommandPaletteProvider>
           <Toaster />
         </AuthUiProvider>
       </TooltipProvider>

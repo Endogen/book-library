@@ -1,5 +1,4 @@
-import { AddRoute } from "@/features/add/add-route"
-import { PhotoFlow } from "@/features/add/photo/photo-flow"
+import { AddRoute, PhotoFlow } from "@/features/add"
 
 export const metadata = { title: "Photograph a cover" }
 

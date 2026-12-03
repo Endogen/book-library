@@ -1,4 +1,4 @@
-import { HealthPage } from "@/features/analytics/pages/health-page"
+import { HealthPage } from "@/features/analytics"
 
 export const metadata = { title: "Library health · Analytics" }
 

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { EXPORT_HANDOFF_KEY } from "@/features/bulk/export-selection"
+import { EXPORT_HANDOFF_KEY } from "@/features/bulk"
 import { installFetchMock } from "@/test/fetch-mock"
 import { renderWithProviders } from "@/test/render"
 import { ExportPanel } from "./export-panel"

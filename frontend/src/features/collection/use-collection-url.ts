@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useMemo } from "react"
-import { PREVIEW_PARAM } from "@/features/book/use-preview-nav"
+import { PREVIEW_PARAM } from "@/features/book"
 import { applyFilters, parseFilters, type BookFilters } from "@/lib/filters/codec"
 
 /** Builds `pathname?qs`, omitting a dangling `?`. */

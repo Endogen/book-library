@@ -1,5 +1,4 @@
-import { AddRoute } from "@/features/add/add-route"
-import { BarcodeFlow } from "@/features/add/barcode/barcode-flow"
+import { AddRoute, BarcodeFlow } from "@/features/add"
 
 export const metadata = { title: "Add by barcode" }
 

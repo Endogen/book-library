@@ -4,9 +4,6 @@ import { withBase } from "@/lib/base-path"
 
 export const fileUrl = (id: string, download = false) => withBase(`/api/v1/files/${encodeURIComponent(id)}${download ? "?download=true" : ""}`)
 
-export const READABLE_KINDS = ["epub", "pdf", "txt", "md"] as const
-export const isReadableKind = (kind: string): boolean => (READABLE_KINDS as readonly string[]).includes(kind)
-
 export class UnsupportedFormatError extends Error {
   constructor(kind: string) {
     super(`Online reading is not available for .${kind} files yet.`)

@@ -1,6 +1,6 @@
 import { DEMO } from "@/demo/config"
-import { CollectionStatic } from "@/features/collection/collection-static"
-import { CollectionServer, CollectionSkeleton } from "@/features/collection/collection-server"
+import { CollectionStatic } from "@/features/collection"
+import { CollectionServer, CollectionSkeleton } from "@/features/collection/server"
 import { Suspense } from "react"
 
 export const metadata = { title: "The collection" }

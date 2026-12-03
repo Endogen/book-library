@@ -2,8 +2,7 @@
 
 import { useMemo } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { remoteCover, NO_COVER } from "@/features/book-form/cover"
-import { EMPTY_VALUES, type BookFormValues } from "@/features/book-form/model"
+import { EMPTY_VALUES, NO_COVER, remoteCover, type BookFormValues } from "@/features/book-form"
 import { AddBookForm } from "../add-book-form"
 import type { Book } from "@/lib/api/schemas/book"
 import { COMPARE_FIELDS, providerLabel, toFormValues, type Choice } from "./candidates"

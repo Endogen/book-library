@@ -2,6 +2,9 @@
   "name": "frontend",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "prepare:ocr": "node scripts/prepare-ocr.mjs",
     "predev": "node scripts/prepare-ocr.mjs",

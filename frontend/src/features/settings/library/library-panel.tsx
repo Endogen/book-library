@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { useSettings, useUpdateSettings } from "@/lib/api/hooks"
 import type { AppSettings } from "@/lib/api/schemas"
 import { BOOK_COLUMNS, columnByKey, type BookColumn } from "@/lib/book-columns"
-import { FieldGroup, FieldSelect, SaveBar } from "../ui"
+import { FieldGroup, FieldSelect, SaveBar } from "@/components/codex/FormBlocks"
 import { DefaultViewField } from "./default-view"
 import { currencyOptions, draftFromSettings, localeOptions, moveColumn, settingsPatch, toggleColumn, type LibraryDraft } from "./library-form"
 

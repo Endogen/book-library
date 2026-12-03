@@ -3,10 +3,9 @@
 import { Command as CommandIcon, Plus } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { AuthMenu } from "@/features/auth/auth-menu"
-import { ViewSwitcher } from "@/features/collection/view-switcher"
 import { useAuth } from "@/lib/api/hooks"
 import { cn } from "@/lib/utils"
 import { Brand } from "./brand"
@@ -50,8 +49,18 @@ function PaletteButton() {
   )
 }
 
+/** What the app puts into the header: the shell knows where things go, not which feature they come from. */
+interface TopBarProps {
+  /** Auth menu, last in the row. */
+  authMenu: ReactNode
+  /** View switcher for the collection page, shown in the row from `xl` up. */
+  viewSwitcher: ReactNode
+  /** The same switcher laid out full width, shown in its own row below `xl`. */
+  compactViewSwitcher: ReactNode
+}
+
 /** Sticky header. Desktop: brand · nav · search · view switcher · actions. Mobile: brand · search · actions (+ view switcher row). */
-export function TopBar() {
+export function TopBar({ authMenu, viewSwitcher, compactViewSwitcher }: TopBarProps) {
   const pathname = usePathname()
   const { authenticated } = useAuth()
   const onCollection = pathname === "/"
@@ -62,7 +71,7 @@ export function TopBar() {
         <DesktopNav pathname={pathname} />
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
           <GlobalSearch className="min-w-0 flex-1 md:w-44 md:flex-none lg:w-60 xl:w-72" />
-          {onCollection && <ViewSwitcher className="hidden xl:inline-flex" />}
+          {onCollection && viewSwitcher}
           {authenticated && (
             <Button size="sm" variant="brass" className="hidden md:inline-flex" render={<Link href="/add" />} nativeButton={false}>
               <Plus aria-hidden="true" /> <span className="hidden xl:inline">Add book</span><span className="sr-only xl:hidden">Add book</span>
@@ -70,12 +79,12 @@ export function TopBar() {
           )}
           <PaletteButton />
           <ThemeToggle />
-          <AuthMenu />
+          {authMenu}
         </div>
       </div>
       {onCollection && (
         <div className="flex justify-center border-t border-border px-4 py-2 xl:hidden">
-          <ViewSwitcher className="w-full justify-between [&>button]:flex-1" />
+          {compactViewSwitcher}
         </div>
       )}
     </header>

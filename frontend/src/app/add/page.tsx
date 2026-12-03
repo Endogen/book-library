@@ -1,6 +1,5 @@
 import { PageHeader } from "@/components/codex/PageShell"
-import { AddMethods } from "@/features/add/add-methods"
-import { AddRoute } from "@/features/add/add-route"
+import { AddMethods, AddRoute } from "@/features/add"
 
 export const metadata = { title: "Add a book" }
 

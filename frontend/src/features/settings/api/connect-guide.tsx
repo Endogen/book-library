@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
-import { PasswordField } from "@/features/auth/password-field"
+import { PasswordField } from "@/features/auth"
 import { testConnection, type CheckResult } from "./connection-test"
 import { apiBaseUrl, buildSnippets, docsUrl, llmsUrl, mcpUrl, openApiUrl, type ClientId } from "./snippets"
 

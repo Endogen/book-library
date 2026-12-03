@@ -1,8 +1,8 @@
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
-import { AddRoute } from "@/features/add/add-route"
-import { bookMetadata } from "@/features/book/book-metadata"
-import { EditBook } from "@/features/book-form/edit-book"
+import { AddRoute } from "@/features/add"
+import { bookMetadata } from "@/features/book/server"
+import { EditBook } from "@/features/book-form"
 
 /** The static export (GitHub Pages demo) must name every id it renders; a server build renders them on demand. */
 export const generateStaticParams = DEMO ? bookParams : undefined

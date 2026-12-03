@@ -1,5 +1,5 @@
 import type { BookFileMeta } from "@/lib/api/schemas"
-import { isReadableKind } from "./sources/open"
+import { isReadableKind } from "@/lib/readable-kinds"
 
 /** Which file to open: `?file=`, else the one read last, else the only readable one; null means "ask". */
 export function pickFile(files: readonly BookFileMeta[], requested: string | null, remembered: string | null): BookFileMeta | null {

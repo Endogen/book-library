@@ -1,4 +1,4 @@
-import { ExplorerPage } from "@/features/analytics/explorer/explorer-page"
+import { ExplorerPage } from "@/features/analytics"
 
 export const metadata = { title: "Explorer · Analytics" }
 

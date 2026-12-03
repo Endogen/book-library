@@ -21,7 +21,7 @@ import { booksApi } from "@/lib/api/resources"
 import type { Book, BookFileMeta } from "@/lib/api/schemas"
 import { formatBytes } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { isReadableKind } from "@/features/reader/sources/open"
+import { isReadableKind } from "@/lib/readable-kinds"
 import { useFileUploads, type UploadItem } from "../use-file-uploads"
 import { withBase } from "@/lib/base-path"
 

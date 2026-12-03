@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { DEMO } from "@/demo/config"
 import { dashboardParams } from "@/demo/dataset"
-import { DashboardPage } from "@/features/analytics/dashboard/dashboard-page"
+import { DashboardPage } from "@/features/analytics"
 
 /** The static export (GitHub Pages demo) must name every key it renders; a server build renders them on demand. */
 export const generateStaticParams = DEMO ? dashboardParams : undefined

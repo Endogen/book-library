@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react"
 import "@/features/analytics/analytics.css"
-import { AnalyticsShell } from "@/features/analytics/shell/analytics-shell"
+import { AnalyticsShell } from "@/features/analytics"
 
 /** `/analytics/*`: rail + tabs frame. Pages below read search params, so they stream inside this boundary. */
 export default function AnalyticsLayout({ children }: { children: ReactNode }) {

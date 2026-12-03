@@ -3,7 +3,7 @@
 import { Moon, Monitor, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useHydrated } from "@/hooks/use-hydrated"
-import { ChoiceGroup, FieldGroup, type Choice } from "../ui"
+import { ChoiceGroup, FieldGroup, type Choice } from "@/components/codex/FormBlocks"
 import { usePrefs } from "./appearance-root"
 import { setPrefs, type Prefs } from "./prefs"
 

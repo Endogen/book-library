@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { LoginPage } from "@/features/auth/login-page"
+import { LoginPage } from "@/features/auth"
 
 export const metadata = { title: "Sign in" }
 

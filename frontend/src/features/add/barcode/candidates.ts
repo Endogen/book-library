@@ -1,5 +1,5 @@
 import type { BookCandidate } from "@/lib/api/schemas/lookup"
-import { EMPTY_VALUES, type BookFormValues } from "@/features/book-form/model"
+import { EMPTY_VALUES, type BookFormValues } from "@/features/book-form"
 import type { Book } from "@/lib/api/schemas/book"
 
 /** The candidate fields the owner can compare and cherry-pick, in display order. */

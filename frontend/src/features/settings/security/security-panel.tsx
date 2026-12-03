@@ -10,9 +10,8 @@ import { authApi } from "@/lib/api/resources"
 import { isApiError } from "@/lib/api/errors"
 import { useAuth } from "@/lib/api/hooks"
 import { qk } from "@/lib/api/keys"
-import { FieldGroup } from "../ui"
-import { PasswordField } from "@/features/auth/password-field"
-import { validatePasswordChange, type PasswordChange, type PasswordErrors } from "@/features/auth/password-rules"
+import { FieldGroup } from "@/components/codex/FormBlocks"
+import { PasswordField, validatePasswordChange, type PasswordChange, type PasswordErrors } from "@/features/auth"
 
 const EMPTY: PasswordChange = { current: "", next: "", confirm: "" }
 

@@ -1,4 +1,4 @@
-import { GoalsPage } from "@/features/analytics/pages/goals-page"
+import { GoalsPage } from "@/features/analytics"
 
 export const metadata = { title: "Goals · Analytics" }
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { FieldGroup } from "../ui"
+import { FieldGroup } from "@/components/codex/FormBlocks"
 import { ConnectGuide } from "./connect-guide"
 import { TOOL_GROUPS } from "./snippets"
 import { TokensSection } from "./tokens-section"

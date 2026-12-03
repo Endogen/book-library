@@ -2,7 +2,7 @@
 
 import { useQueries } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
-import { clearHandoff, mergeSelection, parseIdsParam, readHandoff, toSelectionItem, type SelectionItem } from "@/features/bulk/export-selection"
+import { clearHandoff, mergeSelection, parseIdsParam, readHandoff, toSelectionItem, type SelectionItem } from "@/features/bulk"
 import { qk } from "@/lib/api/keys"
 import { booksApi } from "@/lib/api/resources"
 

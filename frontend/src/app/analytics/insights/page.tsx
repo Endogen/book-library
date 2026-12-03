@@ -1,4 +1,4 @@
-import { InsightsPage } from "@/features/analytics/pages/insights-page"
+import { InsightsPage } from "@/features/analytics"
 
 export const metadata = { title: "Insights · Analytics" }
 

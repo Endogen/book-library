@@ -3,7 +3,7 @@
 import { Check, Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { ChoiceGroup, FieldSelect, type Choice } from "@/features/settings/ui"
+import { ChoiceGroup, FieldSelect, type Choice } from "@/components/codex/FormBlocks"
 import type { CsvSource, ImportStrategy } from "@/lib/api/schemas"
 import type { UploadProgress } from "@/lib/upload"
 import { formatBytes } from "@/lib/format"

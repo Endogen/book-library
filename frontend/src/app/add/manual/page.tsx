@@ -1,5 +1,4 @@
-import { AddRoute } from "@/features/add/add-route"
-import { ManualFlow } from "@/features/add/manual/manual-flow"
+import { AddRoute, ManualFlow } from "@/features/add"
 
 export const metadata = { title: "Add by hand" }
 

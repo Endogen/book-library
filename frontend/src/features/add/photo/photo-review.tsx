@@ -1,9 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { NO_COVER, fileCover, remoteCover, type CoverState } from "@/features/book-form/cover"
-import type { CoverChoice } from "@/features/book-form/cover-field"
-import { EMPTY_VALUES, type BookFormValues } from "@/features/book-form/model"
+import { EMPTY_VALUES, NO_COVER, fileCover, remoteCover, type BookFormValues, type CoverChoice, type CoverState } from "@/features/book-form"
 import { useProviders } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas/book"
 import { AddBookForm } from "../add-book-form"

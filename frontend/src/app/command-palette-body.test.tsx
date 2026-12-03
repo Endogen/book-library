@@ -6,7 +6,7 @@ import { qk } from "@/lib/api/keys"
 import { emptyFilters } from "@/lib/filters/codec"
 import { installFetchMock } from "@/test/fetch-mock"
 import { testQueryClient } from "@/test/render"
-import { useBookResults } from "./command-palette"
+import { useBookResults } from "./command-palette-body"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }))
 

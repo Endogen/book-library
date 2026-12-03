@@ -3,8 +3,10 @@ import { Suspense, type ReactNode } from "react"
 import { BottomNav } from "@/components/shell/bottom-nav"
 import { Brand } from "@/components/shell/brand"
 import { TopBar } from "@/components/shell/top-bar"
-import { Providers } from "@/components/providers/providers"
+import { AuthMenu } from "@/features/auth"
+import { ViewSwitcher } from "@/features/collection"
 import { fontVariables } from "./fonts"
+import { Providers } from "./providers"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -46,7 +48,11 @@ export default function RootLayout({ children, modal }: { children: ReactNode; m
             Skip to content
           </a>
           <Suspense fallback={<TopBarFallback />}>
-            <TopBar />
+            <TopBar
+              authMenu={<AuthMenu />}
+              viewSwitcher={<ViewSwitcher className="hidden xl:inline-flex" />}
+              compactViewSwitcher={<ViewSwitcher className="w-full justify-between [&>button]:flex-1" />}
+            />
           </Suspense>
           <main id="main" tabIndex={-1} className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0">
             {children}

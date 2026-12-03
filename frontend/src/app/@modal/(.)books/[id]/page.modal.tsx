@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { BookModalRoute } from "@/features/book/book-modal-route"
+import { BookModalRoute } from "@/features/book"
 
 type Params = Promise<{ id: string }>
 

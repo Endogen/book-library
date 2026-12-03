@@ -1,8 +1,8 @@
 import { Suspense } from "react"
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
-import { bookMetadata } from "@/features/book/book-metadata"
-import { BookDetail } from "@/features/book/book-detail"
+import { bookMetadata } from "@/features/book/server"
+import { BookDetail } from "@/features/book"
 import { PageShell } from "@/components/codex/PageShell"
 import { Skeleton } from "@/components/ui/skeleton"
 

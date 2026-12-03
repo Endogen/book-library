@@ -3,8 +3,8 @@
 import { toast } from "sonner"
 import { useSetDefaultView, useSettings } from "@/lib/api/hooks"
 import type { ViewMode } from "@/lib/api/schemas"
-import { VIEW_LABELS, storeView } from "@/features/collection/view"
-import { ChoiceGroup, FieldGroup, type Choice } from "../ui"
+import { VIEW_LABELS, storeView } from "@/features/collection"
+import { ChoiceGroup, FieldGroup, type Choice } from "@/components/codex/FormBlocks"
 
 const VIEW_CHOICES: { value: ViewMode; hint: string }[] = [
   { value: "shelf", hint: "Spines on wooden shelves" },

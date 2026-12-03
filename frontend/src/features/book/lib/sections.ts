@@ -2,7 +2,7 @@
  * The detail page orders its sections by relevance for THIS book, not by a fixed template:
  * what is populated stays, what is not disappears (owners keep an "add" affordance).
  */
-import { isReadableKind } from "@/features/reader/sources/open"
+import { isReadableKind } from "@/lib/readable-kinds"
 import type { Book } from "@/lib/api/schemas"
 
 export type SectionId = "about" | "facts" | "collector" | "market" | "files" | "related"
