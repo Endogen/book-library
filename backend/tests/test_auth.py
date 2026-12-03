@@ -1,8 +1,13 @@
 """Authentication: cookie sessions, first-run setup, password change, login throttling."""
 
+import asyncio
+
 import httpx
 from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from booklib.db import make_session_factory
 from tests.conftest import ADMIN_PASSWORD, client_for, running_app, running_client
 
 LOGIN = "/api/v1/auth/login"
@@ -280,7 +285,7 @@ async def test_every_mutating_route_requires_authentication(
 
 async def test_throttle_uses_forwarded_ip_only_when_proxy_is_trusted(pg_url: str) -> None:
     async with running_client(pg_url, login_max_attempts=2, trust_proxy=True) as http:
-        attacker = {"X-Forwarded-For": "203.0.113.9, 10.0.0.1"}
+        attacker = {"X-Forwarded-For": "10.0.0.1, 203.0.113.9"}
         for _ in range(2):
             await http.post(LOGIN, json={"password": "bad"}, headers=attacker)
         blocked = await http.post(LOGIN, json={"password": ADMIN_PASSWORD}, headers=attacker)
@@ -294,3 +299,32 @@ async def test_throttle_uses_forwarded_ip_only_when_proxy_is_trusted(pg_url: str
             await http.post(LOGIN, json={"password": "bad"}, headers={"X-Forwarded-For": "1.1.1.1"})
         spoofed = {"X-Forwarded-For": "9.9.9.9"}
         assert (await http.post(LOGIN, json={"password": "x"}, headers=spoofed)).status_code == 429
+
+
+async def test_a_client_cannot_dodge_the_login_throttle_by_forging_the_left_of_the_chain(
+    pg_url: str,
+) -> None:
+    async with running_client(pg_url, login_max_attempts=2, trust_proxy=True) as http:
+        for n in range(2):
+            forged = {"X-Forwarded-For": f"198.51.100.{n}, 203.0.113.9"}
+            await http.post(LOGIN, json={"password": "bad"}, headers=forged)
+        fresh = {"X-Forwarded-For": "198.51.100.200, 203.0.113.9"}
+        assert (await http.post(LOGIN, json={"password": "x"}, headers=fresh)).status_code == 429
+
+
+async def test_failed_logins_wait_without_holding_a_database_connection(pg_url: str) -> None:
+    """The failure delay must not pin a pooled connection: with a pool of one, four concurrent
+    bad logins that each sleep would otherwise starve each other (pool timeout -> 500)."""
+    async with running_app(pg_url, login_fail_delay_s=0.4, login_max_attempts=50) as app:
+        tiny = create_async_engine(pg_url, pool_size=1, max_overflow=0, pool_timeout=0.2)
+        app.state.session_factory = make_session_factory(tiny)
+        try:
+            async with tiny.connect() as warm:  # opening the one connection is slow, once
+                await warm.execute(text("SELECT 1"))
+            async with client_for(app) as http:
+                responses = await asyncio.gather(
+                    *(http.post(LOGIN, json={"password": "bad"}) for _ in range(4))
+                )
+        finally:
+            await tiny.dispose()
+    assert [r.status_code for r in responses] == [401] * 4

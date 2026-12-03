@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     ]
     cookie_secure: bool = False
     trust_proxy: bool = False
+    # With trust_proxy: how many proxies of ours append to X-Forwarded-For (read from the right).
+    trusted_proxy_hops: int = Field(default=1, ge=1)
     # First-run /auth/setup is only open from a loopback client unless this is true.
     allow_remote_setup: bool = False
     session_days: int = Field(default=30, ge=1)

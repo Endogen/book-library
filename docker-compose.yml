@@ -27,7 +27,7 @@ services:
     env_file: .env
     environment:
       BOOKLIB_DATABASE_URL: postgresql://codex:${POSTGRES_PASSWORD}@db:5432/codex
-      BOOKLIB_TRUST_PROXY: "true"  # the frontend/reverse proxy sets X-Forwarded-For
+      BOOKLIB_TRUST_PROXY: "true"  # needs a reverse proxy that appends to X-Forwarded-For (BOOKLIB_TRUSTED_PROXY_HOPS)
     ports:
       # Loopback only: with TRUST_PROXY on, a client that reached :8000 directly could forge
       # X-Forwarded-For and dodge the login throttle. Publish the web app / reverse proxy instead.

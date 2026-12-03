@@ -4,7 +4,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from booklib.api.auth import client_ip
+from booklib.client_ip import client_ip
 from booklib.errors import TooManyRequests
 from booklib.mcp.caller import ANONYMOUS, BASE_URL_KEY, CALLER_KEY, Caller
 from booklib.mcp.guard import AUTH_REQUIRED, RATE_LIMITED, TOKEN_HELP

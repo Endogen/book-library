@@ -13,6 +13,7 @@ from booklib.api.deps import (
     optional_principal,
     require_auth,
 )
+from booklib.client_ip import client_ip
 from booklib.config import Settings
 from booklib.errors import ConflictError, ForbiddenError, UnauthorizedError
 from booklib.schemas.auth import (
@@ -26,14 +27,6 @@ from booklib.services import auth as auth_service
 from booklib.services.auth import AuthState, Principal
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def client_ip(request: Request, settings: Settings) -> str:
-    if settings.trust_proxy:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
 
 
 FORWARDING_HEADERS = ("x-forwarded-for", "forwarded", "x-real-ip")
@@ -97,6 +90,9 @@ async def login(
         raise ConflictError(
             "No admin password configured yet; call /auth/setup", code="setup_required"
         )
+    # Hashing and the failure delay take long; do not pin a pooled connection while they run
+    # (the session reconnects by itself for the success path below).
+    await session.close()
     if not await auth_service.verify_password(state.hasher, password_hash, body.password):
         state.throttle.record_failure(ip)
         await asyncio.sleep(settings.login_fail_delay_s)
