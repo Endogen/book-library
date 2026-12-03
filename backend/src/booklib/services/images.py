@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from PIL import Image as PilImage
 from PIL import ImageOps, UnidentifiedImageError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -117,7 +117,8 @@ async def store_image(session: AsyncSession, data: bytes) -> ImageMeta:
             height=processed.height,
             data=processed.data,
         )
-        .on_conflict_do_nothing(index_elements=["sha256"])
+        # Known bytes: restart the orphan-cleanup grace period, the caller is about to attach it.
+        .on_conflict_do_update(index_elements=["sha256"], set_={"created_at": func.now()})
     )
     await session.execute(statement)
     await session.commit()
