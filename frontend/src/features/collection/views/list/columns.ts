@@ -1,4 +1,5 @@
 import type { Book, BookSummary } from "@/lib/api/schemas"
+import { formatDimensions } from "@/lib/dimensions"
 import { formatCurrency } from "@/lib/format"
 import type { SortKey } from "@/lib/filters/codec"
 import { humanize } from "@/lib/filters/codec"
@@ -93,12 +94,6 @@ export function formatDate(value: string | null | undefined): string {
   return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`
 }
 
-export function formatDimensions(d: BookSummary["dimensions"]): string {
-  if (!d) return "—"
-  const parts = [d.height_mm, d.width_mm, d.thickness_mm]
-  return parts.some((p) => p !== null) ? parts.map((p) => (p === null ? "?" : Math.round(p))).join(" × ") : "—"
-}
-
 /** Market price against what was paid, as a signed percentage. Null when either price is missing or zero. */
 export function valueDelta(row: Pick<BookSummary, "buy_price" | "live_price">): number | null {
   if (row.buy_price === null || row.live_price === null || row.buy_price === 0) return null
@@ -136,7 +131,7 @@ const GETTERS: Record<string, Getter> = {
   has_file: (r) => yesNo(r.has_file),
   is_signed: (r) => yesNo(r.is_signed),
   is_first_edition: (r) => yesNo(r.is_first_edition),
-  dimensions: (r) => (r.dimensions ? formatDimensions(r.dimensions) : ""),
+  dimensions: (r) => (r.dimensions ? formatDimensions(r.dimensions, "cm") : ""),
   buy_price: (r, l) => (r.buy_price === null ? "" : price(r.buy_price, r.buy_currency, l)),
   live_price: (r, l) => (r.live_price === null ? "" : price(r.live_price, r.live_currency, l)),
   value_delta: (r) => (valueDelta(r) === null ? "" : formatDelta(valueDelta(r))),

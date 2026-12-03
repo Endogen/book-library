@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BOOK_COLUMNS } from "@/lib/book-columns"
 import { bookSummarySchema } from "@/lib/api/schemas"
-import { COLUMN_SPECS, formatDate, formatDelta, formatDimensions, needsDetail, plainValue, valueDelta, type ListRow } from "./columns"
+import { COLUMN_SPECS, formatDate, formatDelta, needsDetail, plainValue, valueDelta, type ListRow } from "./columns"
 
 const row: ListRow = bookSummarySchema.parse({
   id: "b1",
@@ -60,10 +60,9 @@ describe("formatDate", () => {
 })
 
 describe("value helpers", () => {
-  it("formats dimensions with unknown parts marked", () => {
-    expect(formatDimensions({ height_mm: 210.4, width_mm: 140, thickness_mm: null })).toBe("210 × 140 × ?")
-    expect(formatDimensions({ height_mm: null, width_mm: null, thickness_mm: null })).toBe("—")
-    expect(formatDimensions(null)).toBe("—")
+  it("exports the size in centimetres with unknown parts marked", () => {
+    expect(plainValue("dimensions", row)).toBe("21.0 × 14.0 × ? cm")
+    expect(plainValue("dimensions", { ...row, dimensions: null })).toBe("")
   })
 
   it("computes the value change against what was paid", () => {

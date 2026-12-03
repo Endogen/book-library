@@ -34,6 +34,11 @@ describe("planSections", () => {
     expect(planSections(bare(), visitor)).toEqual([])
   })
 
+  it("counts any single measured size as something worth an About section", () => {
+    const only = (key: "height_mm" | "width_mm" | "thickness_mm") => bare({ dimensions: { height_mm: null, width_mm: null, thickness_mm: null, [key]: 30 } })
+    for (const key of ["height_mm", "width_mm", "thickness_mm"] as const) expect(planSections(only(key), visitor)).toEqual(["about"])
+  })
+
   it("gives the owner add-affordances for collector, market and files", () => {
     expect(planSections(bare(), { authenticated: true, hasRelated: false })).toEqual(["collector", "market", "files"])
   })

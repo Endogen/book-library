@@ -3,9 +3,11 @@ import type { MouseEvent, ReactNode } from "react"
 import { BookCover } from "@/components/codex/BookCover"
 import { RarityBadge } from "@/components/codex/RarityBadge"
 import { RatingStars } from "@/components/codex/RatingStars"
+import { useLengthUnit } from "@/hooks/use-length-unit"
+import { formatDimensions } from "@/lib/dimensions"
 import { humanize } from "@/lib/filters/codec"
 import { cn } from "@/lib/utils"
-import { COLUMN_SPECS, formatDate, formatDelta, formatDimensions, plainValue, price, valueDelta, type ListRow } from "./columns"
+import { COLUMN_SPECS, formatDate, formatDelta, plainValue, price, valueDelta, type ListRow } from "./columns"
 import type { ListDensity } from "./column-config"
 
 export interface CellEnv {
@@ -44,6 +46,13 @@ function Chips({ items, tone }: { items: readonly string[]; tone: "tag" | "categ
       {items.length > shown.length && <span className="numeric shrink-0 text-[0.6875rem] text-muted-foreground">+{items.length - shown.length}</span>}
     </span>
   )
+}
+
+/** The size in the unit chosen for this browser (see `useLengthUnit`). */
+function SizeCell({ dimensions }: { dimensions: ListRow["dimensions"] }) {
+  const [unit] = useLengthUnit()
+  const size = formatDimensions(dimensions, unit)
+  return size === "—" ? DASH : <span className="numeric">{size}</span>
 }
 
 function Flag({ on }: { on: boolean }) {
@@ -149,7 +158,7 @@ const RENDERERS: Record<string, Renderer> = {
   publisher: text((r) => r.publisher),
   language: (r) => orDash(r.language && <span className="uppercase">{r.language}</span>),
   edition: text((r) => r.edition),
-  dimensions: (r) => (r.dimensions ? <span className="numeric">{formatDimensions(r.dimensions)}</span> : DASH),
+  dimensions: (r) => <SizeCell dimensions={r.dimensions} />,
   summary: clamp((r) => r.summary),
   categories: (r) => <Chips items={r.categories} tone="category" />,
   tags: (r) => <Chips items={r.tags} tone="tag" />,

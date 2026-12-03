@@ -24,7 +24,7 @@ export const SECTION_LABEL: Record<SectionId, string> = {
 const present = (v: unknown) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)
 
 export function hasAbout(b: Book): boolean {
-  return [b.summary, b.series_name, b.publisher, b.edition, b.language, b.binding, b.dimensions?.height_mm].some(present)
+  return [b.summary, b.series_name, b.publisher, b.edition, b.language, b.binding, ...Object.values(b.dimensions ?? {})].some(present)
 }
 
 export function hasFacts(b: Book): boolean {

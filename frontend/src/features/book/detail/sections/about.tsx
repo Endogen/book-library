@@ -2,7 +2,9 @@
 
 import Link from "next/link"
 import { BookCover } from "@/components/codex/BookCover"
+import { useLengthUnit } from "@/hooks/use-length-unit"
 import type { Book, BookSummary } from "@/lib/api/schemas"
+import { formatDimensions } from "@/lib/dimensions"
 import { humanize } from "@/lib/filters/codec"
 import { Ledger, LedgerRow } from "../section-frame"
 
@@ -43,20 +45,15 @@ function SeriesShelf({ book, siblings }: { book: Book; siblings: readonly BookSu
   )
 }
 
-function dimensionsText(book: Book): string | null {
-  const d = book.dimensions
-  if (!d) return null
-  const parts = [d.height_mm, d.width_mm, d.thickness_mm].filter((v): v is number => v !== null)
-  return parts.length ? `${parts.join(" × ")} mm` : null
-}
-
 export function AboutSection({ book, siblings }: { book: Book; siblings: readonly BookSummary[] }) {
+  const [unit] = useLengthUnit()
+  const size = formatDimensions(book.dimensions, unit)
   const rows: [string, string | null][] = [
     ["Publisher", book.publisher],
     ["Edition", book.edition],
     ["Language", book.language ? book.language.toUpperCase() : null],
     ["Binding", book.binding ? humanize(book.binding) : null],
-    ["Dimensions", dimensionsText(book)],
+    ["Dimensions", size === "—" ? null : size],
   ]
   const present = rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== "")
   return (

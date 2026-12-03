@@ -7,7 +7,9 @@ import { RarityBadge } from "@/components/codex/RarityBadge"
 import { RatingStars } from "@/components/codex/RatingStars"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useLengthUnit } from "@/hooks/use-length-unit"
 import type { Book } from "@/lib/api/schemas"
+import { formatDimensions } from "@/lib/dimensions"
 import { humanize } from "@/lib/filters/codec"
 import { BookActions } from "./book-actions"
 import { ExpandableText } from "./expandable-text"
@@ -28,12 +30,15 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 const yearOf = (date: string | null) => (date && /^\d{4}/.test(date) ? date.slice(0, 4) : date)
 
 export function KeyFacts({ book }: { book: Book }) {
+  const [unit] = useLengthUnit()
   const year = yearOf(book.published_date)
+  const size = formatDimensions(book.dimensions, unit)
   const entries: [string, ReactNode][] = [
     ["Pages", book.page_count ? <span className="numeric">{book.page_count}</span> : null],
     ["Published", year ? <span className="numeric">{year}</span> : null],
     ["Publisher", book.publisher],
     ["Binding", book.binding ? humanize(book.binding) : null],
+    ["Size", size === "—" ? null : <span className="numeric">{size}</span>],
     ["Language", book.language ? book.language.toUpperCase() : null],
     ["ISBN", book.barcode ? <span className="font-mono text-[0.8125rem]">{book.barcode}</span> : null],
   ]

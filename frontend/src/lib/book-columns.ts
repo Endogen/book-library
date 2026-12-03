@@ -33,7 +33,7 @@ export const BOOK_COLUMNS: readonly BookColumn[] = [
   { key: "publisher", label: "Publisher", group: "Publication" },
   { key: "language", label: "Language", group: "Publication" },
   { key: "edition", label: "Edition", group: "Publication" },
-  { key: "dimensions", label: "Size (mm)", group: "Publication", numeric: true },
+  { key: "dimensions", label: "Size", group: "Publication", numeric: true },
   { key: "summary", label: "Summary", group: "Publication" },
   { key: "started_date", label: "Started", group: "Reading" },
   { key: "read_date", label: "Finished", group: "Reading" },
