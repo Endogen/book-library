@@ -179,13 +179,18 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(0deg, rgb(120 90 40 / 0.18) 0 1px, transparent 1px 3px);
-  mix-blend-mode: multiply;
+  /* page edges: plain translucent lines (a blend mode here costs a blend per book per frame) */
+  background: repeating-linear-gradient(0deg, rgb(120 90 40 / 0.2) 0 1px, transparent 1px 3px);
 }
 /*
  * The two boards of a book seen from the side. Spine-out, the cover board is the book's right-hand face and the
  * back board its left-hand face; --shade (0..1, from faces.ts) darkens a board the more edge-on it is seen.
  */
+.cx-board {
+  /* a resting book's board: a flat strip in the spine's layer, cut to a trapezoid by clip-path */
+  position: absolute;
+  pointer-events: none;
+}
 .cx-cover-face,
 .cx-back-face {
   background: var(--cloth);

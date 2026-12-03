@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test"
-import { generateBooks } from "../fixtures/generate"
-import { mockApi } from "./support/mock-api"
+import { bigLibraryURL } from "./support/big-library"
 import { expect, test } from "./support/test"
 
 /**
@@ -8,11 +7,12 @@ import { expect, test } from "./support/test"
  * (layoutId) made motion cross-fade them into each other and leave the later ones at opacity 0 (art gone, badges and text
  * still there). The same component draws shelf boards and list thumbnails, so every view is scanned.
  */
+test.use({ baseURL: bigLibraryURL() })
+
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
 
 async function open(page: Page, view: "library" | "shelf" | "list", settings: Record<string, string> = {}) {
   await page.addInitScript((s) => Object.entries(s).forEach(([k, v]) => window.localStorage.setItem(k, v)), settings)
-  await mockApi(page, { books: generateBooks(64) })
   await page.goto(`/?view=${view}`)
   await hydrated(page)
 }

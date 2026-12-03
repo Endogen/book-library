@@ -53,9 +53,65 @@ const MAX_GAP = 12
  * the book that shows one (`ownerDepth` deep) is visible: grows with the distance from the middle, up to a cap.
  */
 export function gapBetween(edge: number, vp: number, ownerDepth: number, scale: number): number {
-  const wanted = projectedWidth(Math.abs(vp - edge), ownerDepth) * SHOWN
+  return gapForDistance(Math.abs(vp - edge), ownerDepth, scale)
+}
+
+function gapForDistance(distance: number, ownerDepth: number, scale: number): number {
+  const wanted = projectedWidth(distance, ownerDepth) * SHOWN
   const cap = Math.max(BASE_GAP, Math.round(MAX_GAP * scale))
   return Math.max(BASE_GAP, Math.min(cap, Math.round(wanted)))
+}
+
+/** Height of the viewer's eye above the top of the books, as a multiple of the book's height (the perspective origin's y, negative = above). */
+export const EYE_Y = -0.5
+
+export interface BoardShape {
+  /** Width (px) of the strip beside the spine. */
+  width: number
+  /** Where the strip's box starts, relative to the top of the spine (<= 0: the far edge rises toward the eye). */
+  top: number
+  /** Box height (px). */
+  height: number
+  /** `clip-path` polygon (box coordinates): the board as a trapezoid whose edges run to the vanishing point. */
+  polygon: string
+  /** Skew (degrees; the back strip mirrors the cover strip) that tilts the art along the board's centre line. */
+  skew: number
+}
+
+/**
+ * A resting book's board as a flat strip next to its spine, drawn into the spine's own layer (a real 3D face per book costs
+ * a compositor layer each, which doubles the work of scrolling a shelf). Seen from `distance` px away, the board's top and
+ * bottom edges leave the spine's corners along the lines to the vanishing point, so for a strip `width` px wide they rise by
+ * `EYE_Y * h * width / distance` and `(EYE_Y - 1) * h * width / distance`; the clip-path cuts exactly that trapezoid.
+ * Returns null where there is no room for a board (the middle of the shelf).
+ */
+export function boardShape(distance: number, height: number, shown: number, side: BoardSide = "cover"): BoardShape | null {
+  const width = Math.min(Math.round(shown) + 1, Math.floor(distance * 0.5))
+  if (width < 2) return null
+  const ratio = width / distance
+  const topFar = EYE_Y * height * ratio
+  const bottomFar = height + (EYE_Y * height - height) * ratio
+  const box = height - topFar
+  // the cover strip lies right of its spine (far edge to the right); the back strip left of it (mirrored)
+  const x = (v: number) => (side === "cover" ? v : width - v)
+  const pts = [
+    [x(0), -topFar],
+    [x(width), 0],
+    [x(width), bottomFar - topFar],
+    [x(0), box],
+  ]
+  return {
+    width,
+    top: topFar,
+    height: box,
+    polygon: `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`,
+    skew: ((side === "cover" ? 1 : -1) * (Math.atan(((EYE_Y - 0.5) * height) / distance) * 180)) / Math.PI,
+  }
+}
+
+/** The gap the packer leaves where a book at `distance` shows its board (see `gapBetween`). */
+export function shownWidth(distance: number, ownerDepth: number, scale: number): number {
+  return gapForDistance(distance, ownerDepth, scale)
 }
 
 /** Darkening (0..1) of a board seen at `angle` degrees: the more edge-on, the more it falls into shadow. */

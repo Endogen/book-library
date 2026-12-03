@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
-import { generateBooks } from "../fixtures/generate"
-import { mockApi } from "./support/mock-api"
+import { bigLibraryURL } from "./support/big-library"
 import { expect, test } from "./support/test"
 
 /**
@@ -8,11 +7,12 @@ import { expect, test } from "./support/test"
  * point at the middle of the shelf) and the selection ring/badge, which must travel with the book.
  * Needs a library big enough to fill a shelf, so every test serves 64 generated books to the browser.
  */
+test.use({ baseURL: bigLibraryURL() })
+
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
 
-/** Opens a view with 64 books. SSR only has the 12 fixture books, so a client-side sort change fetches the full set. */
+/** Opens a view with 64 books (served by the second app + mock, see support/big-library.ts). */
 async function openView(page: Page, view: "shelf" | "library") {
-  await mockApi(page, { books: generateBooks(64) })
   await page.goto(`/?view=${view}`)
   await hydrated(page)
   const target = view === "shelf" ? "[data-shelf-book]" : "[data-poster]"
@@ -22,6 +22,7 @@ async function openView(page: Page, view: "shelf" | "library") {
   await expect(page).toHaveURL(/sort=title/)
   await page.keyboard.press("Escape") // radio items keep the menu open
   await expect(page.getByRole("menu")).toBeHidden()
+  await expect(page.getByText(/^64 books/)).toBeVisible()
   await expect.poll(() => page.locator(target).count()).toBeGreaterThan(5)
   await page.mouse.move(2, 2)
 }
@@ -34,7 +35,7 @@ interface Box {
 }
 
 test.describe("shelf: cover and back boards", () => {
-  test("books left of the middle show their cover board, books right of it their back board, the middle shows neither", async ({ page, browserName }) => {
+  test("books left of the middle show their cover board, books right of it their back board, the middle shows neither", async ({ page }) => {
     await openView(page, "shelf")
     const scene = await page.evaluate(() => {
       const shelf = document.querySelector(".cx-shelf")!.getBoundingClientRect()
@@ -66,13 +67,12 @@ test.describe("shelf: cover and back boards", () => {
     expect(farRight.length).toBeGreaterThan(1)
     for (const b of farLeft) {
       expect(b.cover, "cover board element").not.toBeNull()
-      // WebKit reports the untransformed box of a 3D-rotated element, which is edge-on: only Chromium gives a projected width
-      if (browserName === "chromium") expect(b.cover!.w, "rendered width of the cover board").toBeGreaterThan(3)
+      expect(b.cover!.w, "rendered width of the cover board").toBeGreaterThanOrEqual(2)
       expect(b.back).toBeNull()
     }
     for (const b of farRight) {
       expect(b.back, "back board element").not.toBeNull()
-      if (browserName === "chromium") expect(b.back!.w, "rendered width of the back board").toBeGreaterThan(3)
+      expect(b.back!.w, "rendered width of the back board").toBeGreaterThanOrEqual(2)
       expect(b.cover).toBeNull()
     }
     for (const b of middle) {
@@ -80,7 +80,6 @@ test.describe("shelf: cover and back boards", () => {
       expect(b.back).toBeNull()
     }
     // the farther from the middle, the wider the board shows
-    if (browserName !== "chromium") return
     const widths = farLeft.map((b) => ({ d: scene.centre - b.right, w: b.cover!.w })).sort((a, c) => a.d - c.d)
     expect(widths[widths.length - 1].w).toBeGreaterThan(widths[0].w)
   })

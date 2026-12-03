@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test"
-import { generateBooks } from "../fixtures/generate"
-import { mockApi } from "./support/mock-api"
+import { bigLibraryURL } from "./support/big-library"
 import { expect, test } from "./support/test"
 
 /** The featured banner stays in view while the library scrolls: compact bar when scrolled, full card at the top. */
+test.use({ baseURL: bigLibraryURL() })
+
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
 
 async function openLibrary(page: Page, layout: "grid" | "rails") {
@@ -11,7 +12,6 @@ async function openLibrary(page: Page, layout: "grid" | "rails") {
     window.localStorage.setItem("codex.library.banner", "on")
     window.localStorage.setItem("codex.library.layout", l)
   }, layout)
-  await mockApi(page, { books: generateBooks(64) })
   await page.goto("/?view=library")
   await hydrated(page)
   await expect(page.getByRole("region", { name: "Featured book" })).toBeVisible()

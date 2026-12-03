@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BASE_GAP, PERSPECTIVE, faceShade, gapBetween, projectedWidth, viewAngle, viewFace } from "./faces"
+import { BASE_GAP, EYE_Y, PERSPECTIVE, boardShape, faceShade, gapBetween, projectedWidth, viewAngle, viewFace } from "./faces"
 
 const VP = 600
 
@@ -85,5 +85,35 @@ describe("faceShade", () => {
     expect(faceShade(5)).toBeGreaterThan(0)
     expect(faceShade(25)).toBeGreaterThan(faceShade(5))
     expect(faceShade(89)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe("boardShape", () => {
+  it("has no board in the middle of the shelf", () => {
+    expect(boardShape(0, 300, 6)).toBeNull()
+    expect(boardShape(3, 300, 6)).toBeNull()
+  })
+
+  it("is as wide as the gap it shows in (plus a pixel under the neighbour), never wider than half the distance", () => {
+    expect(boardShape(600, 300, 12)!.width).toBe(13)
+    expect(boardShape(20, 300, 12)!.width).toBe(10)
+  })
+
+  it("draws the edges along the lines to the vanishing point, so the far edge rises toward the eye", () => {
+    const shape = boardShape(600, 300, 12)!
+    const rise = (EYE_Y * 300 * shape.width) / 600
+    expect(shape.top).toBeCloseTo(rise, 6)
+    expect(shape.top).toBeLessThan(0)
+    expect(shape.height).toBeCloseTo(300 - rise, 6)
+    // near edge is the full spine height; the far edge is shorter (perspective) and higher
+    const [nearTop, farTop, farBottom, nearBottom] = shape.polygon.match(/-?\d+(\.\d+)?px -?\d+(\.\d+)?px/g)!.map((p) => p.split(" ").map(parseFloat))
+    expect(nearBottom[1] - nearTop[1]).toBeCloseTo(300, 0)
+    expect(farBottom[1] - farTop[1]).toBeLessThan(300)
+    expect(farTop[1]).toBe(0)
+    expect(farBottom[1]).toBeLessThan(nearBottom[1])
+  })
+
+  it("is seen at a flatter angle the farther out the book stands", () => {
+    expect(Math.abs(boardShape(200, 300, 12)!.skew)).toBeGreaterThan(Math.abs(boardShape(800, 300, 12)!.skew))
   })
 })

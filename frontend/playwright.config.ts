@@ -9,6 +9,9 @@ import { ensureFakeVideo } from "./e2e-camera/fake-video"
  */
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3200)
 const MOCK_PORT = Number(process.env.E2E_MOCK_PORT ?? 8200)
+/** A second app + mock serving a 64-book library, for specs that need a full shelf or a long page (`e2e/support/big-library.ts`). */
+const BIG_WEB_PORT = WEB_PORT + 1
+const BIG_MOCK_PORT = MOCK_PORT + 1
 
 export default defineConfig({
   testDir: "./e2e",
@@ -50,6 +53,20 @@ export default defineConfig({
       command: `node node_modules/next/dist/bin/next dev -p ${WEB_PORT}`,
       env: { BOOKLIB_BACKEND_URL: `http://127.0.0.1:${MOCK_PORT}`, NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? ".next-e2e", E2E: "1" },
       url: `http://localhost:${WEB_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      command: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON mock-server/server.ts",
+      env: { PORT: String(BIG_MOCK_PORT), MOCK_BOOKS: "64" },
+      url: `http://127.0.0.1:${BIG_MOCK_PORT}/api/v1/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: `node node_modules/next/dist/bin/next dev -p ${BIG_WEB_PORT}`,
+      env: { BOOKLIB_BACKEND_URL: `http://127.0.0.1:${BIG_MOCK_PORT}`, NEXT_DIST_DIR: `${process.env.E2E_DIST_DIR ?? ".next-e2e"}-big`, E2E: "1" },
+      url: `http://localhost:${BIG_WEB_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

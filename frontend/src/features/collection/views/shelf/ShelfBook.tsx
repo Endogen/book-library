@@ -3,12 +3,12 @@
 import { motion, useReducedMotion, type Transition } from "motion/react"
 import { memo, type FocusEvent, type MouseEvent, type PointerEvent } from "react"
 import { BookCover } from "@/components/codex/BookCover"
-import { clothFor } from "@/lib/book-visuals"
+import { clothFor, imageSrc } from "@/lib/book-visuals"
 import { spring } from "@/lib/motion"
 import { SelectMark } from "../shared"
 import { BackBoard } from "./BackBoard"
-import { PERSPECTIVE, faceShade, viewAngle, viewFace, type BoardSide } from "./faces"
-import type { ShelfItem } from "./pack"
+import { EYE_Y, PERSPECTIVE, boardShape, faceShade, shownWidth, viewAngle, viewFace, type BoardShape, type BoardSide } from "./faces"
+import { scaleForWidth, type ShelfItem } from "./pack"
 import { ShelfSpine } from "./ShelfSpine"
 
 /** How far a pulled-out book comes forward and how far it turns to show its cover. */
@@ -42,29 +42,82 @@ interface ShelfBookProps extends ShelfBookHandlers {
 }
 
 /**
- * The book as a box, spine toward the viewer. The cover board is the book's right-hand face and the back board its left-hand
- * face; the browser culls whichever turns away, so a book left of the shelf's middle shows its cover, one right of it its back.
- * Only the board that can be seen is mounted (both while a book is pulled out and turning).
+ * The cover art as a plain image (no wrapper, no blur-up: dozens are on screen), drawn at the cover's own 2:3 shape and
+ * squeezed to the strip with a scale, so rasters and SVGs alike show the whole cover foreshortened.
  */
-function Faces({ item, active, side, angle }: { item: ShelfItem; active: boolean; side: BoardSide | null; angle: number }) {
+function CoverArt({ book, width, height }: { book: ShelfItem["book"]; width: number; height: number }) {
+  if (!book.cover_image_id) return <i className="cx-back-frame" />
+  const natural = (height * 2) / 3
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- thumbnail from the backend image route
+    <img
+      src={imageSrc(book.cover_image_id, 160)}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className="absolute top-0 left-0 max-w-none object-cover"
+      style={{ width: natural, height, transformOrigin: "0 0", transform: `scaleX(${width / natural})` }}
+    />
+  )
+}
+
+/**
+ * A resting book's cover or back board: a flat strip beside the spine, cut to the trapezoid the board has in the shelf's
+ * perspective (see `boardShape`). It is painted into the spine's own layer, so a shelf full of boards costs no extra layers.
+ */
+function Board({ book, side, shape, angle }: { book: ShelfItem["book"]; side: BoardSide; shape: BoardShape; angle: number }) {
+  const cover = side === "cover"
+  const style = {
+    top: shape.top,
+    width: shape.width,
+    height: shape.height,
+    clipPath: shape.polygon,
+    ["--shade" as string]: faceShade(angle),
+    ...(cover ? { left: "100%" } : { right: "100%" }),
+  }
+  return (
+    <div className={cover ? "cx-board cx-cover-face" : "cx-board cx-back-face"} data-face={side} style={style}>
+      <div className="absolute inset-0 overflow-hidden" style={{ transform: `skewY(${shape.skew}deg)`, transformOrigin: cover ? "0 50%" : "100% 50%" }}>
+        {cover ? <CoverArt book={book} width={shape.width} height={shape.height} /> : <BackBoard book={book} />}
+      </div>
+    </div>
+  )
+}
+
+interface FacesProps {
+  item: ShelfItem
+  active: boolean
+  side: BoardSide | null
+  angle: number
+  /** The board's strip beside the spine; null in the middle of the shelf. */
+  shape: BoardShape | null
+}
+
+/**
+ * The book as a box, spine toward the viewer. A resting book shows the board that turns toward the viewer as a flat strip
+ * beside its spine; a pulled-out book swings out as a real box with both boards (the browser culls the one facing away).
+ * The cover board is the book's right-hand face and the back board its left-hand face, hence cover left of the middle.
+ */
+function Faces({ item, active, side, angle, shape }: FacesProps) {
   const { width, height, depth, book } = item
-  const left = (width - depth) / 2
-  const board = { left, width: depth, height, ["--shade" as string]: faceShade(angle) }
+  const full = { left: (width - depth) / 2, width: depth, height, ["--shade" as string]: faceShade(angle) }
   return (
     <div className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(${-depth / 2}px)` }}>
       <div className="cx-face" data-face="spine" style={{ inset: 0, transform: `translateZ(${depth / 2}px)` }}>
         <ShelfSpine book={book} width={width} height={height} />
+        {!active && side && shape && <Board book={book} side={side} shape={shape} angle={angle} />}
       </div>
       <div className="cx-face cx-top" style={{ left: 0, width, height: depth, top: (height - depth) / 2, transform: `rotateX(90deg) translateZ(${height / 2}px)` }} />
-      {(active || side === "cover") && (
-        <div className="cx-face cx-cover-face" data-face="cover" style={{ ...board, transform: `rotateY(90deg) translateZ(${width / 2}px)` }}>
-          <BookCover book={book} alt="" elevation="none" sizes="160px" className="aspect-auto size-full" />
-        </div>
-      )}
-      {(active || side === "back") && (
-        <div className="cx-face cx-back-face" data-face="back" style={{ ...board, transform: `rotateY(-90deg) translateZ(${width / 2}px)` }}>
-          <BackBoard book={book} />
-        </div>
+      {active && (
+        <>
+          <div className="cx-face cx-cover-face" data-face="cover" style={{ ...full, transform: `rotateY(90deg) translateZ(${width / 2}px)` }}>
+            <BookCover book={book} alt="" elevation="none" sizes="160px" className="aspect-auto size-full" />
+          </div>
+          <div className="cx-face cx-back-face" data-face="back" style={{ ...full, transform: `rotateY(-90deg) translateZ(${width / 2}px)` }}>
+            <BackBoard book={book} />
+          </div>
+        </>
       )}
     </div>
   )
@@ -85,6 +138,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
   const { book } = item
   const cloth = clothFor(book).base
   const { side, distance } = viewFace(item.x, item.width, rowWidth / 2)
+  const shape = side ? boardShape(distance, item.height, shownWidth(distance, item.depth, scaleForWidth(rowWidth)), side) : null
   return (
     <motion.div
       className="cx-book"
@@ -111,7 +165,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
         onBlur={() => handlers.onBlur(book.id)}
         onClick={(e) => handlers.onClick(item, e)}
         className="absolute inset-0 outline-none"
-        style={{ perspective: PERSPECTIVE, perspectiveOrigin: `${rowWidth / 2 - item.x}px ${-item.height * 0.5}px` }}
+        style={{ perspective: PERSPECTIVE, perspectiveOrigin: `${rowWidth / 2 - item.x}px ${EYE_Y * item.height}px` }}
       >
         <motion.span
           className="cx-box"
@@ -120,7 +174,7 @@ function ShelfBookView({ item, rowWidth, zIndex, shift, edge, active, selected, 
           transition={reduce ? INSTANT : spring.book}
           style={{ transformOrigin: item.lean ? "100% 100%" : "50% 100%", ["--cloth" as string]: cloth }}
         >
-          <Faces item={item} active={active} side={side} angle={viewAngle(distance)} />
+          <Faces item={item} active={active} side={side} angle={viewAngle(distance)} shape={shape} />
           {/* ring and badge share the box's transform: they lean, lift and swing out with the book */}
           <span className="cx-focus" data-selection-ring="" />
           {selecting && <SelectMark selected={selected} className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2" />}
