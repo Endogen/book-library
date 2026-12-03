@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { animationsIdle, nextFrames } from "./settle"
 
 /**
  * Frame-by-frame witness of "the page shakes when I hover a chart": while the mouse moves over a widget it samples, on
@@ -115,10 +116,13 @@ export async function stopSampler(page: Page): Promise<HoverReport> {
   return page.evaluate(() => (window as unknown as { __hover: { stop: () => HoverReport } }).__hover.stop())
 }
 
+/** Frames the sampler keeps watching after the pointer comes to rest: the tooltip's reaction (open, flip, clamp) plays out in the frames it records. */
+const REST_FRAMES = 15
+
 /** Moves the mouse across the widget: slowly along the middle, over every mark, then fast zig-zags like a nervous hand. */
 export async function sweep(page: Page, widget: Locator): Promise<number> {
   await widget.evaluate((el) => el.scrollIntoView({ block: "center" }))
-  await page.waitForTimeout(700) // enter animations (bars grow for ~0.6s) are not the subject here
+  await animationsIdle(page) // enter animations (bars grow, lines draw) are not the subject here
   const box = await widget.boundingBox()
   if (!box) return 0
   const marks = widget.locator("[data-mark]")
@@ -146,11 +150,11 @@ export async function sweep(page: Page, widget: Locator): Promise<number> {
       const b = await marks.nth(i).boundingBox()
       if (b) {
         await move(b.x + b.width - 2, b.y + b.height - 2, 4)
-        await page.waitForTimeout(250)
+        await nextFrames(page, REST_FRAMES)
       }
     }
   }
   await move(box.x - 20, box.y - 20, 4)
-  await page.waitForTimeout(250)
+  await nextFrames(page, REST_FRAMES)
   return moves
 }

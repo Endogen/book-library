@@ -9,8 +9,8 @@ export async function openSelect(page: Page, trigger: Locator) {
   await trigger.scrollIntoViewIfNeeded()
   await trigger.click()
   await expect(listbox(page)).toBeVisible()
-  // Let the zoom/fade-in finish so boxes are measured at rest, not mid-scale.
-  await page.locator("[data-slot=select-content]").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+  // Let the zoom/fade-in finish so boxes are measured at rest, not mid-scale. Only the open one: the list picked from a moment ago may still be fading out.
+  await page.locator("[data-slot=select-content][data-open]").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
   return listbox(page)
 }
 

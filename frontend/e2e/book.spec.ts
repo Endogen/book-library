@@ -5,17 +5,16 @@ const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("d
 const status = (page: Page) => page.getByTestId("reader-status")
 const READY = /^Page \d+ of \d+$/
 
-/** The page label once page turns have stopped changing it (turns animate, and the place is saved shortly after). */
-async function settledStatus(page: Page): Promise<string> {
-  let last = (await status(page).textContent()) ?? ""
-  let steady = 0
-  for (let i = 0; i < 20 && steady < 3; i++) {
-    await page.waitForTimeout(700)
-    const now = (await status(page).textContent()) ?? ""
-    steady = now === last ? steady + 1 : 0
-    last = now
-  }
-  return last
+/**
+ * One page turn: the label changes when the leaf has landed and the book moved to the neighbouring spread (keys are
+ * ignored while a leaf is still in flight, so the next press must wait for that). Returns the new label.
+ */
+async function turnPage(page: Page, key: "ArrowRight" | "ArrowLeft"): Promise<string> {
+  const previous = (await status(page).textContent()) ?? ""
+  await page.keyboard.press(key)
+  await expect(status(page)).not.toHaveText(previous)
+  await expect(status(page)).toHaveText(READY)
+  return (await status(page).textContent()) ?? ""
 }
 
 /** The reader plays a short opening animation; wait until the book has pages. */
@@ -149,18 +148,14 @@ test.describe("reader", () => {
     await openReader(page, "/books/b03/read?file=f03b")
     await page.keyboard.press("ArrowRight") // the first key press skips the opening animation
     const before = await status(page).textContent()
-    await page.keyboard.press("ArrowRight")
-    await expect(status(page)).not.toHaveText(before ?? "")
-    await page.keyboard.press("ArrowRight")
-    await page.keyboard.press("ArrowRight")
-    await expect(status(page)).toHaveText(READY)
-    const moved = await settledStatus(page)
+    await turnPage(page, "ArrowRight")
+    await turnPage(page, "ArrowRight")
+    const moved = await turnPage(page, "ArrowRight")
     expect(moved).not.toBe(before)
     await page.reload()
     await expect(status(page)).toHaveText(moved, { timeout: 20_000 })
     await page.keyboard.press("ArrowLeft") // skips the opening animation again
-    await page.keyboard.press("ArrowLeft")
-    await expect(status(page)).not.toHaveText(moved)
+    await turnPage(page, "ArrowLeft")
     expect(problems).toEqual([])
   })
 

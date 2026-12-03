@@ -1,5 +1,6 @@
 import { test, type Locator, type Page } from "@playwright/test"
 import { startSampler, stopSampler, sweep } from "../e2e/support/hover-sampler"
+import { restingBox } from "../e2e/support/settle"
 import { apiFor, createBook, expect, hydrated, LIVE, signIn, stamp } from "./support"
 
 /** The star rating editor and chart hovering against a REAL backend (64 demo books). */
@@ -8,9 +9,7 @@ const slider = (page: Page) => page.getByRole("slider", { name: "Rating" }).firs
 
 async function pointOn(s: Locator, n: number, side: number) {
   await s.scrollIntoViewIfNeeded()
-  await s.page().waitForTimeout(300)
-  const box = await s.locator("[data-star-slot]").nth(n - 1).boundingBox()
-  if (!box) throw new Error("no star")
+  const box = await restingBox(s.locator("[data-star-slot]").nth(n - 1))
   return { x: box.x + box.width * side, y: box.y + box.height / 2 }
 }
 

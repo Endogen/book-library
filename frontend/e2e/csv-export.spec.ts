@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import type { Page, Route } from "@playwright/test"
+import { nextFrames } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /** Server HTML is visible before React attaches; wait for the flag set by <Providers> before interacting. */
@@ -16,9 +17,15 @@ async function holdBookDetails(page: Page) {
   await page.route(/\/api\/v1\/books\/[^/?]+$/, (route) => void held.push(route))
   return {
     held: () => held.length,
+    /** Lets the held requests through and resolves once the server has answered every one of them. */
     release: async () => {
       const waiting = held.splice(0)
-      await Promise.all(waiting.map((route) => route.fallback()))
+      await Promise.all(
+        waiting.map(async (route) => {
+          await route.fallback()
+          await route.request().response()
+        }),
+      )
     },
   }
 }
@@ -59,7 +66,8 @@ test.describe("CSV export of a list that needs every book's record", () => {
 
     await details.release()
     await expect.poll(() => details.held()).toBe(0)
-    await page.waitForTimeout(300)
+    await nextFrames(page, 10) // every answer has reached the page and had its frames to (wrongly) finish the export
+    await expect(exportButton(page)).toBeEnabled()
     expect(downloads).toEqual([])
   })
 

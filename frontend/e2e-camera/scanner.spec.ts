@@ -21,11 +21,14 @@ test.describe("live barcode scanner with a fake camera", () => {
 
   test("batch mode keeps scanning and does not queue the same barcode twice in a row", async ({ page, mock }) => {
     mock.session.authed = true
+    await page.clock.install() // time still flows; it lets the test run the scanner's own clock forward below
     await page.goto("/add/barcode?mode=batch")
     await hydrated(page)
     const tray = page.getByTestId("batch-tray")
     await expect(tray.getByTestId("batch-item")).toHaveCount(1, { timeout: 30_000 })
-    await page.waitForTimeout(3000)
+    // The barcode stays in front of the camera. Run the scan loop's clock (a decode every 120ms, a 2.5s cooldown) past the
+    // cooldown: if the dedupe were broken, the same code would be queued again by now.
+    await page.clock.runFor(4000)
     await expect(tray.getByTestId("batch-item")).toHaveCount(1)
     await expect(page.getByTestId("scanner")).toHaveAttribute("data-status", "live")
   })

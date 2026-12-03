@@ -174,7 +174,15 @@ test.describe("themed select: layout and motion", () => {
         docHeight: document.documentElement.scrollHeight,
       }))
     // The page itself must be at rest first (the form eases its sections in), or the comparison would measure that.
-    await expect.poll(async () => JSON.stringify(await snapshot()) === JSON.stringify(await page.waitForTimeout(150).then(snapshot))).toBe(true)
+    let last = ""
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await snapshot())
+        const unchanged = now === last
+        last = now
+        return unchanged
+      })
+      .toBe(true)
     const before = await snapshot()
     const list = await openSelect(page, binding)
     const open = await snapshot()

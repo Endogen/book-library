@@ -38,7 +38,8 @@ test.describe("add by hand", () => {
     mock.session.authed = true
     await openAdd(page, "/add/manual")
     await page.getByRole("textbox", { name: /^Title/ }).fill("Half Written")
-    await page.waitForTimeout(900)
+    // The form autosaves on a debounce: reload only once the draft is in storage.
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("codex.draft.manual"))).toContain("Half Written")
     await page.reload()
     await expect(page.getByText(/unsaved draft of "Half Written"/)).toBeVisible()
     await page.getByRole("button", { name: "Restore draft" }).click()

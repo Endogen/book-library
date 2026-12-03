@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { startSampler, stopSampler, sweep, type HoverReport } from "./support/hover-sampler"
+import { animationsIdle } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /**
@@ -68,7 +69,7 @@ test.describe("analytics: hovering marks", () => {
     await hydrated(page)
     const bar = page.locator("[data-widget]:visible svg [data-mark]").first()
     await bar.scrollIntoViewIfNeeded()
-    await page.waitForTimeout(800)
+    await animationsIdle(page) // the bars grow in; hover the grown bar
     const box = await bar.boundingBox()
     if (!box) throw new Error("no bar")
     // The rightmost point of the bar: where the old tooltip was squeezed into a narrow column.

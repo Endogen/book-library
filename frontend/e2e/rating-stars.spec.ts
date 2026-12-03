@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { fullyOpaque, nextFrames, restingBox } from "./support/settle"
 import { expect, test } from "./support/test"
 
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
@@ -11,22 +12,12 @@ const valueOf = async (s: Locator) => Number(await s.getAttribute("aria-valuenow
 async function pointOn(s: Locator, n: number, side: number) {
   await s.scrollIntoViewIfNeeded()
   const star = s.locator("svg[data-star]").nth(n - 1)
-  // Wait until the box stops moving (entrance animations, a star still popping from the previous click).
-  let box = await star.boundingBox()
-  for (let i = 0; i < 40; i++) {
-    await s.page().waitForTimeout(50)
-    const next = await star.boundingBox()
-    if (box && next && Math.abs(next.x - box.x) < 0.05 && Math.abs(next.y - box.y) < 0.05 && Math.abs(next.width - box.width) < 0.05) {
-      box = next
-      break
-    }
-    box = next
-  }
-  if (!box) throw new Error(`star ${n} has no box`)
-  // The pointer is measured against the unscaled slot, so aim by the slot's width, not the (possibly scaled) svg.
+  // The pointer is measured against the unscaled slot, so aim by the slot's box, not the (possibly scaled) svg: a star still
+  // popping from the previous click does not move its slot, so only the hero's entrance animation has to be over.
   const slot = star.locator("xpath=ancestor::*[@data-star-slot]")
-  const slotBox = (await slot.boundingBox()) ?? box
-  return { x: slotBox.x + slotBox.width * side, y: slotBox.y + slotBox.height / 2 }
+  await fullyOpaque(star) // a delayed fade-in sits still before it moves
+  const box = await restingBox(slot)
+  return { x: box.x + box.width * side, y: box.y + box.height / 2 }
 }
 
 async function rate(page: Page, n: number, side: number) {
@@ -45,7 +36,7 @@ async function openOwnerBook(page: Page, mock: { session: { authed: boolean } },
 
 test.describe("rating stars: editing", () => {
   test("5.0 is reachable from 4.5 (right half of the fifth star), and from every other value", async ({ page, mock, problems }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(300_000) // ~50 clicks; on a throttled WebKit tablet a rendered frame can take 300ms, and every click waits for a few
     await openOwnerBook(page, mock)
     await rate(page, 5, 0.25)
     await expect.poll(() => valueOf(slider(page))).toBe(4.5)
@@ -154,17 +145,22 @@ test.describe("rating stars: hover preview", () => {
   test("hovering never moves or resizes anything around the stars", async ({ page, mock }) => {
     await openOwnerBook(page, mock)
     const s = slider(page)
-    await page.waitForTimeout(1200) // let the hero's entrance animation finish
     const root = page.locator("[data-rating-root]").first()
     const h1 = page.getByRole("heading", { level: 1 })
+    // The hero's entrance animation has finished: everything faded in, then nothing moved for a few frames.
+    await Promise.all([fullyOpaque(root), fullyOpaque(h1)])
+    await Promise.all([restingBox(root, 0.001), restingBox(h1, 0.001)])
     const snap = async () => ({ root: await root.boundingBox(), h1: await h1.boundingBox(), slider: await s.boundingBox() })
     const before = await snap()
     for (let n = 1; n <= 5; n++) {
       for (const side of [0.25, 0.75]) {
         const { x, y } = await pointOn(s, n, side)
         await page.mouse.move(x, y, { steps: 3 })
-        await page.waitForTimeout(60)
-        expect(await snap()).toEqual(before)
+        // The hover has taken effect: the preview shows the hovered value (none is shown when it equals the committed one).
+        await expect.poll(() => s.evaluate((el) => el.getAttribute("data-preview") ?? el.getAttribute("aria-valuenow"))).toBe(String(valueFor(n, side)))
+        await nextFrames(page, 3) // ...and had its frames to move something
+        const now = await snap()
+        for (const [name, was] of Object.entries(before)) for (const k of ["x", "y", "width", "height"] as const) expect(now[name as keyof typeof now]?.[k], `${name}.${k} while hovering star ${n} at ${side}`).toBeCloseTo(was![k], 1)
       }
     }
   })
@@ -187,7 +183,8 @@ test.describe("rating stars: hover preview", () => {
     await page.mouse.move(p.x, p.y, { steps: 3 })
     await expect(slider(page)).toHaveAttribute("data-preview", "4")
     await rate(page, 4, 0.75)
-    await page.waitForTimeout(150)
+    await expect(slider(page)).toHaveAttribute("aria-valuenow", "4") // committed: the glow would play now
+    await nextFrames(page, 4)
     await expect(page.locator("[data-rating-fx]")).toHaveCount(0)
   })
 })

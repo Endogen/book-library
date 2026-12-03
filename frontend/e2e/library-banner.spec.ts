@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { bigLibraryURL } from "./support/big-library"
+import { animationsIdle } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /** The featured banner stays in view, at the same size, while the library scrolls. It informs; it has no buttons. */
@@ -18,6 +19,13 @@ async function openLibrary(page: Page, layout: "grid" | "rails") {
   await expect(page.locator("[data-poster]").first()).toBeVisible()
 }
 
+/** Scrolls well down the page and waits until the scroll has landed and the banner's pinning has had its effect. */
+async function scrollDown(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 1500))
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(900)
+  await animationsIdle(page)
+}
+
 const box = (page: Page) =>
   page.getByRole("region", { name: "Featured book" }).evaluate((el) => {
     const r = el.getBoundingClientRect()
@@ -32,16 +40,13 @@ for (const layout of ["grid", "rails"] as const) {
       const atTop = await box(page)
       expect(atTop.height, "full banner at the top").toBeGreaterThan(120)
 
-      await page.evaluate(() => window.scrollTo(0, 1500))
-      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(900)
-      await page.waitForTimeout(600)
+      await scrollDown(page)
       const scrolled = await box(page)
       expect(Math.abs(scrolled.top - scrolled.headerBottom), "pinned right under the top bar").toBeLessThanOrEqual(2)
       expect(scrolled.height, "same height as at the top").toBeCloseTo(atTop.height, 0)
 
       await page.evaluate(() => window.scrollTo(0, 0))
-      await page.waitForTimeout(400)
-      expect((await box(page)).height).toBeCloseTo(atTop.height, 0)
+      await expect.poll(async () => (await box(page)).height, "back to the full banner at the top").toBeCloseTo(atTop.height, 0)
     })
 
     test("never covers the first row of content at the top", async ({ page }) => {
@@ -58,8 +63,7 @@ for (const layout of ["grid", "rails"] as const) {
       await openLibrary(page, layout)
       const banner = page.getByRole("region", { name: "Featured book" })
       await expect(banner.getByRole("button")).toHaveCount(0)
-      await page.evaluate(() => window.scrollTo(0, 1500))
-      await page.waitForTimeout(500)
+      await scrollDown(page)
       await expect(banner.getByRole("button")).toHaveCount(0)
     })
 

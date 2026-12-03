@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 import { bigLibraryURL } from "./support/big-library"
+import { animationsIdle, nextFrames, restingBox } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /**
@@ -22,7 +23,7 @@ async function openView(page: Page, view: "shelf" | "library") {
   await expect(page).toHaveURL(/sort=title/)
   await page.keyboard.press("Escape") // radio items keep the menu open
   await expect(page.getByRole("menu")).toBeHidden()
-  await expect(page.getByText(/^64 books/)).toBeVisible()
+  await expect(page.getByTestId("result-announcer")).toHaveText(/^64 books/) // the result count, announced for assistive tech
   await expect.poll(() => page.locator(target).count()).toBeGreaterThan(5)
   await page.mouse.move(2, 2)
 }
@@ -121,13 +122,27 @@ function shelfHalf(gaps: { d: number }[]): number {
   return Math.max(...gaps.map((g) => g.d))
 }
 
-/** Calls `measure` (in the page) every animation frame for `ms`, while `act` runs. */
-async function sampleFrames(page: Page, ms: number, act: () => Promise<void>, id: string, faceSelector: string) {
+/**
+ * Records the ring, the book face and the badge on every animation frame while `act` runs. With `ms` > 0 the sampling
+ * lasts at least that long AND continues until `act` has finished and the face has stopped moving, so the last frame is
+ * the end of the animation however slowly the machine renders it (`ms` 0 is a single frame). With `needActive` the
+ * animation only counts as started once the book's `data-active` flag is on (a hover whose pose has not begun yet is
+ * motionless too, and would otherwise look like an animation that has already ended).
+ */
+async function sampleFrames(page: Page, ms: number, act: () => Promise<void>, id: string, faceSelector: string, needActive = false) {
   const run = page.evaluate(
-    ([bookId, face, duration]) =>
+    ([bookId, face, duration, needActive]) =>
       new Promise<{ ring: Box | null; face: Box | null; mark: Box | null }[]>((resolve) => {
         const frames: { ring: Box | null; face: Box | null; mark: Box | null }[] = []
         const t0 = performance.now()
+        const w = window as unknown as { __sampleActed?: boolean; __sampleStarted?: boolean }
+        w.__sampleActed = false
+        w.__sampleStarted = false
+        let still = 0
+        const faceMoved = (all: { face: Box | null }[]) => {
+          const [a, b] = all.slice(-2).map((f) => f.face)
+          return !(a && b && ["x", "y", "w", "h"].every((k) => Math.abs(a[k as keyof Box] - b[k as keyof Box]) < 0.01))
+        }
         const r = (el: Element | null | undefined): Box | null => {
           if (!el) return null
           const b = el.getBoundingClientRect()
@@ -136,15 +151,30 @@ async function sampleFrames(page: Page, ms: number, act: () => Promise<void>, id
         const tick = () => {
           const book = document.querySelector(`[data-id="${bookId}"]`)!
           frames.push({ ring: r(book.querySelector("[data-selection-ring]")), face: r(book.querySelector(face as string)), mark: r(book.closest("li, .cx-book")!.querySelector("[data-selection-mark]")) })
-          if (performance.now() - t0 < (duration as number)) requestAnimationFrame(tick)
-          else resolve(frames)
+          still = faceMoved(frames) ? 0 : still + 1
+          const active = !needActive || book.closest("[data-active]")?.getAttribute("data-active") === "true"
+          const settled = w.__sampleActed && active && still >= 5
+          const elapsed = performance.now() - t0
+          const finished = duration === 0 || settled || elapsed > 20_000
+          if (elapsed >= (duration as number) && finished) resolve(frames)
+          else requestAnimationFrame(tick)
         }
         tick()
+        w.__sampleStarted = true // the first frame, the book at rest, is in
       }),
-    [id, faceSelector, ms] as const,
+    [id, faceSelector, ms, needActive] as const,
   )
+  // The first frame is the "before": the action must not start until it has been taken.
+  await page.waitForFunction(() => (window as unknown as { __sampleStarted?: boolean }).__sampleStarted === true)
   await act()
+  await page.evaluate(() => ((window as unknown as { __sampleActed: boolean }).__sampleActed = true))
   return run
+}
+
+/** The book has let go of its click-time pose. The pose is eased in JS, which `animationsIdle` cannot see, so its face is also watched until it stops moving. */
+async function poseAtRest(page: Page, book: Locator) {
+  await animationsIdle(page)
+  await restingBox(book.locator('.cx-front, [data-face="spine"]').first(), 0.01)
 }
 
 async function selectBook(page: Page, target: Locator) {
@@ -153,7 +183,7 @@ async function selectBook(page: Page, target: Locator) {
   await target.click({ force: true })
   await expect(target).toHaveAttribute("aria-pressed", "true")
   await page.mouse.move(2, 2)
-  await page.waitForTimeout(700) // let a click-time pose settle
+  await poseAtRest(page, target)
 }
 
 function expectSameBox(a: Box | null, b: Box | null, label: string) {
@@ -168,7 +198,7 @@ test.describe("selection outline follows the book", () => {
     const poster = page.locator("[data-poster]").nth(2)
     const id = (await poster.getAttribute("data-id"))!
     await selectBook(page, poster)
-    const frames = await sampleFrames(page, 500, async () => poster.hover(), id, ".cx-front")
+    const frames = await sampleFrames(page, 500, async () => poster.hover(), id, ".cx-front", !hasTouch)
     expect(frames.length).toBeGreaterThan(5)
     const rest = frames[0]
     frames.forEach((f, i) => expectSameBox(f.ring, f.face, `library frame ${i}`))
@@ -193,7 +223,7 @@ test.describe("selection outline follows the book", () => {
     const book = page.locator("[data-shelf-book]").nth(8)
     const id = (await book.getAttribute("data-id"))!
     await selectBook(page, book)
-    const frames = await sampleFrames(page, 500, async () => book.hover(), id, '[data-face="spine"]')
+    const frames = await sampleFrames(page, 500, async () => book.hover(), id, '[data-face="spine"]', true)
     expect(frames.length).toBeGreaterThan(5)
     frames.forEach((f, i) => expectSameBox(f.ring, f.face, `shelf frame ${i}`))
     const rest = frames[0]
@@ -222,7 +252,7 @@ test.describe("selection outline follows the book", () => {
     await book.click({ force: true })
     await expect(book).toHaveAttribute("aria-pressed", "true")
     await page.mouse.move(2, 2)
-    await page.waitForTimeout(700) // let a click-time pose settle
+    await poseAtRest(page, book)
     const [f] = await sampleFrames(page, 0, async () => {}, id, '[data-face="spine"]')
     expectSameBox(f.ring, f.face, "leaning book")
   })
@@ -319,7 +349,7 @@ test.describe("shelf: every resting book is drawn sanely", () => {
       // shelves are virtualised: walk down the page and look at everything that is mounted on the way
       for (let y = 0; y <= height; y += 350) {
         await page.evaluate((to) => window.scrollTo(0, to), y)
-        await page.waitForTimeout(150)
+        await nextFrames(page, 3) // the scroll event reaches the virtualiser, which renders the rows now in view
         const found = await page.evaluate(inspectShelf)
         found.seen.forEach((id) => seen.add(id))
         found.problems.forEach((p) => problems.add(p))
@@ -346,7 +376,8 @@ test.describe("library view: the badges travel with the cover", () => {
       })
     const before = await offset()
     await poster.hover({ position: { x: 20, y: 60 } })
-    await page.waitForTimeout(900)
+    await expect.poll(async () => before.frontTop - (await offset()).frontTop, "the cover starts to lift").toBeGreaterThan(2)
+    await animationsIdle(page)
     const after = await offset()
     expect(before.frontTop - after.frontTop, "the cover lifts").toBeGreaterThan(2)
     expect(before.frontTop - after.frontTop - (before.ribbonTop - after.ribbonTop), "the ribbon lifts by the same amount").toBeCloseTo(0, 0)

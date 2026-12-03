@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { bigLibraryURL } from "./support/big-library"
+import { nextFrames } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /**
@@ -49,15 +50,18 @@ async function throttle(page: Page, browserName: string) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
 }
 
-/** Down the page in big jumps, then sideways along every rail, then let it settle. */
+/**
+ * Down the page in big jumps, then sideways along every rail. The pace is a handful of rendered frames per jump (not a
+ * clock time, so a throttled CPU gets the same amount of rendering between jumps); the caller then polls until it settles.
+ */
 async function wander(page: Page) {
   for (let i = 0; i < 14; i++) {
     await page.evaluate((y) => window.scrollTo(0, y), i * 450)
-    await page.waitForTimeout(120)
+    await nextFrames(page, 6)
   }
   for (let i = 0; i < 6; i++) {
     await page.evaluate(() => document.querySelectorAll(".cx-rail-scroller").forEach((s) => (s.scrollLeft += 700)))
-    await page.waitForTimeout(80)
+    await nextFrames(page, 4)
   }
 }
 

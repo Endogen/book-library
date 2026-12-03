@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { headerDrift, opacityRebounds, startFrameProbe, stopFrameProbe } from "./support/frame-probe"
+import { animationsIdle } from "./support/settle"
 import { expect, test } from "./support/test"
 
 /**
@@ -13,7 +12,6 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640
-const settle = (page: Page, ms = 700) => page.waitForTimeout(ms)
 
 const bookButton = (page: Page) => page.getByRole("list", { name: "Books" }).getByRole("button").first()
 
@@ -38,7 +36,7 @@ test.describe("scrollbar does not move the layout", () => {
     for (const path of ["/", "/analytics", "/settings", "/settings?tab=data", "/add"]) {
       await page.goto(path)
       await hydrated(page)
-      await settle(page, 300)
+      await animationsIdle(page)
       const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)
       seen.push({ path, scrolls, box: await headerBox(page) })
     }
@@ -58,7 +56,7 @@ test.describe("scrollbar does not move the layout", () => {
     const boxes = []
     for (const height of [4000, 420, 4000]) {
       await page.setViewportSize({ width: vp.width, height })
-      await settle(page, 150)
+      await animationsIdle(page)
       const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)
       boxes.push({ scrolls, ...(await headerBox(page)) })
     }
@@ -76,16 +74,16 @@ test.describe("scrollbar does not move the layout", () => {
     await openPreview(page)
     await page.keyboard.press("Escape")
     await expect(page.getByRole("dialog")).toBeHidden()
-    await settle(page, 300)
+    await animationsIdle(page)
     const before = await headerBox(page)
     await startFrameProbe(page)
     await bookButton(page).click()
     await expect(page.getByRole("dialog")).toBeVisible()
-    await settle(page, 500)
+    await animationsIdle(page)
     const during = await headerBox(page)
     await page.keyboard.press("Escape")
     await expect(page.getByRole("dialog")).toBeHidden()
-    await settle(page, 400)
+    await animationsIdle(page)
     const frames = await stopFrameProbe(page)
     const after = await headerBox(page)
     expect(during).toEqual(before)
@@ -95,31 +93,85 @@ test.describe("scrollbar does not move the layout", () => {
 
   test("scroll lock leaves no padding or width hacks behind", async ({ page, mock }) => {
     void mock
+    const style = (selector: "body" | "html") => page.locator(selector).evaluate((el) => el.getAttribute("style") ?? "")
+    const locked = () => page.evaluate(() => [document.documentElement, document.body].some((el) => /hidden|clip/.test(getComputedStyle(el).overflowY)))
     await openPreview(page)
-    await settle(page, 300)
-    const locked = await page.evaluate(() => ({ body: document.body.getAttribute("style"), html: document.documentElement.getAttribute("style") }))
-    expect(locked.body ?? "").not.toMatch(/padding-right|width:\s*calc\(100vw/)
+    // Whichever of <html>/<body> is the viewport's scroller stops scrolling: only then is "no padding on the body" a statement about a locked page.
+    await expect.poll(locked, "the page is locked").toBe(true)
+    expect(await style("body")).not.toMatch(/padding-right|width:\s*calc\(100vw/)
     await page.keyboard.press("Escape")
     await expect(page.getByRole("dialog")).toBeHidden()
-    await settle(page, 300)
-    const after = await page.evaluate(() => ({ body: document.body.getAttribute("style"), html: document.documentElement.getAttribute("style") }))
-    expect(after.body ?? "").toBe("")
-    expect(after.html ?? "").not.toMatch(/overflow/)
+    await expect.poll(locked, "the lock is released").toBe(false)
+    expect(await style("html")).not.toMatch(/overflow/)
+    await expect.poll(() => style("body"), "nothing is left on the body").toBe("")
   })
 })
 
 test.describe("custom scrollbar", () => {
-  test("globals.css styles WebKit/Blink scrollbars AND offers the standard properties for Firefox", () => {
-    const css = readFileSync(join(__dirname, "../src/app/globals.css"), "utf8")
-    const has = (re: RegExp, what: string) => expect(re.test(css), what).toBe(true)
-    has(/scrollbar-gutter:\s*stable/, "html reserves the scrollbar gutter")
-    has(/::-webkit-scrollbar-thumb/, "Blink/WebKit thumb is styled")
-    has(/scrollbar-color:/, "standard scrollbar-color (Firefox)")
-    has(/scrollbar-width:\s*(auto|thin)/, "standard scrollbar-width (Firefox)")
-    // Not round: no radius anywhere in the scrollbar rules.
-    const rules = css.match(/::-webkit-scrollbar[^{]*\{[^}]*\}/g) ?? []
-    expect(rules.length, "number of ::-webkit-scrollbar rules").toBeGreaterThan(2)
-    expect(rules.filter((r) => /border-radius/.test(r)), "scrollbar rules with a radius").toEqual([])
+  const rootStyle = (page: Page, pseudo?: string) =>
+    page.evaluate((p) => {
+      const cs = getComputedStyle(document.documentElement, p ?? null)
+      return { gutter: cs.scrollbarGutter, color: cs.scrollbarColor, width: cs.scrollbarWidth, size: cs.width, radius: cs.borderRadius, display: cs.display }
+    }, pseudo)
+
+  test("the page reserves the scrollbar gutter, so the bar never shifts anything", async ({ page, mock }) => {
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    expect((await rootStyle(page)).gutter).toBe("stable")
+  })
+
+  test("Blink and WebKit draw the square ::-webkit-scrollbar bar; nothing shadows it with the standard properties", async ({ page, mock, browserName, isMobile }) => {
+    test.skip(isMobile || browserName !== "chromium", "overlay scrollbars on touch devices; the pseudo-elements only exist on a classic Blink bar")
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    // Chromium 121+ ignores every ::-webkit-scrollbar rule on an element that sets scrollbar-color or scrollbar-width.
+    for (const el of ["html", "body"]) {
+      const standard = await page.locator(el).evaluate((n) => ({ color: getComputedStyle(n).scrollbarColor, width: getComputedStyle(n).scrollbarWidth }))
+      expect(standard, `${el} must leave the standard scrollbar properties on auto`).toEqual({ color: "auto", width: "auto" })
+    }
+    expect((await rootStyle(page, "::-webkit-scrollbar")).size, "styled bar thickness").toBe("12px")
+    expect((await rootStyle(page, "::-webkit-scrollbar-track")).radius, "track corners").toBe("0px")
+    expect((await rootStyle(page, "::-webkit-scrollbar-thumb")).radius, "thumb corners").toBe("0px")
+    expect((await rootStyle(page, "::-webkit-scrollbar-button")).display, "arrow buttons").toBe("none")
+  })
+
+  test("touch devices keep their native overlay bar and only get the brass colour", async ({ page, mock, browserName, hasTouch }) => {
+    test.skip(!hasTouch || browserName !== "chromium", "Chromium on a coarse pointer; WebKit has no scrollbar-color")
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    const style = await rootStyle(page)
+    expect(style.color, "scrollbar-color is set").not.toBe("auto")
+    expect(style.width, "no hidden or thinned bar").toBe("auto")
+  })
+
+  test("the standard properties are offered where ::-webkit-scrollbar does not exist (Firefox), as the browser parsed them", async ({ page, mock, browserName }) => {
+    test.skip(browserName !== "chromium", "the block is only guaranteed to survive in Blink's CSSOM; the Blink run is the proof")
+    void mock
+    await page.goto("/")
+    await hydrated(page)
+    // Firefox cannot be driven here, but its branch is a `@supports not selector(::-webkit-scrollbar)` block: read it back from the live stylesheets.
+    const fallback = await page.evaluate(() => {
+      const found: string[] = []
+      const walk = (rules: CSSRuleList) => {
+        for (const rule of rules) {
+          if (rule instanceof CSSSupportsRule && /not\s*selector\(\s*::-webkit-scrollbar\s*\)/.test(rule.conditionText)) found.push(...[...rule.cssRules].map((r) => r.cssText))
+          else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules)
+        }
+      }
+      for (const sheet of document.styleSheets) {
+        try {
+          walk(sheet.cssRules)
+        } catch {
+          // a cross-origin sheet (fonts): not ours
+        }
+      }
+      return found.join(" ")
+    })
+    expect(fallback).toMatch(/scrollbar-color:/)
+    expect(fallback).toMatch(/scrollbar-width:\s*(auto|thin)/)
   })
 
   for (const theme of ["light", "dark"] as const) {
@@ -129,7 +181,7 @@ test.describe("custom scrollbar", () => {
       await page.goto("/")
       await hydrated(page)
       await page.evaluate((t) => document.documentElement.classList.toggle("dark", t === "dark"), theme)
-      await settle(page, 200)
+      await animationsIdle(page)
       const probe = await page.evaluate(() => ({
         w: window.innerWidth - document.documentElement.clientWidth,
         h: window.innerHeight,
@@ -287,22 +339,23 @@ test.describe("popups open and close without flicker", () => {
       mock.session.authed = s.signedIn ?? false
       // Warm run: compiles the route's chunks (dev server) so the sampled window is the interaction itself.
       await s.prepare(page)
+      const resting = page.url()
       await s.open(page)
-      await settle(page, 300)
+      await animationsIdle(page)
       await s.close(page)
       await s.gone(page)
-      await settle(page, 400) // the host's own URL update (router.back) lands just after the exit finishes
+      await expect(page, "the host's own URL update (router.back) lands just after the exit finishes").toHaveURL(resting)
 
       await s.prepare(page)
       await startFrameProbe(page)
       await s.open(page)
-      await settle(page, 700)
+      await animationsIdle(page)
       const opening = await stopFrameProbe(page)
 
       await startFrameProbe(page)
       await s.close(page)
       await s.gone(page)
-      await settle(page, 400)
+      await animationsIdle(page)
       const closing = await stopFrameProbe(page)
 
       expect(closing.some((f) => Object.keys(f.closing).length > 0), "an exit animation was visible (not cut off in one frame)").toBe(true)
