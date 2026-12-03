@@ -16,3 +16,9 @@
     --hero-h: 13rem;
   }
 }
+/* Wide screens add the ledger and the chips, which need the extra height. */
+@media (min-width: 1024px) {
+  .cx-hero {
+    --hero-h: 15rem;
+  }
+}

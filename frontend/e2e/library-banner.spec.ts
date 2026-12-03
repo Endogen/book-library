@@ -63,6 +63,39 @@ for (const layout of ["grid", "rails"] as const) {
       await expect(banner.getByRole("button")).toHaveCount(0)
     })
 
+    test("shows the book's details, and keeps all of them inside the fixed banner", async ({ page }) => {
+      await openLibrary(page, layout)
+      const banner = page.getByRole("region", { name: "Featured book" })
+      const wide = (page.viewportSize()?.width ?? 0) >= 1024
+      // Wide screens get the ledger, narrower ones a single meta line; hover posters until some book has facts to show.
+      const facts = banner.getByTestId(wide ? "hero-ledger" : "hero-meta")
+      await expect
+        .poll(
+          async () => {
+            for (let i = 0; i < 12; i++) {
+              await page.locator("[data-poster]").nth(i).hover()
+              if (await facts.waitFor({ state: "visible", timeout: 500 }).then(() => true, () => false)) return true
+            }
+            return false
+          },
+          { timeout: 30_000 },
+        )
+        .toBe(true)
+      const wrong = await page.evaluate(() => {
+        const root = document.querySelector('section[aria-label="Featured book"]')!
+        const frame = root.getBoundingClientRect()
+        const bad: string[] = []
+        for (const el of root.querySelectorAll<HTMLElement>("h2, dl, dd, ul, p")) {
+          const r = el.getBoundingClientRect()
+          if (r.width === 0) continue
+          if (r.bottom > frame.bottom + 1 || r.right > frame.right + 1) bad.push(`${el.tagName}:${el.textContent?.slice(0, 30)}`)
+        }
+        return bad
+      })
+      expect(wrong, "everything fits inside the banner").toEqual([])
+      await expect(banner.getByRole("button")).toHaveCount(0)
+    })
+
     test("tells a sentence about the book under the pointer (for books that have a description)", async ({ page }) => {
       await openLibrary(page, layout)
       const blurb = page.getByRole("region", { name: "Featured book" }).getByTestId("hero-blurb")
