@@ -430,3 +430,23 @@ Short entry per work unit: what, why, how proven. Newest last.
   241.3 x 160 x 32.5 mm over HTTP, read it back, exported it, imported the `.codex` into the second database and got the same numbers; a negative height is a 422. Screenshots reviewed:
   shelf at 1440 light/dark and 390, edit form (Dimensions open, inches), detail page.
 - **Not verified**: real provider responses (parsers are tested on recorded-shaped strings only); real touch hardware.
+
+### One themed Select instead of the browser's dropdown
+- **What**: the owner saw the OS/browser list (light-blue highlight) on the analytics "Compare: as designed" picker. Every `<select>` in the app (15 call sites, some rendered several times: analytics Compare, query builder, rule builder and Save to dashboard;
+  the book form's Binding, Rarity, Condition and Reading status; Settings currency and locale; the CSV import's file format) is now `ui/select.tsx`, the base-ui Select restyled to the "..." menu language: hairline popover
+  hanging below the trigger (never over it), same item typography and open/close motion (so reduced motion works through the global rule), brass check on the current item, rows and triggers 44px under `touch:`, popover at least as wide
+  as the trigger and 20rem tall before it scrolls. `<Select options value onValueChange>` keeps `<select>` semantics (string value, the empty string is a value, groups, disabled options, `invalid`, `name` for plain form posts);
+  the book form uses it through a react-hook-form `Controller`. `ui/native-select.tsx` is deleted: one component, no second one. `isTypingTarget` moved to `lib/typing-target.ts` (also used by the header search) and now treats a Select's
+  trigger and open list as typing targets, so the 1/2/3 view keys and "/" never fire while you type-ahead in a list.
+- **Why**: a native list cannot be themed (colours, motion, check mark) and looked foreign next to every other menu; one shared component keeps it from drifting again.
+- **Deviation**: native pickers that are not selects stay: `<input type="date">` (range picker, "Bought on") and the `<datalist>` value suggestions in the rule builder are drawn by the browser; replacing them means a date picker and a combobox, a separate unit.
+- **Proof**: `ui/select.test.tsx` (role/name, check on the selected option only, picks incl. the empty value, disabled options, Arrow/Home/End/Enter/Esc/typeahead, groups, placeholder, disabled/invalid/hidden input),
+  `typing-target.test.ts`, `library-form.test.ts`, the import panel test through `src/test/select.ts`; `e2e/selects.spec.ts` on desktop/tablet/mobile (Compare picker listbox, theme, keyboard, URL; Esc inside the Save dialog closes only the list and
+  returns focus; edit-form PATCH; settings dirty state; no scroll jump, gutter change, width change or layout shift when opening and closing; light/dark; reduced motion; 44px on touch). Screenshots reviewed: Compare picker, edit form, Settings, light and dark, 1280 and 390.
+- **Not verified**: real iOS Safari/Android pickers (emulated touch only); screen readers.
+
+### Hydration warning: investigated, left alone
+- **What**: the dev server sometimes prints "A tree hydrated but some attributes of the server rendered HTML didn't match". The only attributes involved are `aria-hidden`, `inert` and `data-base-ui-inert`.
+- **Cause**: a modal (command palette, preview, sign-in) marks everything behind it inert. If it opens before React has hydrated the Suspense boundaries that stream in after the first commit, React finds attributes it did not render.
+- **Reproduced** only in `next dev` with 6x CPU throttling and Ctrl+K pressed the moment `data-hydrated` is set (32 reports in 4 runs); never with a shared `?book=` link on its own. Attribute mismatches are logged in development only, and the attributes are the correct ones, so the production site is not affected.
+- **Deviation**: delaying modals until the browser is idle only reduced the reports (React hydrates those boundaries at idle priority too); a reliable gate would read React's internal fibre keys. Reverted instead of shipping that.
