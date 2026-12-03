@@ -14,12 +14,16 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // Browsers ignore this over plain http (localhost); behind a TLS proxy it pins the site to https.
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   // Camera is needed for barcode scanning / cover photos; everything else stays off.
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
 ]
 
 /** What only a running server can do: proxy the backend, redirect legacy URLs, set response headers. */
 const serverOnly: NextConfig = {
+  // The container image (frontend/Dockerfile) runs the self-contained server; `npm start` keeps using the normal build.
+  ...(process.env.NEXT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },

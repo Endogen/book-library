@@ -33,17 +33,19 @@ services:
       # X-Forwarded-For and dodge the login throttle. Publish the web app / reverse proxy instead.
       - "127.0.0.1:8000:8000"
 
-  # frontend:   # not shipped yet: the Next.js app has no Dockerfile (see README, "Run it on a server").
-  #             # next.config.ts reads BOOKLIB_BACKEND_URL at BUILD time for its /api and /mcp rewrites,
-  #             # so it must be a build arg, not only a runtime variable.
-  #   build: ./frontend
-  #   restart: unless-stopped
-  #   depends_on:
-  #     - backend
-  #   environment:
-  #     BOOKLIB_BACKEND_URL: http://backend:8000
-  #   ports:
-  #     - "3000:3000"
+  # The web app. next.config.ts fixes the /api and /mcp rewrites when the app is BUILT, so the backend's
+  # address is a build arg (the service name below is what the other containers see).
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BOOKLIB_BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # Put a reverse proxy with HTTPS in front of this (the camera scanner needs HTTPS or localhost).
+      - "3000:3000"
 
 volumes:
   codex-db:

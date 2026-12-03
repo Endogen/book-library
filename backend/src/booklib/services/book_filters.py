@@ -1,6 +1,6 @@
 """Turns ``BookFilters`` / ``BookListQuery`` into SQLAlchemy clauses.
 
-Reused by the list endpoint and (via ``build_conditions``) by analytics/stats.
+Reused by the list endpoint and (via ``build_conditions``) by the analytics drill-down.
 """
 
 from collections.abc import Callable

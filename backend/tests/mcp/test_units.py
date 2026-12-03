@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from booklib.errors import ConflictError, NotFoundError, ValidationFailed
+from booklib.mcp.caller import ANONYMOUS, LOCAL, caller_of
 from booklib.mcp.errors import from_app_error
 from booklib.mcp.ratelimit import RateLimiter
 from booklib.mcp.reading import reading_dates
@@ -102,3 +103,13 @@ def test_service_errors_get_a_next_step_and_the_existing_book_id() -> None:
         ConflictError("Barcode exists", code="barcode_exists", details={"book_id": "abc"})
     )
     assert "abc" in str(clash) and "get_book" in str(clash)
+
+
+def test_a_message_without_an_http_request_is_anonymous_unless_the_transport_says_otherwise() -> (
+    None
+):
+    """Fail closed: only the stdio entry point may vouch for a request-less caller."""
+    assert caller_of(None) is ANONYMOUS
+    assert caller_of(None, fallback=LOCAL) is LOCAL
+    assert not caller_of(None).may_write
+    assert not caller_of(None).is_owner

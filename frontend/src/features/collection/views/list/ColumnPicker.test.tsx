@@ -1,12 +1,13 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
+import { BOOK_COLUMNS, offeredColumns } from "@/lib/book-columns"
 import { ColumnPicker } from "./ColumnPicker"
 
-async function open(columns: string[], cards = false) {
+async function open(columns: string[], cards = false, offered = BOOK_COLUMNS) {
   const dispatch = vi.fn()
   const user = userEvent.setup()
-  render(<ColumnPicker columns={columns} dispatch={dispatch} cards={cards} />)
+  render(<ColumnPicker columns={columns} offered={offered} dispatch={dispatch} cards={cards} />)
   await user.click(screen.getByRole("button", { name: /Columns/ }))
   return { dispatch, user }
 }
@@ -19,6 +20,12 @@ describe("ColumnPicker", () => {
     expect(shown.textContent).toMatch(/Title.*Authors/)
     expect(screen.getByRole("checkbox", { name: "Show Publisher" })).toBeInTheDocument()
     expect(screen.queryByRole("checkbox", { name: "Show Title" })).not.toBeInTheDocument()
+  })
+
+  it("offers a visitor none of the owner's private columns", async () => {
+    await open(["title"], false, offeredColumns(false))
+    expect(screen.getByRole("checkbox", { name: "Show Condition" })).toBeInTheDocument()
+    for (const name of ["Paid", "Bought at", "Lent to", "Notes", "Digital copy"]) expect(screen.queryByRole("checkbox", { name: `Show ${name}` })).not.toBeInTheDocument()
   })
 
   it("dispatches show, hide and move", async () => {

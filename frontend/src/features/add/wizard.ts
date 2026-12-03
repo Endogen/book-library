@@ -88,8 +88,9 @@ export const CAPTURE_ROUTE: PhotoRoute = { step: "capture", title: "", author: "
 const PHOTO_STEPS: readonly PhotoStep[] = ["capture", "read", "match", "review", "done"]
 
 /**
- * `read` and `review` depend on an in-memory photo, so a reload there is sent back to `capture` by the flow.
- * `match` and `review` need a title; `done` needs a book id.
+ * `read` depends on the in-memory photo, so a reload there is sent back to `capture` by the flow. `review` does not need it:
+ * its form is filled from the title and author in the URL (the photo and the provider's picture are extras, and "enter by hand"
+ * arrives here without any photo), so a reload keeps the form. `match` and `review` need a title; `done` needs a book id.
  */
 export function parsePhotoRoute(params: Params): PhotoRoute {
   const raw = params.get("step")

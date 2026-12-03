@@ -10,7 +10,7 @@ its password.
 - 36 books (the 12 hand-written fixture books plus generated ones, with generated covers), the three views, filters,
   search, the analytics dashboards, the reader (sample EPUB/PDF/TXT/MD), the add wizard (the fixture providers answer
   for the codes in `fixtures/lookup.ts`), settings.
-- **Browsing** needs no account. To edit, sign in as the owner with the demo password, which the banner shows
+- **Browsing** needs no account, but a visitor sees no private details (prices paid, notes, loans, shelf, digital copies), exactly like on a real site. To see those and to edit, sign in as the owner with the demo password, which the banner shows
   (`DEMO_PASSWORD` in `frontend/src/demo/config.ts`; it protects nothing, change it to any word).
 - Changes stay **in that tab**: they survive reloads and page navigations, a new tab starts fresh, **Start over** in the
   banner (or closing the tab) forgets them. Nothing is sent anywhere.

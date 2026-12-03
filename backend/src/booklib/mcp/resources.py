@@ -6,10 +6,12 @@ from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from booklib.errors import AppError
 from booklib.mcp import overview, present, providers_view
 from booklib.mcp.args import parse_book_id
+from booklib.mcp.context import Context, viewer_for
 from booklib.mcp.errors import from_app_error
 from booklib.mcp.reply import compact_json
 from booklib.mcp.runtime import McpRuntime
 from booklib.services import books
+from booklib.services.viewer import VISITOR
 
 JSON = "application/json"
 
@@ -20,20 +22,23 @@ class Resources:
     def __init__(self, rt: McpRuntime) -> None:
         self._rt = rt
 
+    # Static resources cannot see who is asking (the SDK injects the context only into URI
+    # templates), so they always serve the public view; the tools give the owner the rest.
+
     async def summary(self) -> str:
-        return compact_json(await overview.collection_overview(self._rt))
+        return compact_json(await overview.collection_overview(self._rt, VISITOR))
 
     async def catalog(self) -> str:
-        return compact_json(overview.catalog_view())
+        return compact_json(overview.catalog_view(VISITOR))
 
     async def providers(self) -> str:
         return compact_json(await providers_view.provider_views(self._rt))
 
-    async def book(self, id: str) -> str:
+    async def book(self, id: str, ctx: Context) -> str:
         try:
             book_id = parse_book_id(id)
             async with self._rt.session() as session:
-                detail = await books.get_book_detail(session, book_id)
+                detail = await books.get_book_detail(session, book_id, viewer_for(ctx))
         except (AppError, ToolError) as error:
             friendly = from_app_error(error) if isinstance(error, AppError) else error
             raise ResourceNotFoundError(str(friendly)) from error
@@ -46,7 +51,8 @@ def register(server: MCPServer, rt: McpRuntime) -> None:
         "codex://collection/summary",
         name="collection_summary",
         title="Collection summary",
-        description="Totals, reading state, top authors/categories/tags and data-quality score",
+        description="Totals, reading state, top authors/categories/tags and data-quality score "
+        "(the public view: the collection_overview tool adds the owner's spend figures)",
         mime_type=JSON,
     )(resources.summary)
     server.resource(

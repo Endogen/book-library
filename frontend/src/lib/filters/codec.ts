@@ -226,6 +226,18 @@ export function removeChip(filters: BookFilters, chip: FilterChip): BookFilters 
   return next
 }
 
+/** The backend answers a visitor who filters or sorts by these with 403 `owner_only` (the result would reveal what is hidden). */
+const OWNER_ONLY_FILTERS = ["has_file", "price_min", "price_max"] as const
+const OWNER_ONLY_SORT = /^-?price$/
+
+/** The filters as a visitor may use them. */
+export function forVisitor(filters: BookFilters): BookFilters {
+  const next = { ...filters }
+  for (const key of OWNER_ONLY_FILTERS) delete next[key]
+  if (next.sort && OWNER_ONLY_SORT.test(next.sort)) delete next.sort
+  return next
+}
+
 export const SORT_OPTIONS: { value: Sort; label: string }[] = [
   { value: "-added", label: "Recently added" },
   { value: "added", label: "Oldest added" },
@@ -241,3 +253,7 @@ export const SORT_OPTIONS: { value: Sort; label: string }[] = [
   { value: "-price", label: "Most valuable" },
   { value: "-rarity", label: "Rarest" },
 ]
+
+export function sortOptionsFor(authenticated: boolean): typeof SORT_OPTIONS {
+  return authenticated ? SORT_OPTIONS : SORT_OPTIONS.filter((o) => !OWNER_ONLY_SORT.test(o.value))
+}

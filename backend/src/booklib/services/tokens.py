@@ -41,6 +41,12 @@ async def revoke_token(session: AsyncSession, token_id: uuid.UUID) -> None:
     await session.commit()
 
 
+async def is_live(session: AsyncSession, token_id: uuid.UUID) -> bool:
+    """True while the token exists and has not been revoked."""
+    statement = select(ApiToken.id).where(ApiToken.id == token_id, ApiToken.revoked_at.is_(None))
+    return await session.scalar(statement) is not None
+
+
 async def authenticate_token(session: AsyncSession, plaintext: str) -> uuid.UUID | None:
     """Return the token id when ``plaintext`` is a live token (and stamp ``last_used_at``)."""
     row = await session.execute(

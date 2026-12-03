@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.mcp.runtime import McpRuntime
 from booklib.schemas.analytics import AnalyticsQuery, CatalogResponse, SortSpec
-from booklib.schemas.book_filters import BookFilters
 from booklib.services import site_settings
-from booklib.services.analytics import describe, health, legacy
+from booklib.services.analytics import describe, engine, health
+from booklib.services.viewer import Viewer
 
 TOP_N = 5
 RANKINGS = {
@@ -17,6 +17,22 @@ RANKINGS = {
     "top_categories": ("category", TOP_N),
     "top_tags": ("tag", TOP_N),
     "languages": ("language", TOP_N),
+}
+# overview field -> analytics measure. The second group is the owner's private data.
+PUBLIC_TOTALS = {
+    "total_books": "books",
+    "total_pages": "pages",
+    "distinct_authors": "authors_distinct",
+    "series": "series_distinct",
+    "read": "books_read",
+    "unread": "unread_books",
+    "average_rating": "avg_rating",
+    "live_value": "live_value",
+}
+OWNER_TOTALS = {
+    "money_spent": "spent",
+    "value_change": "value_delta",
+    "books_with_digital_copies": "files",
 }
 NEXT_STEPS = [
     "search_books: list or filter books (query, author, tag, read_status ...)",
@@ -40,29 +56,31 @@ async def _ranking(
     return {str(row[dimension]): int(row["books"]) for row in known}
 
 
-async def collection_overview(rt: McpRuntime) -> dict[str, Any]:
-    """Totals, reading state, top authors / categories / tags and the data-quality score."""
+async def _totals(session: AsyncSession, viewer: Viewer) -> dict[str, Any]:
+    fields = {**PUBLIC_TOTALS, **(OWNER_TOTALS if viewer.is_owner else {})}
+    query = AnalyticsQuery(measures=list(fields.values()))
+    totals = (await engine.run_query(session, query)).totals
+    # a book count of nothing is 0; only the average rating has no sensible zero
+    return {
+        name: totals[key] if key == "avg_rating" else totals[key] or 0
+        for name, key in fields.items()
+    }
+
+
+async def collection_overview(rt: McpRuntime, viewer: Viewer) -> dict[str, Any]:
+    """Totals, reading state, top authors / categories / tags and the data-quality score.
+    Money spent, value change and digital copies are the owner's: visitors do not get them."""
     async with rt.session() as session:
-        stats = await legacy.overview(session, BookFilters())
+        totals = await _totals(session, viewer)
         currency = (await site_settings.get_site_settings(session)).currency
         rankings = {
             name: await _ranking(rt, session, dimension, limit)
             for name, (dimension, limit) in RANKINGS.items()
         }
-        score = (await health.report(session)).score
+        score = (await health.report(session, viewer)).score
     return {
-        "total_books": stats.total_books,
-        "total_pages": stats.total_pages,
-        "distinct_authors": stats.authors,
-        "series": stats.series,
-        "read": stats.read_books,
-        "unread": stats.unread_books,
-        "average_rating": stats.avg_rating,
-        "money_spent": stats.spent,
-        "live_value": stats.live_value,
-        "value_change": stats.value_delta,
+        **totals,
         "currency": currency,
-        "books_with_digital_copies": stats.files,
         "data_quality_score": score,
         **rankings,
         "next": NEXT_STEPS,
@@ -98,13 +116,18 @@ def _operators(catalog: CatalogResponse) -> dict[str, list[str]]:
     return {item.value_kind: item.filter_ops for item in [*catalog.dimensions, *catalog.fields]}
 
 
-def catalog_view(section: str = "all") -> dict[str, Any]:
-    """The analytics catalogue, compact (``section``: measures | dimensions | fields | all)."""
+def catalog_view(viewer: Viewer, section: str = "all") -> dict[str, Any]:
+    """The analytics catalogue, compact (``section``: measures | dimensions | fields | all).
+    Visitors do not get the owner-only entries (they could not use them anyway)."""
     catalog = describe.build_catalog()
+
+    def shown(entries: list[Any]) -> list[Any]:
+        return [e for e in entries if viewer.is_owner or not e.owner_only]
+
     parts: dict[str, Any] = {
-        "measures": [_measure(m) for m in catalog.measures],
-        "dimensions": [_dimension(d) for d in catalog.dimensions],
-        "fields": [_field(f) for f in catalog.fields],
+        "measures": [_measure(m) for m in shown(catalog.measures)],
+        "dimensions": [_dimension(d) for d in shown(catalog.dimensions)],
+        "fields": [_field(f) for f in shown(catalog.fields)],
     }
     if section != "all":
         return {section: parts[section]}

@@ -1,0 +1,9 @@
+node_modules
+.next
+.next-*
+.git
+test-results*
+playwright-report
+e2e*
+.env*
+tsconfig.tsbuildinfo

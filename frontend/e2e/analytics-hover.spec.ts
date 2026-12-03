@@ -26,7 +26,7 @@ test.describe("analytics: hovering marks", () => {
 
   for (const dashboard of DASHBOARDS) {
     test(`/analytics/${dashboard}: sweeping every widget causes no scrollbar toggles, resizes or layout shifts`, async ({ page, mock }) => {
-      void mock
+      mock.session.authed = true // the owner: every chart is drawn (a visitor gets notes where the data is private)
       await page.goto(`/analytics/${dashboard}`)
       await hydrated(page)
       await expect(page.locator("[data-widget]:visible").first()).toBeVisible()

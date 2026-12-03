@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { BookPreview, PreviewModal } from "@/features/book/book-preview"
 import { useAuth, useBooks } from "@/lib/api/hooks"
 import type { BookPage, BookSummary } from "@/lib/api/schemas"
-import { countActive, emptyFilters, serializeFilters, type BookFilters } from "@/lib/filters/codec"
+import { countActive, emptyFilters, forVisitor, serializeFilters, type BookFilters } from "@/lib/filters/codec"
 import { useMotionPreset } from "@/lib/motion"
 import { BulkBar } from "./bulk-bar"
 import { CollectionToolbar } from "./collection-toolbar"
@@ -107,7 +107,10 @@ interface CollectionPageProps {
 }
 
 function CollectionBody({ initialFilters, initialPage, defaultView }: CollectionPageProps) {
-  const { filters, setFilters } = useCollectionFilters()
+  const { authenticated } = useAuth()
+  const { filters: requested, setFilters } = useCollectionFilters()
+  // A visitor's link may carry filters only the owner can use; the backend refuses those, so they are left out here.
+  const filters = useMemo(() => (authenticated ? requested : forVisitor(requested)), [authenticated, requested])
   const { view, setView } = useView(defaultView)
   const sidebar = useFilterSidebar()
   useViewShortcuts(setView)

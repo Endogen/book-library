@@ -10,9 +10,10 @@ from booklib.schemas.analytics import AnalyticsQuery, BooksPage, BooksQuery
 from booklib.schemas.book import BookSummary
 from booklib.schemas.book_filters import BookListQuery
 from booklib.services import book_filters
-from booklib.services.analytics import filters, plan
+from booklib.services.analytics import filters, plan, privacy
 from booklib.services.analytics.engine import apply_budget
 from booklib.services.analytics.validation import validate_query
+from booklib.services.viewer import Viewer, redact_book
 
 
 def _as_query(body: BooksQuery) -> AnalyticsQuery:
@@ -25,8 +26,9 @@ def _as_query(body: BooksQuery) -> AnalyticsQuery:
 
 
 async def list_books(
-    session: AsyncSession, body: BooksQuery, *, today: date | None = None
+    session: AsyncSession, body: BooksQuery, viewer: Viewer, *, today: date | None = None
 ) -> BooksPage:
+    privacy.guard_drilldown(body, viewer)
     query = _as_query(body)
     validate_query(query)
     await apply_budget(session)
@@ -46,5 +48,5 @@ async def list_books(
     for book, has_file in (await session.execute(statement)).all():
         summary = BookSummary.model_validate(book)
         summary.has_file = has_file
-        items.append(summary)
+        items.append(redact_book(summary, viewer))
     return BooksPage(items=items, total=total or 0, limit=body.limit, offset=body.offset)

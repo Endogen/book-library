@@ -21,6 +21,7 @@ from booklib.schemas.lookup import (
     TextLookup,
 )
 from booklib.services import books, candidate_import, live_prices, lookup, provider_check
+from booklib.services.viewer import OWNER
 
 router = APIRouter(tags=["lookup"])
 
@@ -74,7 +75,7 @@ async def import_candidate(
     book = await candidate_import.import_candidate(
         session, fetcher, body.candidate, body.extra, settings.max_upload_bytes
     )
-    return await books.book_detail(session, book)
+    return await books.book_detail(session, book, OWNER)
 
 
 @router.post("/providers/{key}/test", response_model=ProviderTestResult, dependencies=[AuthDep])

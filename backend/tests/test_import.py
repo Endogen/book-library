@@ -257,7 +257,7 @@ async def test_update_adds_missing_price_points_and_files_only(
     )
     result = await import_ok(auth, changed, strategy="update")
     assert (result["updated"], result["skipped"]) == (1, 0)
-    points = (await auth.get(f"{API}/books/{dune['id']}/price-history")).json()
+    points = (await get_book(auth, dune["id"]))["price_history"]
     assert len(points) == 4
     assert len((await get_book(auth, dune["id"]))["files"]) == 1
 
@@ -419,8 +419,8 @@ async def test_ids_that_belong_to_other_rows_are_replaced_not_stolen(
     result = await import_ok(auth, data)
     assert result["imported"] == 7 and result["errors"] == []
     assert len((await get_book(auth, library["Dune"]["id"]))["files"]) == 1
-    assert len((await auth.get(f"{API}/books/{library['Dune']['id']}/price-history")).json()) == 3
-    assert len((await auth.get(f"{API}/books/{other['id']}/price-history")).json()) == 1
+    assert len((await get_book(auth, library["Dune"]["id"]))["price_history"]) == 3
+    assert len((await get_book(auth, other["id"]))["price_history"]) == 1
 
 
 async def test_a_record_the_database_rejects_is_reported_and_the_rest_goes_on(

@@ -5,6 +5,8 @@ import healthSnapshot from "../../../../fixtures/analytics/snapshots/health.json
 import insightsSnapshot from "../../../../fixtures/analytics/snapshots/insights.json"
 import querySnapshot from "../../../../fixtures/analytics/snapshots/q1.json"
 import {
+  catalogForViewer,
+  ownerOnlyKeysIn,
   analyticsCatalogSchema,
   analyticsQueryResultSchema,
   analyticsQuerySchema,
@@ -75,5 +77,49 @@ describe("analytics query schema", () => {
 
   it("rejects unknown widget types", () => {
     expect(widgetSchema.safeParse({ id: "w", type: "sankey", layout: { x: 0, y: 0, w: 1, h: 1 } }).success).toBe(false)
+  })
+})
+
+describe("catalogForViewer", () => {
+  const catalog = analyticsCatalogSchema.parse({
+    measures: [{ key: "books", label: "Books" }, { key: "spent", label: "Spent", owner_only: true }],
+    dimensions: [{ key: "author", label: "Author", type: "categorical" }, { key: "location", label: "Location", type: "categorical", owner_only: true }],
+    fields: [{ key: "title", label: "Title" }, { key: "notes", label: "Notes", owner_only: true }],
+  })
+
+  it("reads the owner_only flag of every entry, false when the backend says nothing", () => {
+    expect(catalog.measures.map((m) => m.owner_only)).toEqual([false, true])
+    expect(catalog.dimensions.map((d) => d.owner_only)).toEqual([false, true])
+    expect(catalog.fields.map((f) => f.owner_only)).toEqual([false, true])
+  })
+
+  it("takes the owner's private measures, dimensions and fields out for a visitor, and leaves the owner everything", () => {
+    const visitor = catalogForViewer(catalog, false)
+    expect(visitor.measures.map((m) => m.key)).toEqual(["books"])
+    expect(visitor.dimensions.map((d) => d.key)).toEqual(["author"])
+    expect(visitor.fields.map((f) => f.key)).toEqual(["title"])
+    expect(catalogForViewer(catalog, true)).toBe(catalog)
+  })
+})
+
+describe("ownerOnlyKeysIn", () => {
+  const catalog = analyticsCatalogSchema.parse({
+    measures: [{ key: "books", label: "Books" }, { key: "spent", label: "Spent", owner_only: true }],
+    dimensions: [{ key: "author", label: "Author", type: "categorical" }, { key: "location", label: "Location", type: "categorical", owner_only: true }],
+    fields: [{ key: "title", label: "Title" }, { key: "lent_to", label: "Lent to", owner_only: true }],
+  })
+
+  it("finds nothing private in a public question", () => {
+    expect(ownerOnlyKeysIn(catalog, { measures: ["books"], dimensions: ["author"] })).toEqual([])
+  })
+
+  it("finds the private measures, dimensions, filter fields (also nested) and date field a query uses", () => {
+    const query = {
+      measures: ["books", "spent"],
+      dimensions: ["location"],
+      filter: { op: "and" as const, children: [{ field: "title", op: "contains" as const, value: "a" }, { op: "or" as const, children: [{ field: "lent_to", op: "not_null" as const }] }] },
+      date_field: "location",
+    }
+    expect(ownerOnlyKeysIn(catalog, query)).toEqual(["lent_to", "location", "spent"])
   })
 })

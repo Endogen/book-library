@@ -12,6 +12,7 @@ from booklib.api.errors import register_error_handlers
 from booklib.api.router import api_router
 from booklib.config import Settings
 from booklib.db import make_engine, make_session_factory
+from booklib.mcp.export_links import SpentLinks
 from booklib.mcp.mount import mount_mcp
 from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
@@ -54,6 +55,7 @@ def create_app(
     app.state.provider_http = provider_http
     app.state.provider_registry = registry or build_builtin_registry(provider_http)
     app.state.remote_fetcher = RemoteFetcher()
+    app.state.spent_export_links = SpentLinks()  # one process: see SpentLinks
     app.state.thumbnail_cache = ThumbnailCache(settings.thumbnail_cache_mb * 1024 * 1024)
     app.add_middleware(
         CORSMiddleware,

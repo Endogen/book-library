@@ -10,7 +10,7 @@ from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,7 @@ from booklib.services.throttle import LoginThrottle
 COOKIE_NAME = "codex_session"
 PASSWORD_KEY = "admin_password_hash"
 SECRET_KEY = "session_secret"
+EPOCH_KEY = "session_epoch"
 MIN_PASSWORD_LENGTH = 8
 
 
@@ -32,8 +33,8 @@ class Principal:
 
 
 class SessionSigner:
-    """Signs cookie values. The payload is a fingerprint of the current password hash,
-    so changing the password invalidates every previously issued session."""
+    """Signs cookie values. The payload is a fingerprint of the current password hash and the
+    session epoch, so changing the password or logging out invalidates every issued session."""
 
     def __init__(self, secret: str, max_age_s: int) -> None:
         self._serializer = URLSafeTimedSerializer(secret, salt="codex-session")
@@ -57,8 +58,10 @@ class AuthState:
     hasher: PasswordHasher
 
 
-def fingerprint(password_hash: str) -> str:
-    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+def fingerprint(password_hash: str, epoch: int = 0) -> str:
+    """Epoch 0 keeps the original format, so cookies issued before epochs existed stay valid."""
+    material = password_hash if epoch == 0 else f"{password_hash}:{epoch}"
+    return hashlib.sha256(material.encode()).hexdigest()[:16]
 
 
 def make_hasher(settings: Settings) -> PasswordHasher:
@@ -85,9 +88,28 @@ async def get_password_hash(session: AsyncSession) -> str | None:
     return await app_settings.get_value(session, PASSWORD_KEY)
 
 
+async def get_epoch(session: AsyncSession) -> int:
+    return int(await app_settings.get_value(session, EPOCH_KEY, 0))
+
+
+async def bump_epoch(session: AsyncSession) -> int:
+    """End every session issued so far ("log out everywhere"; one owner, so that is fine).
+    One atomic upsert, so two concurrent logouts cannot lose an increment."""
+    statement = text(
+        "INSERT INTO app_settings (key, value) VALUES (:key, to_jsonb(1)) "
+        "ON CONFLICT (key) DO UPDATE SET value = to_jsonb((app_settings.value #>> '{}')::int + 1) "
+        "RETURNING (value #>> '{}')::int"
+    )
+    epoch = (await session.execute(statement, {"key": EPOCH_KEY})).scalar_one()
+    await session.commit()
+    return int(epoch)
+
+
 async def set_password(session: AsyncSession, hasher: PasswordHasher, password: str) -> str:
+    """Store a new password (its hash changes the fingerprint) and end all sessions."""
     password_hash = await hash_password(hasher, password)
     await app_settings.set_value(session, PASSWORD_KEY, password_hash)
+    await bump_epoch(session)
     return password_hash
 
 
@@ -147,8 +169,11 @@ async def _session_principal(
     if not cookie:
         return None
     signed = state.signer.verify(cookie)
-    current = await get_password_hash(session)
-    if signed is None or current is None or signed != fingerprint(current):
+    if signed is None:
+        return None
+    stored = await app_settings.get_values(session, [PASSWORD_KEY, EPOCH_KEY])
+    current = stored.get(PASSWORD_KEY)
+    if current is None or signed != fingerprint(current, int(stored.get(EPOCH_KEY, 0))):
         return None
     return Principal(kind="session")
 

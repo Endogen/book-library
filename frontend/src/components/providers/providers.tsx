@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthUiProvider } from "@/features/auth/auth-ui"
 import { AppearanceRoot } from "@/features/settings/appearance/appearance-root"
+import { useRefetchWhenViewerChanges } from "@/lib/api/hooks"
 import { QueryProvider } from "./query-provider"
 
 /** Marks <html data-hydrated> once React owns the page: e2e tests (and any "is it interactive yet" check) wait for it. */
@@ -15,6 +16,12 @@ function HydrationFlag() {
   useEffect(() => {
     document.documentElement.dataset.hydrated = "true"
   }, [])
+  return null
+}
+
+/** Refetches what the server rendered for a visitor once the viewer is known to be the owner (and back on sign-out). */
+function ViewerSync() {
+  useRefetchWhenViewerChanges()
   return null
 }
 
@@ -28,6 +35,7 @@ const DemoGate = process.env.NEXT_PUBLIC_DEMO === "1" ? dynamic(() => import("@/
 export function Providers({ children }: { children: ReactNode }) {
   const app = (
     <QueryProvider>
+      <ViewerSync />
       <TooltipProvider delay={250}>
         <AuthUiProvider>
           <CommandPaletteProvider>{children}</CommandPaletteProvider>

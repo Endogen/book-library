@@ -5,6 +5,8 @@ import { Download } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/lib/api/hooks"
+import { offeredColumns } from "@/lib/book-columns"
 import type { BookSummary } from "@/lib/api/schemas"
 import { pluralize } from "@/lib/format"
 import { ChoiceControl, OptionsBar, type Choice } from "../choice-control"
@@ -26,6 +28,7 @@ interface ListToolbarProps {
 /** Column picker, row density (tables only) and CSV export of what is on screen. */
 export function ListToolbar({ books, config, dispatch, locale, cards }: ListToolbarProps) {
   const client = useQueryClient()
+  const { authenticated } = useAuth()
   const [exporting, setExporting] = useState(false)
   const onExport = async () => {
     setExporting(true)
@@ -39,7 +42,7 @@ export function ListToolbar({ books, config, dispatch, locale, cards }: ListTool
   }
   return (
     <OptionsBar>
-      <ColumnPicker columns={config.columns} dispatch={dispatch} cards={cards} />
+      <ColumnPicker columns={config.columns} offered={offeredColumns(authenticated)} dispatch={dispatch} cards={cards} />
       {!cards && <ChoiceControl value={config.density} onChange={(density) => dispatch({ type: "density", density })} options={DENSITY_OPTIONS} label="Rows" compact />}
       <Button variant="outline" size="sm" onClick={onExport} disabled={exporting || books.length === 0} aria-label={`Export ${pluralize(books.length, "loaded book")} as CSV`}>
         <Download aria-hidden="true" />

@@ -98,9 +98,9 @@ async def test_default_sort_is_title_case_insensitive(
     ],
 )
 async def test_sorting(
-    anonymous: httpx.AsyncClient, library: dict[str, Any], sort: str, first: str
+    auth: httpx.AsyncClient, library: dict[str, Any], sort: str, first: str
 ) -> None:
-    assert (await titles(anonymous, sort=sort))[0] == first
+    assert (await titles(auth, sort=sort))[0] == first
 
 
 @pytest.mark.parametrize("sort", ["title\n", "-rating\n", "title ", "tit", "--title"])
@@ -112,11 +112,11 @@ async def test_a_malformed_sort_is_a_validation_error_not_a_server_error(
 
 
 async def test_null_values_sort_last_in_both_directions(
-    anonymous: httpx.AsyncClient, library: dict[str, Any]
+    auth: httpx.AsyncClient, library: dict[str, Any]
 ) -> None:
-    assert (await titles(anonymous, sort="-rating"))[-1] == "Good Omens"  # no rating
-    assert (await titles(anonymous, sort="rating"))[-1] == "Good Omens"
-    assert (await titles(anonymous, sort="-price"))[-1] == "Good Omens"  # no price
+    assert (await titles(auth, sort="-rating"))[-1] == "Good Omens"  # no rating
+    assert (await titles(auth, sort="rating"))[-1] == "Good Omens"
+    assert (await titles(auth, sort="-price"))[-1] == "Good Omens"  # no price
 
 
 async def test_invalid_sort_lists_valid_keys(anonymous: httpx.AsyncClient) -> None:
@@ -189,16 +189,16 @@ async def test_pagination(anonymous: httpx.AsyncClient, library: dict[str, Any])
     ],
 )
 async def test_filters(
-    anonymous: httpx.AsyncClient,
+    auth: httpx.AsyncClient,
     library: dict[str, Any],
     params: dict[str, Any],
     expected: set[str],
 ) -> None:
-    assert set(await titles(anonymous, **params)) == expected
+    assert set(await titles(auth, **params)) == expected
 
 
 async def test_has_file_filter(
-    anonymous: httpx.AsyncClient, library: dict[str, Any], session: AsyncSession
+    auth: httpx.AsyncClient, library: dict[str, Any], session: AsyncSession
 ) -> None:
     session.add(
         BookFile(
@@ -212,9 +212,9 @@ async def test_has_file_filter(
         )
     )
     await session.commit()
-    assert await titles(anonymous, has_file=True) == ["Dune"]
-    assert "Dune" not in await titles(anonymous, has_file=False)
-    dune = next(i for i in (await anonymous.get(BOOKS, params={"q": "dune"})).json()["items"])
+    assert await titles(auth, has_file=True) == ["Dune"]
+    assert "Dune" not in await titles(auth, has_file=False)
+    dune = next(i for i in (await auth.get(BOOKS, params={"q": "dune"})).json()["items"])
     assert dune["has_file"] is True
 
 
@@ -343,8 +343,8 @@ async def test_barcode_unique_across_library_fixture(library: dict[str, Any]) ->
     ],
 )
 async def test_values_postgres_cannot_hold_are_a_422_not_a_500(
-    client: httpx.AsyncClient, params: dict[str, str]
+    auth: httpx.AsyncClient, params: dict[str, str]
 ) -> None:
-    response = await client.get(BOOKS, params=params)
+    response = await auth.get(BOOKS, params=params)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_value"

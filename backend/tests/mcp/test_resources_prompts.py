@@ -62,7 +62,9 @@ async def test_catalog_and_providers_resources(app: FastAPI, token: str) -> None
     async with connect(app, token) as client:
         catalog = await read_json(client, "codex://catalog/analytics")
         providers = await read_json(client, "codex://providers")
-    assert {m["key"] for m in catalog["measures"]} >= {"books", "spent"}
+    measures = {m["key"] for m in catalog["measures"]}
+    assert "books" in measures
+    assert "spent" not in measures  # static resources are the visitor view: no owner-only entries
     assert {p["key"] for p in providers} >= {"openlibrary", "googlebooks"}
 
 

@@ -2,11 +2,11 @@ import uuid
 
 from fastapi import APIRouter, Response
 
-from booklib.api.deps import AuthDep, SessionDep
+from booklib.api.deps import SessionDep, SessionOnlyDep
 from booklib.schemas.tokens import TokenCreate, TokenCreated, TokenOut
 from booklib.services import tokens
 
-router = APIRouter(prefix="/tokens", tags=["tokens"], dependencies=[AuthDep])
+router = APIRouter(prefix="/tokens", tags=["tokens"], dependencies=[SessionOnlyDep])
 
 
 @router.get("", response_model=list[TokenOut])

@@ -262,3 +262,16 @@ async def test_comparing_a_window_that_starts_in_year_1_is_a_422(
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_query"
+
+
+async def test_an_empty_result_with_a_group_and_a_period_is_not_a_500(
+    auth: httpx.AsyncClient, library: Any
+) -> None:
+    result = await query(
+        auth,
+        measures=["books"],
+        dimensions=["author", "added_at"],
+        filter={"op": "and", "children": [{"field": "title", "op": "eq", "value": "no such book"}]},
+        date_range="ytd",
+    )
+    assert result["rows"] == []

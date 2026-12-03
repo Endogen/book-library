@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
 import { useAuth, useSettings, useUpdateSettings } from "@/lib/api"
+import { columnsFor } from "@/lib/book-columns"
 import { STORAGE_KEY, parseStored, reduceConfig, resolveColumns, serialise, type ColumnAction, type ColumnConfig } from "./column-config"
 
 const EVENT = "codex:list-config"
@@ -50,7 +51,7 @@ export function useColumnConfig(): { config: ColumnConfig; dispatch: (action: Co
   const [pending, setPending] = useState<string[] | null>(null)
 
   const serverColumns = pending ?? settings.data?.ui.columns
-  const columns = useMemo(() => resolveColumns({ authenticated, local: stored?.columns ?? null, server: serverColumns }), [authenticated, stored, serverColumns])
+  const columns = useMemo(() => columnsFor(authenticated, resolveColumns({ authenticated, local: stored?.columns ?? null, server: serverColumns })), [authenticated, stored, serverColumns])
   const config = useMemo<ColumnConfig>(() => ({ columns, widths: stored?.widths ?? {}, density: stored?.density ?? "comfortable" }), [columns, stored])
 
   const dispatch = useCallback(

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useRef, useState, type ReactNode } from "react"
-import { useAnalyticsQuery } from "@/lib/api/analytics"
+import { useAnalyticsQuery, useQueryAccess } from "@/lib/api/analytics"
 import type { AnalyticsQuery, AnalyticsQueryResult, ResolvedQuery, Widget } from "@/lib/api/schemas/analytics"
 import { cn } from "@/lib/utils"
 import { DataTable } from "../charts/data-table"
@@ -14,7 +14,7 @@ import { selectedMarks } from "../model/cross-filter"
 import { fromQuery, serializeExplorer, type ChartType } from "../model/explorer-state"
 import { isIssueQuery } from "../model/issue"
 import { markTarget } from "../model/mark-target"
-import { describeQueryError } from "../model/query-error"
+import { OWNER_ONLY_PROBLEM, describeQueryError } from "../model/query-error"
 import { readSparkline, resolveWidgetQuery, sparkQuery } from "../model/widget-query"
 import { ChartBody, legendItems, useSeriesData } from "./chart-body"
 import { WidgetFrame, type FrameState } from "./frame"
@@ -153,6 +153,14 @@ function QueryView(props: WidgetViewProps) {
   const { widget, host } = props
   const query = useMemo(() => resolveWidgetQuery(widget, host.ctx), [widget, host.ctx])
   const q = useAnalyticsQuery(query)
+  const access = useQueryAccess(query)
+  if (access.blockedBy.length > 0) {
+    return (
+      <WidgetFrame title={widget.title} state="error" problem={OWNER_ONLY_PROBLEM} className={props.className} actions={props.chrome}>
+        {null}
+      </WidgetFrame>
+    )
+  }
   if (q.isPending) {
     return (
       <WidgetFrame title={widget.title} state="loading" className={props.className} actions={props.chrome}>

@@ -5,12 +5,14 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { BOOK_COLUMNS, columnByKey, type BookColumn } from "@/lib/book-columns"
+import { columnByKey, type BookColumn } from "@/lib/book-columns"
 import { cn } from "@/lib/utils"
 import type { ColumnAction } from "./column-config"
 
 interface ColumnPickerProps {
   columns: readonly string[]
+  /** What this viewer may pick from (a visitor is not offered the owner's private columns). */
+  offered: readonly BookColumn[]
   dispatch: (action: ColumnAction) => void
   /** Phones show the first few columns on each card instead of a table. */
   cards: boolean
@@ -74,10 +76,10 @@ function Available({ hidden, dispatch }: { hidden: BookColumn[]; dispatch: Colum
 }
 
 /** Show, hide and reorder columns. Every column of a book is on offer; drag rows or use the arrows to reorder. */
-export function ColumnPicker({ columns, dispatch, cards }: ColumnPickerProps) {
+export function ColumnPicker({ columns, offered, dispatch, cards }: ColumnPickerProps) {
   const [dragging, setDragging] = useState<string | null>(null)
   const shown = columns.flatMap((key) => columnByKey(key) ?? [])
-  const hidden = BOOK_COLUMNS.filter((c) => !columns.includes(c.key))
+  const hidden = offered.filter((c) => !columns.includes(c.key))
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="outline" size="sm" />}>

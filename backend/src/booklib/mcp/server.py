@@ -37,7 +37,7 @@ def build_server(rt: McpRuntime) -> MCPServer:
     async def lifespan(_: MCPServer) -> AsyncIterator[McpRuntime]:
         yield rt
 
-    guard = ToolGuard(TOOLS, RateLimiter(rt.settings.mcp_rate_limit_per_min))
+    guard = ToolGuard(TOOLS, RateLimiter(rt.settings.mcp_rate_limit_per_min), rt.no_request_caller)
     server = MCPServer(
         "codex",
         title="Codex book library",

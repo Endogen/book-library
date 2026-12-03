@@ -233,6 +233,9 @@ class MeasureInfo(BaseModel):
     additive: bool
     polarity: Literal["up", "down", "neutral"]
     requires: list[str] = []
+    owner_only: bool = Field(
+        default=False, description="Built from the owner's private data; visitors get 403"
+    )
 
 
 class DimensionInfo(BaseModel):
@@ -246,6 +249,9 @@ class DimensionInfo(BaseModel):
     buckets: dict[str, Any] | None = None
     time_grains: list[str] | None = None
     natural_order: bool = False
+    owner_only: bool = Field(
+        default=False, description="Built from the owner's private data; visitors get 403"
+    )
 
 
 class FieldInfo(BaseModel):
@@ -255,6 +261,9 @@ class FieldInfo(BaseModel):
     value_kind: str
     filter_ops: list[str]
     values: list[str] | None = None
+    owner_only: bool = Field(
+        default=False, description="Built from the owner's private data; visitors get 403"
+    )
 
 
 class CatalogResponse(BaseModel):
@@ -343,63 +352,3 @@ class GoalsResponse(BaseModel):
     reading: GoalProgress | None
     buying_count: GoalProgress | None
     buying_spend: GoalProgress | None
-
-
-# ----------------------------------------------------------------------------- legacy /stats
-
-
-class StatsOverview(BaseModel):
-    """Headline numbers for a (filtered) collection."""
-
-    total_books: int
-    total_pages: int
-    authors: int
-    series: int
-    publishers: int
-    languages: int
-    rated_books: int
-    avg_rating: float | None
-    read_books: int
-    unread_books: int
-    spent: float
-    live_value: float
-    value_delta: float
-    files: int
-
-
-class StatsTopItem(BaseModel):
-    name: str
-    value: float | int | None
-
-
-class StatsTop(BaseModel):
-    by: str
-    measure: str
-    items: list[StatsTopItem]
-
-
-class StatsBucket(BaseModel):
-    label: str | int | float | bool | None
-    value: float | int | None
-
-
-class StatsDistribution(BaseModel):
-    by: str
-    measure: str
-    buckets: list[StatsBucket]
-
-
-class TopQuery(BookFilters):
-    """``/stats/top`` params: the /books filters plus what to rank."""
-
-    by: str = Field(default="author", description="Any catalog dimension")
-    measure: str = Field(default="books", description="Any catalog measure")
-    limit: Annotated[int, Field(ge=1, le=100)] = 10
-
-
-class DistributionQuery(BookFilters):
-    """``/stats/distribution`` params: the /books filters plus the axis."""
-
-    by: str = Field(default="rating", description="Any catalog dimension")
-    measure: str = Field(default="books", description="Any catalog measure")
-    time_grain: TimeGrain | None = None

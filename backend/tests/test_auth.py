@@ -45,6 +45,46 @@ async def test_logout_clears_session(auth: httpx.AsyncClient) -> None:
     assert (await auth.get(ME)).json()["authenticated"] is False
 
 
+async def test_logout_kills_the_cookie_server_side_not_only_in_the_browser(
+    app: FastAPI, auth: httpx.AsyncClient
+) -> None:
+    stolen = auth.cookies["codex_session"]
+    assert (await auth.post("/api/v1/auth/logout")).status_code == 200
+    async with client_for(app) as thief:
+        thief.cookies.set("codex_session", stolen)
+        assert (await thief.get(ME)).json()["authenticated"] is False
+        assert (await thief.post("/api/v1/books", json={"title": "x"})).status_code == 401
+    assert (await auth.post(LOGIN, json={"password": ADMIN_PASSWORD})).status_code == 200
+    assert (await auth.get(ME)).json()["authenticated"] is True  # a new login works
+
+
+async def test_logout_ends_every_session_log_out_everywhere(
+    app: FastAPI, auth: httpx.AsyncClient
+) -> None:
+    async with client_for(app) as other:
+        await other.post(LOGIN, json={"password": ADMIN_PASSWORD})
+        assert (await other.get(ME)).json()["authenticated"] is True
+        await auth.post("/api/v1/auth/logout")
+        assert (await other.get(ME)).json()["authenticated"] is False
+
+
+async def test_an_anonymous_logout_does_not_end_the_owners_session(
+    app: FastAPI, auth: httpx.AsyncClient, anonymous: httpx.AsyncClient
+) -> None:
+    assert (await anonymous.post("/api/v1/auth/logout")).status_code == 200
+    assert (await auth.get(ME)).json()["authenticated"] is True
+
+
+async def test_a_logout_survives_a_restart(pg_url: str) -> None:
+    async with running_app(pg_url, secret_key=None) as first, client_for(first) as http:
+        await http.post(LOGIN, json={"password": ADMIN_PASSWORD})
+        cookie = http.cookies["codex_session"]
+        await http.post("/api/v1/auth/logout")
+    async with running_app(pg_url, secret_key=None) as second, client_for(second) as http:
+        http.cookies.set("codex_session", cookie)
+        assert (await http.get(ME)).json()["authenticated"] is False
+
+
 async def test_password_from_env_is_hashed_once_and_env_changes_are_ignored(
     pg_url: str, app: FastAPI
 ) -> None:
@@ -76,6 +116,75 @@ async def test_first_run_setup_flow(pg_url: str) -> None:
         again = await http.post("/api/v1/auth/setup", json={"password": "another-one-123"})
         assert again.status_code == 409
         assert again.json()["error"]["code"] == "already_configured"
+
+
+def from_address(app: FastAPI, address: str) -> httpx.AsyncClient:
+    transport = httpx.ASGITransport(app=app, client=(address, 51000))
+    return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+
+SETUP = "/api/v1/auth/setup"
+NEW_PASSWORD = {"password": "my-new-password"}
+
+
+async def test_first_run_setup_is_refused_from_a_remote_address(pg_url: str) -> None:
+    async with running_app(pg_url, admin_password=None) as app:
+        async with from_address(app, "203.0.113.5") as remote:
+            refused = await remote.post(SETUP, json=NEW_PASSWORD)
+            assert refused.status_code == 403
+            error = refused.json()["error"]
+            assert error["code"] == "setup_forbidden"
+            assert "BOOKLIB_ALLOW_REMOTE_SETUP" in error["message"]
+            assert "BOOKLIB_ADMIN_PASSWORD" in error["message"]
+            assert (await remote.get(ME)).json()["setup_required"] is True  # still unclaimed
+        async with from_address(app, "::1") as local:
+            assert (await local.post(SETUP, json=NEW_PASSWORD)).status_code == 200
+
+
+async def test_first_run_setup_from_a_remote_address_can_be_allowed_explicitly(
+    pg_url: str,
+) -> None:
+    async with (
+        running_app(pg_url, admin_password=None, allow_remote_setup=True) as app,
+        from_address(app, "203.0.113.5") as remote,
+    ):
+        assert (await remote.post(SETUP, json=NEW_PASSWORD)).status_code == 200
+
+
+async def test_setup_does_not_trust_a_forwarded_header_it_was_not_told_to_trust(
+    pg_url: str,
+) -> None:
+    """A reverse proxy on the same host makes every visitor look like loopback, so a request
+    that carries forwarding headers is not local unless BOOKLIB_TRUST_PROXY says who to believe."""
+    async with (
+        running_app(pg_url, admin_password=None) as app,
+        from_address(app, "127.0.0.1") as proxied,
+    ):
+        behind = {"X-Forwarded-For": "203.0.113.5"}
+        refused = await proxied.post(SETUP, json=NEW_PASSWORD, headers=behind)
+        assert refused.json()["error"]["code"] == "setup_forbidden"
+        assert (await proxied.post(SETUP, json=NEW_PASSWORD)).status_code == 200
+
+
+async def test_setup_behind_a_trusted_proxy_looks_at_the_real_client(pg_url: str) -> None:
+    async with (
+        running_app(pg_url, admin_password=None, trust_proxy=True) as app,
+        from_address(app, "127.0.0.1") as proxy,
+    ):
+        far = {"X-Forwarded-For": "203.0.113.5"}
+        refused = await proxy.post(SETUP, json=NEW_PASSWORD, headers=far)
+        assert refused.json()["error"]["code"] == "setup_forbidden"
+        near = {"X-Forwarded-For": "127.0.0.1"}
+        assert (await proxy.post(SETUP, json=NEW_PASSWORD, headers=near)).status_code == 200
+
+
+async def test_setup_from_a_remote_address_after_the_env_bootstrap_is_already_closed(
+    app: FastAPI,
+) -> None:
+    async with from_address(app, "203.0.113.5") as remote:
+        closed = await remote.post(SETUP, json=NEW_PASSWORD)
+    assert closed.status_code == 409
+    assert closed.json()["error"]["code"] == "already_configured"
 
 
 async def test_change_password_requires_login(client: httpx.AsyncClient) -> None:

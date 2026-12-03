@@ -10,6 +10,8 @@ export interface BookColumn {
   group: "Identity" | "Publication" | "Collection" | "Reading" | "Collector" | "Live" | "Record"
   /** Right-align numeric columns. */
   numeric?: boolean
+  /** The backend hides this from visitors (they would only ever see an empty cell). */
+  ownerOnly?: boolean
 }
 
 export const BOOK_COLUMNS: readonly BookColumn[] = [
@@ -24,7 +26,7 @@ export const BOOK_COLUMNS: readonly BookColumn[] = [
   { key: "categories", label: "Categories", group: "Collection" },
   { key: "tags", label: "Tags", group: "Collection" },
   { key: "rarity", label: "Rarity", group: "Collection" },
-  { key: "has_file", label: "Digital copy", group: "Collection" },
+  { key: "has_file", label: "Digital copy", group: "Collection", ownerOnly: true },
   { key: "rating", label: "Rating", group: "Reading", numeric: true },
   { key: "read_status", label: "Reading status", group: "Reading" },
   { key: "isbn10", label: "ISBN-10", group: "Identity" },
@@ -40,14 +42,14 @@ export const BOOK_COLUMNS: readonly BookColumn[] = [
   { key: "condition", label: "Condition", group: "Collector" },
   { key: "is_signed", label: "Signed", group: "Collector" },
   { key: "is_first_edition", label: "First edition", group: "Collector" },
-  { key: "buy_price", label: "Paid", group: "Collector", numeric: true },
-  { key: "buy_date", label: "Bought on", group: "Collector" },
-  { key: "bought_at", label: "Bought at", group: "Collector" },
-  { key: "location", label: "Location", group: "Collector" },
-  { key: "lent_to", label: "Lent to", group: "Collector" },
-  { key: "notes", label: "Notes", group: "Collector" },
+  { key: "buy_price", label: "Paid", group: "Collector", numeric: true, ownerOnly: true },
+  { key: "buy_date", label: "Bought on", group: "Collector", ownerOnly: true },
+  { key: "bought_at", label: "Bought at", group: "Collector", ownerOnly: true },
+  { key: "location", label: "Location", group: "Collector", ownerOnly: true },
+  { key: "lent_to", label: "Lent to", group: "Collector", ownerOnly: true },
+  { key: "notes", label: "Notes", group: "Collector", ownerOnly: true },
   { key: "live_price", label: "Market price", group: "Live", numeric: true },
-  { key: "value_delta", label: "Value change", group: "Live", numeric: true },
+  { key: "value_delta", label: "Value change", group: "Live", numeric: true, ownerOnly: true },
   { key: "live_availability", label: "Availability", group: "Live" },
   { key: "live_source", label: "Price source", group: "Live" },
   { key: "live_url", label: "Price link", group: "Live" },
@@ -62,6 +64,17 @@ export const BOOK_COLUMNS: readonly BookColumn[] = [
 export const DEFAULT_COLUMNS: readonly string[] = ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"]
 
 const KNOWN = new Set(BOOK_COLUMNS.map((c) => c.key))
+
+/** The columns a viewer may pick from: a visitor is not offered what the backend withholds from them. */
+export function offeredColumns(authenticated: boolean): readonly BookColumn[] {
+  return authenticated ? BOOK_COLUMNS : BOOK_COLUMNS.filter((c) => !c.ownerOnly)
+}
+
+/** `keys` without the columns this viewer cannot have, order kept. */
+export function columnsFor(authenticated: boolean, keys: readonly string[]): string[] {
+  const allowed = new Set(offeredColumns(authenticated).map((c) => c.key))
+  return keys.filter((k) => allowed.has(k))
+}
 
 export function columnByKey(key: string): BookColumn | undefined {
   return BOOK_COLUMNS.find((c) => c.key === key)

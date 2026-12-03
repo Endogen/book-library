@@ -5,13 +5,16 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DEFAULT_SORT, SORT_OPTIONS, activeChips, countActive, emptyFilters, removeChip, type BookFilters, type Sort } from "@/lib/filters/codec"
+import { useAuth } from "@/lib/api/hooks"
+import { DEFAULT_SORT, activeChips, countActive, emptyFilters, removeChip, sortOptionsFor, type BookFilters, type Sort } from "@/lib/filters/codec"
 import { cn } from "@/lib/utils"
 import { FilterPanel } from "./filter-panel"
 import type { SelectionApi } from "./selection"
 
 function SortMenu({ value, onChange }: { value: Sort; onChange: (sort: Sort) => void }) {
-  const current = SORT_OPTIONS.find((o) => o.value === value)
+  const { authenticated } = useAuth()
+  const options = sortOptionsFor(authenticated)
+  const current = options.find((o) => o.value === value)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label={`Sort: ${current?.label ?? value}`} />}>
@@ -21,7 +24,7 @@ function SortMenu({ value, onChange }: { value: Sort; onChange: (sort: Sort) => 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
         <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as Sort)}>
-          {SORT_OPTIONS.map((o) => (
+          {options.map((o) => (
             <DropdownMenuRadioItem key={o.value} value={o.value}>
               {o.label}
             </DropdownMenuRadioItem>

@@ -10,6 +10,7 @@ from starlette.requests import Request
 
 from booklib.api.analytics import get_cache
 from booklib.config import Settings
+from booklib.mcp.caller import ANONYMOUS, Caller
 from booklib.providers.registry import ProviderRegistry
 from booklib.services.analytics.cache import ResultCache
 from booklib.services.auth import AuthState
@@ -19,8 +20,10 @@ from booklib.services.remote_fetch import RemoteFetcher
 class McpRuntime:
     """A thin view on ``app.state`` (the same objects the REST routes use)."""
 
-    def __init__(self, app: FastAPI) -> None:
+    def __init__(self, app: FastAPI, no_request_caller: Caller = ANONYMOUS) -> None:
         self.app = app
+        # Who a message without an HTTP request is: nobody, except on stdio (LOCAL).
+        self.no_request_caller = no_request_caller
 
     @property
     def settings(self) -> Settings:

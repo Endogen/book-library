@@ -112,8 +112,9 @@ async def _expand(http: httpx.AsyncClient, book: dict[str, Any]) -> dict[str, An
         image_id = book[field]
         data = (await http.get(f"{API}/images/{image_id}")).content if image_id else None
         expanded[field] = sha256(data) if data else None
-    history = (await http.get(f"{API}/books/{book['id']}/price-history")).json()
-    expanded["price_history"] = [{k: v for k, v in p.items() if k != "id"} for p in history]
+    expanded["price_history"] = [
+        {k: v for k, v in p.items() if k != "id"} for p in book["price_history"]
+    ]
     expanded["files"] = [await _file_view(http, f) for f in book["files"]]
     return expanded
 

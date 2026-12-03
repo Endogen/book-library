@@ -28,7 +28,7 @@ async def library(http: httpx.AsyncClient) -> dict[str, dict]:
 
 
 async def history(http: httpx.AsyncClient, book: dict) -> list[dict]:
-    return (await http.get(f"/api/v1/books/{book['id']}/price-history")).json()
+    return (await http.get(f"/api/v1/books/{book['id']}")).json()["price_history"]
 
 
 async def test_refresh_all_prices_every_book_with_a_barcode(

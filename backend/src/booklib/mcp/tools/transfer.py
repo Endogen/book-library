@@ -13,7 +13,7 @@ from booklib.exporting.sources.columns import parse_mapping
 from booklib.mcp import export_links
 from booklib.mcp.args import parse_book_id
 from booklib.mcp.caller import BASE_URL_KEY
-from booklib.mcp.context import Context, runtime_of
+from booklib.mcp.context import Context, caller_for, runtime_of
 from booklib.mcp.registry import tool
 from booklib.mcp.reply import ActionableError, reply
 from booklib.mcp.runtime import McpRuntime
@@ -78,8 +78,9 @@ async def export_collection(
 ) -> CallToolResult:
     """Prepare a backup of the collection (or a selection) as a `.codex` archive.
 
-    Returns a short-lived signed `download.url` (valid ~10 minutes, no further login needed:
-    hand it to the user, or fetch it yourself with a plain GET) and an `estimate` of the size.
+    Returns a short-lived signed `download.url` (valid ~10 minutes, usable ONCE, no further login
+    needed: hand it to the user, or fetch it yourself with a plain GET) and an `estimate` of the
+    size. The link dies if the API token you used is revoked.
     The archive is a ZIP with books.jsonl, covers and digital copies (format in docs/
     EXPORT_FORMAT.md) and can be re-imported with the web app. Large archives are never sent
     inline; `inline_base64=true` embeds the file only for selections up to 1 MiB."""
@@ -89,7 +90,7 @@ async def export_collection(
         await _inline(rt, options) if inline_base64 and size.approx_bytes <= 1024 * 1024 else None
     )
     async with rt.session() as session:
-        token = await export_links.sign(session, rt.settings, options)
+        token = await export_links.sign(session, rt.settings, options, caller_for(ctx).token_id)
     download = export_links.link(rt.settings, _base_url(ctx), token)
     note = (
         "inline archive included"

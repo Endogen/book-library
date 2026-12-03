@@ -32,7 +32,6 @@ TAGS: list[dict[str, str]] = [
         "name": "analytics",
         "description": "Semantic query layer, drill-down, insights, data quality.",
     },
-    {"name": "stats", "description": "Legacy headline statistics (use /analytics for new work)."},
     {"name": "dashboards", "description": "Saved analytics dashboards and their widgets."},
     {"name": "transfer", "description": "Export and import (`.codex` archives, CSV)."},
 ]
@@ -48,7 +47,11 @@ OPERATIONS: dict[str, tuple[str, str]] = {
         "Exchange the owner password for a session cookie (`HttpOnly`, `SameSite=Lax`). Failed "
         "attempts are throttled per client IP (`429` with `Retry-After`).",
     ),
-    "POST /auth/logout": ("Log out", "Clear the session cookie. Safe to call when logged out."),
+    "POST /auth/logout": (
+        "Log out",
+        "Clears the session cookie and, when called with a valid session, ends EVERY session "
+        "issued so far (log out everywhere). Safe to call when logged out.",
+    ),
     "GET /auth/me": (
         "Get the current login state",
         "`authenticated` is true for a valid session cookie or API token; `setup_required` is "
@@ -56,7 +59,9 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     ),
     "POST /auth/setup": (
         "Set the first owner password",
-        "First-run only: sets the password when none exists yet and signs in. `409` afterwards.",
+        "First-run only: sets the password when none exists yet and signs in. `403 "
+        "setup_forbidden` unless the client is on the server's own machine (or "
+        "`BOOKLIB_ALLOW_REMOTE_SETUP=true`); `409` once a password exists.",
     ),
     "POST /auth/change-password": (
         "Change the owner password",
@@ -64,16 +69,18 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     ),
     "GET /tokens": (
         "List API tokens",
-        "Live (not revoked) tokens with name, creation and last-use time. Never the secret.",
+        "Live (not revoked) tokens with name, creation and last-use time. Never the secret. "
+        "Needs a browser session: an API token gets `403 session_required`.",
     ),
     "POST /tokens": (
         "Create an API token",
         "Returns the plaintext token ONCE; only a hash is stored. Use it as "
-        "`Authorization: Bearer <token>` for the REST API and the MCP server at `/mcp`.",
+        "`Authorization: Bearer <token>` for the REST API and the MCP server at `/mcp`. Needs a "
+        "browser session: an API token gets `403 session_required`.",
     ),
     "DELETE /tokens/{token_id}": (
         "Revoke an API token",
-        "The token stops working immediately and cannot be restored.",
+        "The token stops working immediately and cannot be restored. Needs a browser session.",
     ),
     "GET /settings": ("Get application settings", ""),
     "PUT /settings": ("Update application settings", ""),
@@ -100,18 +107,17 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     "POST /books/{book_id}/cover-from-url": ("Set the cover from a URL", ""),
     "GET /books/{book_id}/files": (
         "List digital copies of a book",
-        "Metadata of every attached file.",
+        "Metadata of every attached file. Owner only (`401` for visitors).",
     ),
     "POST /books/{book_id}/files": ("Attach a digital copy", ""),
-    "GET /books/{book_id}/price-history": (
-        "Get the price history of a book",
-        "Recorded provider quotes, newest first, for charting live-price movement.",
-    ),
     "POST /images": ("Upload an image", ""),
     "GET /images/{image_id}": ("Serve an image", ""),
-    "GET /files/{file_id}": ("Download a digital copy", ""),
+    "GET /files/{file_id}": ("Download a digital copy", "Owner only (`401` for visitors)."),
     "DELETE /files/{file_id}": ("Delete a digital copy", "Removes the file; the book stays."),
-    "GET /files/{file_id}/text": ("Read the text of a digital copy", ""),
+    "GET /files/{file_id}/text": (
+        "Read the text of a digital copy",
+        "Owner only (`401` for visitors).",
+    ),
     "GET /facets": ("List facet values with counts", ""),
     "GET /providers": ("List metadata providers", ""),
     "PUT /providers/{key}": (
@@ -131,9 +137,6 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     "GET /analytics/health": ("Get the data-quality report", ""),
     "GET /analytics/goals": ("Get yearly goals and progress", ""),
     "PUT /analytics/goals": ("Set yearly goals", ""),
-    "GET /stats/overview": ("Get headline statistics", ""),
-    "GET /stats/top": ("Get the top values of a dimension", ""),
-    "GET /stats/distribution": ("Get the distribution of a measure", ""),
     "GET /dashboards": ("List dashboards", ""),
     "POST /dashboards": ("Create a dashboard", ""),
     "PUT /dashboards/order": ("Reorder dashboards", ""),

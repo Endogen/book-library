@@ -16,6 +16,7 @@ import {
   goalsSchema,
   healthReportSchema,
   insightsSchema,
+  ownerOnlyKeysIn,
   toDashboardInput,
 } from "./schemas/analytics"
 
@@ -45,17 +46,35 @@ describe.skipIf(!BASE)("live analytics contract", () => {
   })
 
   it("runs every widget query of every dashboard and every result validates", async () => {
+    const owner = await login()
     const dashboards = dashboardsSchema.parse((await call("GET", "/dashboards")).body)
     expect(dashboards.length).toBeGreaterThanOrEqual(1)
     for (const d of dashboards) {
       for (const w of d.widgets) {
         if (!w.query) continue
-        const res = await call("POST", "/analytics/query", analyticsQuerySchema.parse(w.query))
+        const res = await call("POST", "/analytics/query", analyticsQuerySchema.parse(w.query), owner)
         expect(res.status, `${d.name} / ${w.title}: ${JSON.stringify(res.body)}`).toBe(200)
         const result = analyticsQueryResultSchema.parse(res.body)
         expect(result.drill.length, `${d.name} / ${w.title} drill`).toBe(result.rows.length)
       }
     }
+  })
+
+  it("refuses a visitor exactly the widgets the catalog flags as owner-only (the app does not even ask for those)", async () => {
+    const catalog = analyticsCatalogSchema.parse((await call("GET", "/analytics/catalog")).body)
+    const dashboards = dashboardsSchema.parse((await call("GET", "/dashboards")).body)
+    let refused = 0
+    for (const d of dashboards) {
+      for (const w of d.widgets) {
+        if (!w.query) continue
+        const query = analyticsQuerySchema.parse(w.query)
+        const expected = ownerOnlyKeysIn(catalog, query).length > 0 ? 403 : 200
+        const res = await call("POST", "/analytics/query", query)
+        expect(res.status, `${d.name} / ${w.title}: ${JSON.stringify(res.body)}`).toBe(expected)
+        if (expected === 403) refused++
+      }
+    }
+    expect(refused).toBeGreaterThan(0)
   })
 
   it("answers an invalid query with 422 invalid_query and valid keys", async () => {

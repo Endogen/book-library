@@ -16,10 +16,7 @@ from booklib.providers.normalise import make_candidate
 
 BASE = "https://openlibrary.org"
 _FOOTER = re.compile(r"\n\s*-{3,}\s*(?:\n|$)")  # descriptions end with '---' + link lists
-_SEARCH_FIELDS = (
-    "key,title,subtitle,author_name,first_publish_year,cover_i,language,publisher,"
-    "number_of_pages_median"
-)
+_SEARCH_FIELDS = "key,title,subtitle,author_name,cover_i,language,publisher,number_of_pages_median"
 
 
 def _names(items: Any) -> list[str]:
@@ -121,7 +118,7 @@ class OpenLibraryProvider(HttpProvider):
             subtitle=doc.get("subtitle"),
             authors=doc.get("author_name"),
             publisher=_first(doc.get("publisher")),
-            published_date=doc.get("first_publish_year"),
+            # no published_date: first_publish_year is the WORK's year, not this edition's
             page_count=doc.get("number_of_pages_median"),
             language=_first(doc.get("language")),
             cover_url=f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else None,

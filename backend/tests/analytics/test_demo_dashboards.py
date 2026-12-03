@@ -64,14 +64,21 @@ async def test_every_builtin_widget_runs_on_the_demo_library_and_shows_something
     assert executed >= 60
 
 
-async def test_demo_headline_numbers_are_coherent(demo: httpx.AsyncClient) -> None:
-    overview = (await demo.get(f"{API}/stats/overview")).json()
+async def test_demo_headline_numbers_are_coherent(
+    demo: httpx.AsyncClient, auth: httpx.AsyncClient
+) -> None:
+    async def totals(http: httpx.AsyncClient, **body: Any) -> Any:
+        response = await http.post(f"{API}/analytics/query", json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    overview = (await totals(demo, measures=["books", "books_read", "unread_books"]))["totals"]
     total = (await demo.get(f"{API}/books", params={"limit": 1})).json()["total"]
-    assert overview["total_books"] == total
-    assert overview["read_books"] + overview["unread_books"] <= total
-    assert overview["files"] == 5
-    by_language = (await demo.get(f"{API}/stats/distribution", params={"by": "language"})).json()
-    assert sum(b["value"] for b in by_language["buckets"]) == total
+    assert overview["books"] == total
+    assert overview["books_read"] + overview["unread_books"] <= total
+    assert (await totals(auth, measures=["files"]))["totals"]["files"] == 5  # owner-only figure
+    by_language = await totals(demo, measures=["books"], dimensions=["language"])
+    assert sum(row["books"] for row in by_language["rows"]) == total
     health = (await demo.get(f"{API}/analytics/health")).json()
     assert 0 <= health["score"] <= 100
     insights = (await demo.get(f"{API}/analytics/insights", params={"limit": 20})).json()

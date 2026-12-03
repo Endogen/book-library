@@ -61,6 +61,15 @@ test.describe("add by cover photo (real OCR in a worker, mock providers)", () =>
     await expect(page.getByTestId("cover-status")).toContainText("cover.png will be uploaded")
   })
 
+  test("a reload on the review step keeps the form filled from the address (the photo is only an extra there)", async ({ page, mock }) => {
+    mock.session.authed = true
+    await openAdd(page, "/add/photo?step=review&title=Piranesi&author=Susanna%20Clarke")
+    await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveValue("Piranesi")
+    await page.reload()
+    await expect(page).toHaveURL(/step=review/)
+    await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveValue("Piranesi")
+  })
+
   test("refuses a file that is not a picture", async ({ page, mock }) => {
     mock.session.authed = true
     await openAdd(page, "/add/photo")

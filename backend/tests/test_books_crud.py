@@ -165,9 +165,11 @@ async def test_get_book_returns_full_record(
     auth: httpx.AsyncClient, anonymous: httpx.AsyncClient
 ) -> None:
     created = await create_book(auth, title="Dune", notes="private notes", lent_to="Anna")
-    response = await anonymous.get(f"{BOOKS}/{created['id']}")  # public read
+    response = await auth.get(f"{BOOKS}/{created['id']}")
     assert response.status_code == 200
     assert response.json() == created
+    visitor = (await anonymous.get(f"{BOOKS}/{created['id']}")).json()  # public read, redacted
+    assert visitor == {**created, "notes": None, "lent_to": None}
 
 
 async def test_get_unknown_book_is_404(client: httpx.AsyncClient) -> None:

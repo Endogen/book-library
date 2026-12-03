@@ -41,6 +41,7 @@ def _measure(measure: Measure) -> MeasureInfo:
         additive=measure.additive,
         polarity=measure.polarity,  # type: ignore[arg-type]
         requires=list(measure.requires),
+        owner_only=measure.owner_only,
     )
 
 
@@ -69,6 +70,7 @@ def _dimension(dimension: Dimension) -> DimensionInfo:
         buckets=_buckets(dimension),
         time_grains=list(TIME_GRAINS) if dimension.is_temporal else None,
         natural_order=dimension.grouping.ordered,
+        owner_only=dimension.owner_only,
     )
 
 
@@ -80,6 +82,7 @@ def _field(field: Field) -> FieldInfo:
         value_kind=field.kind,
         filter_ops=_ops(field),
         values=list(field.values) if field.values else None,
+        owner_only=field.owner_only,
     )
 
 

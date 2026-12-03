@@ -80,7 +80,7 @@ const SEEDS = [
 test.describe("dashboards", () => {
   for (const seed of SEEDS) {
     test(`opens ${seed.slug} with its widgets, no console errors, no horizontal scroll`, async ({ page, mock, problems }) => {
-      void mock
+      mock.session.authed = true // the owner: a visitor gets a note instead of the widgets built from private details
       await page.goto(`/analytics/${seed.slug}`)
       await expect(page.getByRole("heading", { level: 1, name: seed.heading })).toBeVisible()
       await expect(widgets(page).first()).toBeVisible()
@@ -91,6 +91,17 @@ test.describe("dashboards", () => {
       expect(problems).toEqual([])
     })
   }
+
+  test("a visitor sees a note, not a failure, where a widget is built from the owner's private details", async ({ page, mock, problems }) => {
+    void mock
+    await page.goto("/analytics/collecting")
+    await expect(page.getByRole("heading", { level: 1, name: "Collecting & Value" })).toBeVisible()
+    await expect(page.locator('section[data-state="loading"]')).toHaveCount(0, { timeout: 20_000 })
+    await expect(page.getByText("Only the owner sees this").first()).toBeVisible()
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+    expect(problems).toEqual([])
+  })
 
   test("opens Library Health as a dashboard and as the health page", async ({ page, mock, problems }) => {
     void mock

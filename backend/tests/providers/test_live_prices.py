@@ -93,7 +93,7 @@ async def test_every_refresh_asks_the_providers_again_and_adds_a_history_point(
     await auth.post(refresh_url(book))
     await auth.post(refresh_url(book))
     assert len(route.calls) == 2  # prices are never served from the lookup cache
-    history = (await auth.get(f"/api/v1/books/{book['id']}/price-history")).json()
+    history = (await auth.get(f"/api/v1/books/{book['id']}")).json()["price_history"]
     assert len(history) == 2
 
 
@@ -109,7 +109,7 @@ async def test_all_answers_are_recorded_and_priority_picks_the_live_one(
     assert body["answered"][1]["price"] == 10.49  # cheapest New offer
     assert body["answered"][1]["currency"] == "USD"
     assert body["live"]["live_source"] == "googlebooks"  # both in stock: lower priority number wins
-    history = (await auth.get(f"/api/v1/books/{book['id']}/price-history")).json()
+    history = (await auth.get(f"/api/v1/books/{book['id']}")).json()["price_history"]
     assert {(p["source"], p["currency"]) for p in history} == {
         ("googlebooks", "EUR"),
         ("isbndb", "USD"),
@@ -169,7 +169,7 @@ async def test_when_every_provider_fails_nothing_is_recorded(
     assert body["answered"] == []
     assert [f["provider"] for f in body["failed"]] == ["googlebooks"]
     assert body["live"]["live_price"] is None
-    assert (await auth.get(f"/api/v1/books/{book['id']}/price-history")).json() == []
+    assert (await auth.get(f"/api/v1/books/{book['id']}")).json()["price_history"] == []
 
 
 async def test_offerless_amazon_item_counts_as_no_data(

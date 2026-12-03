@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest"
 import {
   DEFAULT_SORT,
+  SORT_OPTIONS,
+  type BookFilters,
   activeChips,
   applyFilters,
   countActive,
   emptyFilters,
+  forVisitor,
   parseFilters,
   removeChip,
   serializeFilters,
+  sortOptionsFor,
   toApiQuery,
 } from "./codec"
 
@@ -127,5 +131,22 @@ describe("chips", () => {
 
   it("does not count sort as an active filter", () => {
     expect(countActive(parseFilters(qs("sort=title")))).toBe(0)
+  })
+})
+
+describe("what a visitor may filter and sort by", () => {
+  it("drops the filters and the sort the backend refuses visitors (they would reveal what is hidden), keeping the rest", () => {
+    const owner: BookFilters = { ...emptyFilters(), q: "dune", tag: ["scifi"], signed: true, has_file: true, price_min: 5, price_max: 50, rating_min: 3, sort: "-price" }
+    expect(forVisitor(owner)).toEqual({ ...emptyFilters(), q: "dune", tag: ["scifi"], signed: true, rating_min: 3 })
+  })
+
+  it("keeps a sort that is public", () => {
+    expect(forVisitor({ ...emptyFilters(), sort: "-rating" }).sort).toBe("-rating")
+  })
+
+  it("offers visitors every sort option but the price one", () => {
+    expect(sortOptionsFor(false).map((o) => o.value)).not.toContain("-price")
+    expect(sortOptionsFor(true).map((o) => o.value)).toContain("-price")
+    expect(sortOptionsFor(false)).toHaveLength(SORT_OPTIONS.length - 1)
   })
 })

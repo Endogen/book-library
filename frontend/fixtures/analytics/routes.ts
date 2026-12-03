@@ -3,6 +3,7 @@ import type { Book, BookSummary } from "../../src/lib/api/schemas"
 import { analyticsQuerySchema, dashboardSchema, emptyGroup, filterGroupSchema, toDashboardInput, type Dashboard } from "../../src/lib/api/schemas/analytics.ts"
 import { goals, healthReport, insights, seedDashboards, type StoredGoals } from "./content.ts"
 import { catalog, filterBooks, QueryError, resolveRange, runQuery } from "./engine.ts"
+import { privateKeysIn } from "./privacy.ts"
 import { DIM } from "./semantic.ts"
 
 interface Req {
@@ -19,6 +20,8 @@ export type AnalyticsRoute = [method: string, pattern: RegExp, handler: Handler]
 export interface AnalyticsDeps {
   books: () => Book[]
   summarize: (b: Book) => BookSummary
+  /** The same row as a visitor may see it (the owner-only fields left out). */
+  redact: (row: BookSummary) => BookSummary
   json: (data: unknown, status?: number) => Res
   fail: (status: number, code: string, message: string, details?: unknown) => Res
   newDashboardId: () => string
@@ -53,6 +56,9 @@ export function mockToday(books: Book[]): Date {
   return new Date(`${shift(latest, 30)}T12:00:00Z`)
 }
 
+/** The buying goals are the owner's; a visitor gets them as null (reading goals stay public). */
+const withoutBuying = <G extends object>(goals: G): G => ({ ...goals, buying_target: null, buying_budget: null, buying_count: null, buying_spend: null })
+
 const DEFAULT_GOALS: StoredGoals = { reading_target: 12, buying_target: 10, buying_budget: 400 }
 
 export function createAnalyticsRoutes(deps: AnalyticsDeps) {
@@ -61,6 +67,12 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
   let storedGoals: StoredGoals = { ...DEFAULT_GOALS }
   const needAuth = (r: { session: { authed: boolean } }) => (r.session.authed ? null : fail(401, "unauthorized", "Sign in to make changes."))
   const invalid = (message: string, details: unknown) => fail(422, "invalid_query", message, details)
+  const ownerOnly = (keys: string[]): Res => fail(403, "owner_only", "Log in to use the owner's private details (what was paid, where books are kept, who has them).", { fields: keys })
+  /** A visitor's query that reaches into private data is refused before it runs, like the backend does. */
+  const refuseVisitor = (r: { session: { authed: boolean } }, query: Parameters<typeof privateKeysIn>[0]): Res | null => {
+    const keys = r.session.authed ? [] : privateKeysIn(query)
+    return keys.length ? ownerOnly(keys) : null
+  }
   const queryFailure = (e: unknown): Res => {
     if (e instanceof QueryError) return invalid(e.message, e.details)
     throw e
@@ -69,6 +81,8 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
   const query: Handler = (req) => {
     const parsed = analyticsQuerySchema.safeParse(req.body ?? {})
     if (!parsed.success) return invalid("Invalid analytics query.", { errors: parsed.error.issues.map((i) => ({ loc: i.path, message: i.message, type: i.code })) })
+    const refused = refuseVisitor(req, parsed.data)
+    if (refused) return refused
     try {
       const books = enrichBooks(deps.books())
       return json(runQuery(books, parsed.data, mockToday(books)))
@@ -81,6 +95,8 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
     const body = (req.body ?? {}) as { filter?: unknown; limit?: number; offset?: number; date_range?: never; date_field?: string; sort?: string }
     const filter = filterGroupSchema.safeParse(body.filter ?? emptyGroup())
     if (!filter.success) return invalid("Invalid filter.", {})
+    const refused = refuseVisitor(req, { filter: filter.data, date_field: body.date_field })
+    if (refused) return refused
     try {
       const books = enrichBooks(deps.books())
       let matched = filterBooks(books, filter.data)
@@ -88,7 +104,7 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
       const field = body.date_field ?? "added_at"
       if (window) matched = matched.filter((b) => { const v = DIM.get(field)?.raw(b)[0]; return typeof v === "string" && v >= window.from && v <= window.to })
       const [limit, offset] = [Math.min(200, body.limit ?? 50), body.offset ?? 0]
-      return json({ items: matched.slice(offset, offset + limit).map(deps.summarize), total: matched.length, limit, offset })
+      return json({ items: matched.slice(offset, offset + limit).map((b) => (req.session.authed ? deps.summarize(b) : deps.redact(deps.summarize(b)))), total: matched.length, limit, offset })
     } catch (e) {
       return queryFailure(e)
     }
@@ -149,7 +165,7 @@ export function createAnalyticsRoutes(deps: AnalyticsDeps) {
     ["POST", /^\/analytics\/books$/, drilldown],
     ["GET", /^\/analytics\/insights$/, (r) => json(insights(data(), Number(r.search?.get("limit") ?? 12)))],
     ["GET", /^\/analytics\/health$/, () => json(healthReport(data()))],
-    ["GET", /^\/analytics\/goals$/, () => json(goalsBody())],
+    ["GET", /^\/analytics\/goals$/, (r) => json(r.session.authed ? goalsBody() : withoutBuying(goalsBody()))],
     ["PUT", /^\/analytics\/goals$/, guarded((r) => ((storedGoals = { ...storedGoals, ...(r.body as Partial<StoredGoals>) }), json(goalsBody())))],
     ["GET", /^\/dashboards$/, () => json(dashboards)],
     ["POST", /^\/dashboards$/, (r) => saveDashboard(r)],

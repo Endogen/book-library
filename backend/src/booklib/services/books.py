@@ -19,7 +19,9 @@ from booklib.schemas.book import (
 )
 from booklib.schemas.book_filters import BookListQuery
 from booklib.services import book_filters, covers, isbn, price_history
+from booklib.services.analytics import privacy
 from booklib.services.files import list_file_meta
+from booklib.services.viewer import Viewer, redact_book
 
 PRICE_HISTORY_IN_DETAIL = 30
 _IMAGE_FIELDS = ("cover_image_id", "spine_image_id")
@@ -118,22 +120,27 @@ async def delete_book(session: AsyncSession, book_id: uuid.UUID) -> None:
     await session.commit()
 
 
-async def book_detail(session: AsyncSession, book: Book) -> BookOut:
-    files: list[BookFileMeta] = await list_file_meta(session, book.id)
+async def book_detail(session: AsyncSession, book: Book, viewer: Viewer) -> BookOut:
+    """The full record; a visitor gets it without the owner's private fields and files."""
     out = BookOut.model_validate(book)
-    out.files = files
-    out.has_file = bool(files)
+    if viewer.is_owner:
+        files: list[BookFileMeta] = await list_file_meta(session, book.id)
+        out.files = files
+        out.has_file = bool(files)
     out.price_history = await price_history.list_price_points(
         session, book.id, PRICE_HISTORY_IN_DETAIL
     )
-    return out
+    return redact_book(out, viewer)
 
 
-async def get_book_detail(session: AsyncSession, book_id: uuid.UUID) -> BookOut:
-    return await book_detail(session, await get_book(session, book_id))
+async def get_book_detail(session: AsyncSession, book_id: uuid.UUID, viewer: Viewer) -> BookOut:
+    return await book_detail(session, await get_book(session, book_id), viewer)
 
 
-async def list_books(session: AsyncSession, query: BookListQuery) -> tuple[list[BookSummary], int]:
+async def list_books(
+    session: AsyncSession, query: BookListQuery, viewer: Viewer
+) -> tuple[list[BookSummary], int]:
+    privacy.guard_book_list(query, query.sort, viewer)
     conditions = book_filters.build_conditions(query)
     total = await session.scalar(select(func.count()).select_from(Book).where(*conditions))
     statement = (
@@ -147,5 +154,5 @@ async def list_books(session: AsyncSession, query: BookListQuery) -> tuple[list[
     for book, has_file in (await session.execute(statement)).all():
         summary = BookSummary.model_validate(book)
         summary.has_file = has_file
-        summaries.append(summary)
+        summaries.append(redact_book(summary, viewer))
     return summaries, total or 0

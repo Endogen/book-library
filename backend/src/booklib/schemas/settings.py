@@ -1,6 +1,13 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 DEFAULT_COLUMNS = [
     "cover",
@@ -14,11 +21,31 @@ DEFAULT_COLUMNS = [
 ]
 ViewName = Literal["shelf", "library", "list"]
 
+MAX_COLUMNS = 40
+# Column ids are identifiers the frontend defines (book fields); the backend only keeps them
+# short and harmless, it does not know the list.
+ColumnId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,39}$")]
+# BCP-47-like: a language subtag, then hyphen-separated alphanumeric subtags ("de-DE").
+Locale = Annotated[
+    str, StringConstraints(pattern=r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$", max_length=35)
+]
+
+
+def _unique(columns: list[str]) -> list[str]:
+    if len(set(columns)) != len(columns):
+        raise ValueError("columns must not contain duplicates")
+    return columns
+
+
+Columns = Annotated[
+    list[ColumnId], Field(min_length=1, max_length=MAX_COLUMNS), AfterValidator(_unique)
+]
+
 
 class UiSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    columns: list[str] = Field(default_factory=lambda: list(DEFAULT_COLUMNS), min_length=1)
+    columns: Columns = Field(default_factory=lambda: list(DEFAULT_COLUMNS))
     default_view: ViewName = "shelf"
 
 
@@ -29,13 +56,13 @@ class SiteSettings(BaseModel):
 
     ui: UiSettings = Field(default_factory=UiSettings)
     currency: str = Field(default="EUR", pattern=r"^[A-Z]{3}$")
-    locale: str = Field(default="en", min_length=2, max_length=16)
+    locale: Locale = "en"
 
 
 class UiSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    columns: list[str] | None = Field(default=None, min_length=1)
+    columns: Columns | None = None
     default_view: ViewName | None = None
 
 
@@ -44,7 +71,7 @@ class SiteSettingsUpdate(BaseModel):
 
     ui: UiSettingsUpdate | None = None
     currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
-    locale: str | None = Field(default=None, min_length=2, max_length=16)
+    locale: Locale | None = None
 
     @field_validator("currency")
     @classmethod

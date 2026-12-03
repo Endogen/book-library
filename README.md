@@ -82,12 +82,13 @@ copy .env.example .env     # set POSTGRES_PASSWORD, BOOKLIB_ADMIN_PASSWORD, BOOK
 docker compose up -d
 ```
 
-This starts PostgreSQL and the API (published on `127.0.0.1:8000` only). **The web app is not part of the compose file yet**
-(there is no frontend Dockerfile): run it next to the stack with `npm run build && npm start` in `frontend/` with
-`BOOKLIB_BACKEND_URL=http://127.0.0.1:8000` set at build time (the `/api` and `/mcp` rewrites are fixed by `next build`),
-and put a reverse proxy with HTTPS in front of the web app (the camera scanner only works on HTTPS or localhost).
-Set `BOOKLIB_COOKIE_SECURE=true` and `BOOKLIB_PUBLIC_URL=https://your-host`.
-The compose file has not been run on the development machine (no Docker there), so treat it as a starting point.
+This starts PostgreSQL, the API (published on `127.0.0.1:8000` only) and the web app on `:3000`. Put a reverse proxy with
+HTTPS in front of the web app (the camera scanner only works on HTTPS or localhost) and set `BOOKLIB_COOKIE_SECURE=true`
+and `BOOKLIB_PUBLIC_URL=https://your-host`. The web app's image is built with the backend's address
+(`BOOKLIB_BACKEND_URL=http://backend:8000`, a build arg of the `frontend` service) because `next build` fixes the `/api`
+and `/mcp` rewrites. The compose file has not been run on the development machine (no Docker there), so treat it as a
+starting point; the web app's standalone build itself is checked locally (`NEXT_STANDALONE=1 npm run build`, then
+`node .next/standalone/server.js`).
 
 ## Configure
 

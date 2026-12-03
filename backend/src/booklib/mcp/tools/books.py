@@ -16,7 +16,7 @@ from booklib.mcp.book_fields import (
     keyword,
     with_book_fields,
 )
-from booklib.mcp.context import Context, runtime_of
+from booklib.mcp.context import Context, runtime_of, viewer_for
 from booklib.mcp.reading import reading_dates
 from booklib.mcp.registry import tool
 from booklib.mcp.reply import ActionableError, reply
@@ -27,6 +27,7 @@ from booklib.schemas.book import BookCreate, BookPage, BookUpdate
 from booklib.schemas.book_filters import SORT_KEYS, BookFilters, BookListQuery
 from booklib.services import books, images
 from booklib.services.analytics import drilldown
+from booklib.services.viewer import OWNER, Viewer
 
 LIST_FILTERS = (
     "author",
@@ -61,12 +62,13 @@ async def _search_page(
     sort: str | None,
     limit: int,
     offset: int,
+    viewer: Viewer,
 ) -> BookPage | BooksPage:
     if tree is not None:
         body = BooksQuery(filter=tree, book_filters=filters, sort=sort, limit=limit, offset=offset)
-        return await drilldown.list_books(session, body)
+        return await drilldown.list_books(session, body, viewer)
     query = BookListQuery(**filters.model_dump(), sort=sort, limit=limit, offset=offset)
-    items, total = await books.list_books(session, query)
+    items, total = await books.list_books(session, query, viewer)
     return BookPage(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -167,7 +169,9 @@ async def search_books(
         "price_max": price_max,
     }
     async with runtime_of(ctx).session() as session:
-        page = await _search_page(session, _filters(arguments), filter, sort, limit, offset)
+        page = await _search_page(
+            session, _filters(arguments), filter, sort, limit, offset, viewer_for(ctx)
+        )
     end = page.offset + len(page.items)
     return reply(
         _search_summary(page),
@@ -209,7 +213,7 @@ async def get_book(
             book = await books.get_book_by_barcode(session, barcode)
         else:
             book = await books.get_book(session, parse_book_id(book_id or ""))
-        detail = await books.book_detail(session, book)
+        detail = await books.book_detail(session, book, viewer_for(ctx))
     return reply(
         f"{detail.title} by {present.byline(detail.authors)} ({detail.read_status.value})",
         book=present.full(detail, set(include or [])),
@@ -254,7 +258,7 @@ async def add_book(ctx: Context, **fields: Any) -> CallToolResult:
     async with rt.session() as session:
         if cover_url:
             data.cover_image_id = await _cover_id(rt, session, cover_url)
-        created = await books.book_detail(session, await books.create_book(session, data))
+        created = await books.book_detail(session, await books.create_book(session, data), OWNER)
     return reply(f"Added '{created.title}' (id {created.id})", book=present.full(created, set()))
 
 
@@ -298,7 +302,7 @@ async def update_book(ctx: Context, **arguments: Any) -> CallToolResult:
             patch["cover_image_id"] = await _cover_id(rt, session, cover_url)
         patch = await _with_dimensions(session, book_id, patch)
         updated = await books.update_book(session, book_id, BookUpdate.model_validate(patch))
-        detail = await books.book_detail(session, updated)
+        detail = await books.book_detail(session, updated, OWNER)
     return reply(f"Updated '{detail.title}'", book=present.full(detail, set()))
 
 
@@ -318,7 +322,7 @@ async def delete_book(
     Deleting cannot be undone (export_collection first if unsure)."""
     book_uuid = parse_book_id(book_id)
     async with runtime_of(ctx).session() as session:
-        detail = await books.get_book_detail(session, book_uuid)
+        detail = await books.get_book_detail(session, book_uuid, OWNER)
         preview = present.brief(detail)
         title = f"'{detail.title}' by {present.byline(detail.authors)}"
         if not confirm:

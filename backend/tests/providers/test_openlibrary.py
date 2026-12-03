@@ -111,6 +111,9 @@ async def test_text_search_maps_search_json_docs(client: httpx.AsyncClient, web:
     assert first["cover_url"].startswith("https://covers.openlibrary.org/b/id/")
     assert first["provider_url"].startswith("https://openlibrary.org/works/")
     assert first["barcode"] is None  # a work spans many editions: no barcode is guessed
+    # first_publish_year is the WORK's year, not this edition's: it must not become a date
+    assert first["published_date"] is None
+    assert all(c["published_date"] is None for c in group["candidates"])
     request = web.requests[0]
     assert request.url.params["title"] == "Crime and Punishment"
     assert request.url.params["author"] == "Dostoevsky"

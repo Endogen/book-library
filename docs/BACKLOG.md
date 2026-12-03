@@ -1,26 +1,11 @@
 # Open topics to revisit
 
-Collected from the multi-perspective code review (see the "Multi-perspective code review" entry in `LOG.md`).
-Nothing here is decided. Each item says what was found and where, so it can be picked up cold.
+Collected from the multi-perspective code review (see the "Multi-perspective code review" entry in `LOG.md`); what has been done is in `LOG.md` ("Backlog round one", 2026-12-03), not here.
+Each item says what was found and where, so it can be picked up cold.
 
 ## Needs a decision
 
-1. **What anonymous visitors can see.** Everything the owner enters is public by design: `GET /books/{id}` and the list return `buy_price`, `buy_date`, `bought_at`, `condition`, `notes`, `lent_to`, `location`. `/analytics/*` and `/stats/*` expose spend totals, and `GET /files/{id}` serves every uploaded ebook/PDF. Hiding these from non-owners means stripping them in `BookOut`/`BookSummary` for non-owners, plus frontend work. A product decision.
-2. **API token power.** `api/tokens.py` only needs `AuthDep`, so a leaked agent token can create and revoke other tokens. Option: make `/tokens` session-only.
-3. **Logout.** It only clears the cookie, so a stolen session cookie stays valid for up to 30 days (until the password changes). Option: server-side session revocation.
-4. **First-run setup.** `POST /auth/setup` is open while no password exists. If `BOOKLIB_ADMIN_PASSWORD` is unset on a public host, anyone can claim the site.
-5. **Signed export link.** The MCP `export_collection` link is a bearer credential in the query string: replayable for 10 minutes, not tied to the issuing token (revoking the token does not kill it), can end up in access logs.
-6. **MCP fail-open.** `mcp/caller.py` `caller_of(None)` returns LOCAL (full write access) if the SDK ever delivers a message without an HTTP request. Option: mark stdio explicitly.
-7. **Security headers.** `next.config.ts` sets nosniff, Referrer-Policy, X-Frame-Options and Permissions-Policy, but no CSP and no HSTS. A CSP needs a nonce strategy under Cache Components. There is also no `global-error.tsx` (an error in the root layout has no fallback UI).
-8. **Bulk tagging.** `docs/ARCHITECTURE.md` mentions it, but there is no UI (the dead `useBulkTag` hook was removed). Build it, or drop it from the docs?
-9. **ISBN update side effect.** `PATCH {"isbn10": X}` silently rewrites an existing `barcode` to the ISBN-13 derived from X. Looks intentional, but surprising.
-10. **Unused but documented routes.** `/stats/*` (3 routes, `services/analytics/legacy.py`, described as "for simple clients") and `GET /books/{id}/price-history` (price history is already in the book detail). Keep or delete?
-11. **Frontend container.** There is no Dockerfile for the frontend, so `docker compose` cannot serve the site. `next.config.ts` reads `BOOKLIB_BACKEND_URL` at build time for the rewrites (needs a build arg) and the app has no `output: "standalone"`.
-12. **Settings validation.** `ui.columns` and `locale` in settings are unvalidated (a 10 000-character column name was accepted).
-13. **Open Library dates.** Open Library text search fills `published_date` with `first_publish_year` (the work's year, not the edition's); it can win in the merged candidate when other providers have no date.
-14. **Reader.** `parsePhotoRoute` says a reload on `review` returns to capture, but only `read` is redirected (a reload on `review` shows a blank manual form with title and author). The reader's close uses `window.location.assign` (hard navigation) on Escape. Both may be intentional.
-15. **File removal in the book form.** Should a failed removal keep the list visible with an inline error (current) or revert optimistically?
-16. **Un-exporting internal-only exports.** About 55 symbols are exported but only used in their own file (`knip`). Dropping the `export` is cosmetic churn; some are `*Props` types that may be wanted public.
+1. **Content-Security-Policy.** `next.config.ts` now sets HSTS and `global-error.tsx` exists, but there is still no CSP: it needs a nonce strategy under Cache Components (a per-request nonce makes the prerendered shell dynamic).
 
 ## Not fixed (verified, left alone)
 

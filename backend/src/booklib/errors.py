@@ -36,6 +36,21 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class OwnerOnly(ForbiddenError):
+    """A visitor asked for something built from the owner's private data."""
+
+    code = "owner_only"
+
+    def __init__(self, fields: list[str]) -> None:
+        names = ", ".join(fields)
+        super().__init__(
+            f"{names} {'is' if len(fields) == 1 else 'are'} owner-only: log in "
+            "(or send an API token) to use "
+            f"{'it' if len(fields) == 1 else 'them'}",
+            details={"fields": fields},
+        )
+
+
 class ConflictError(AppError):
     status_code = 409
     code = "conflict"

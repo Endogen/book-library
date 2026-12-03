@@ -1,7 +1,7 @@
 """Query-string models for listing/filtering books.
 
-``BookFilters`` is shared with the analytics/stats endpoints ("all accept the same filter
-params as /books"); ``BookListQuery`` adds sorting and pagination.
+``BookFilters`` is shared with the analytics drill-down (``book_filters``: the same
+params as /books); ``BookListQuery`` adds sorting and pagination.
 """
 
 import re

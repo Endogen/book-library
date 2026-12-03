@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import time
+import uuid
 import zipfile
 from unittest.mock import patch
 
@@ -11,7 +12,9 @@ from fastapi import FastAPI
 from itsdangerous import TimestampSigner, URLSafeTimedSerializer
 
 from booklib.mcp import export_links
+from booklib.services import tokens
 from tests.conftest import client_for
+from tests.mcp.conftest import new_token
 from tests.mcp.support import call, connect, payload, text_of
 
 CSV = "Title,Author,ISBN13\nDune,Frank Herbert,9780441172719\nNeuromancer,William Gibson,\n"
@@ -99,6 +102,55 @@ async def test_an_expired_link_is_refused(app: FastAPI, library: dict) -> None:
         )
     response = await download(app, f"{export_links.DOWNLOAD_PATH}?t={stale}")
     assert response.status_code == 401
+
+
+async def test_a_link_works_once_and_then_is_spent(app: FastAPI, token: str, library: dict) -> None:
+    async with connect(app, token) as client:
+        path = payload(await call(client, "export_collection"))["download"]["path"]
+    first = await download(app, path)
+    assert first.status_code == 200
+    replay = await download(app, path)
+    assert replay.status_code == 401
+    assert "already been used" in replay.json()["error"]["message"]
+    assert "export_collection" in replay.json()["error"]["message"]
+
+
+async def test_revoking_the_issuing_token_kills_its_unused_links(
+    app: FastAPI, library: dict
+) -> None:
+    token_id, plaintext = await new_token(app, "issuer")
+    _, bystander = await new_token(app, "bystander")
+    async with connect(app, plaintext) as client:
+        doomed = payload(await call(client, "export_collection"))["download"]["path"]
+    async with connect(app, bystander) as client:
+        unrelated = payload(await call(client, "export_collection"))["download"]["path"]
+    async with app.state.session_factory() as session:
+        await tokens.revoke_token(session, uuid.UUID(token_id))
+    refused = await download(app, doomed)
+    assert refused.status_code == 401
+    assert "revoked" in refused.json()["error"]["message"]
+    assert (await download(app, unrelated)).status_code == 200
+
+
+async def test_a_link_without_the_issuer_or_nonce_of_this_format_is_refused(
+    app: FastAPI, library: dict
+) -> None:
+    secret = app.state.settings.secret_key.get_secret_value()
+    old_format = URLSafeTimedSerializer(secret, salt=export_links.SALT).dumps(
+        {"ids": None, "files": True, "images": True}
+    )
+    response = await download(app, f"{export_links.DOWNLOAD_PATH}?t={old_format}")
+    assert response.status_code == 401
+
+
+def test_spent_links_are_remembered_only_until_they_would_have_expired() -> None:
+    now = [100.0]
+    spent = export_links.SpentLinks(clock=lambda: now[0])
+    assert spent.consume("n1", ttl_s=600) is True
+    assert spent.consume("n1", ttl_s=600) is False
+    now[0] += 601
+    assert spent.consume("n2", ttl_s=600) is True  # also prunes n1
+    assert len(spent) == 1
 
 
 async def test_the_download_route_needs_a_token_parameter(app: FastAPI) -> None:

@@ -38,6 +38,8 @@ HINTS: dict[str, str] = {
     "query_timeout": "narrow the filter or date_range, or use fewer dimensions",
     "fetch_failed": "the remote URL could not be fetched; try again or use another source",
     "url_not_allowed": "only public http(s) URLs are fetched",
+    "owner_only": "anonymous callers cannot use the owner's private data (spend, purchase "
+    "dates, shop, location, loans, digital copies): drop those fields, or send an API token",
     "invalid_csv": "check the header row; GET /api/v1/import/csv/template shows the columns",
 }
 

@@ -15,6 +15,7 @@ from booklib.schemas.analytics import (
 )
 from booklib.services import app_settings
 from booklib.services.analytics import engine
+from booklib.services.viewer import Viewer
 
 SETTINGS_KEY = "analytics.goals"
 TOLERANCE = 0.1  # within 10 % of the expected pace (at least one unit) counts as on track
@@ -106,9 +107,18 @@ async def _totals(
     return (await engine.run_query(session, query, today=today)).totals
 
 
-async def progress(session: AsyncSession, year: int, today: date | None = None) -> GoalsResponse:
+def _visible_targets(targets: dict[str, Any], viewer: Viewer) -> dict[str, Any]:
+    """Buying goals are built from purchase dates and prices: a visitor sees only reading."""
+    if viewer.is_owner:
+        return targets
+    return {**targets, "buying_target": None, "buying_budget": None}
+
+
+async def progress(
+    session: AsyncSession, year: int, today: date | None = None, *, viewer: Viewer
+) -> GoalsResponse:
     day = today or date.today()
-    targets = await read_targets(session)
+    targets = _visible_targets(await read_targets(session), viewer)
     reading, count, budget = (
         targets[k] for k in ("reading_target", "buying_target", "buying_budget")
     )

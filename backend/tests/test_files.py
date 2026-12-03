@@ -34,7 +34,7 @@ async def test_upload_requires_login(anonymous: httpx.AsyncClient, book: dict[st
 
 
 async def test_text_upload_stores_metadata_and_text_content(
-    auth: httpx.AsyncClient, anonymous: httpx.AsyncClient, book: dict[str, Any]
+    auth: httpx.AsyncClient, book: dict[str, Any]
 ) -> None:
     response = await upload(auth, book["id"], "story.txt", TEXT)
     assert response.status_code == 201
@@ -47,10 +47,10 @@ async def test_text_upload_stores_metadata_and_text_content(
     assert meta["has_text"] is True
     assert meta["book_id"] == book["id"]
 
-    streamed = await anonymous.get(f"{API}/files/{meta['id']}")
+    streamed = await auth.get(f"{API}/files/{meta['id']}")
     assert streamed.status_code == 200
     assert streamed.content == TEXT
-    text_body = await anonymous.get(f"{API}/files/{meta['id']}/text")
+    text_body = await auth.get(f"{API}/files/{meta['id']}/text")
     assert text_body.text == TEXT.decode()
     assert text_body.headers["content-type"].startswith("text/plain")
 
@@ -128,13 +128,13 @@ async def test_duplicate_upload_is_idempotent(
 
 
 async def test_files_are_listed_and_shown_on_the_book(
-    auth: httpx.AsyncClient, anonymous: httpx.AsyncClient, book: dict[str, Any]
+    auth: httpx.AsyncClient, book: dict[str, Any]
 ) -> None:
     await upload(auth, book["id"], "a.txt", TEXT)
     await upload(auth, book["id"], "b.pdf", PDF_BYTES)
-    listed = (await anonymous.get(f"{API}/books/{book['id']}/files")).json()
+    listed = (await auth.get(f"{API}/books/{book['id']}/files")).json()
     assert [f["filename"] for f in listed] == ["a.txt", "b.pdf"]
-    detail = (await anonymous.get(f"{API}/books/{book['id']}")).json()
+    detail = (await auth.get(f"{API}/books/{book['id']}")).json()
     assert [f["filename"] for f in detail["files"]] == ["a.txt", "b.pdf"]
     assert detail["has_file"] is True
     assert "sha256" in detail["files"][0]
@@ -193,9 +193,9 @@ async def stored(auth: httpx.AsyncClient, book: dict[str, Any]) -> dict[str, Any
 
 
 async def test_full_response_advertises_ranges_and_validators(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any]
+    auth: httpx.AsyncClient, stored: dict[str, Any]
 ) -> None:
-    response = await anonymous.get(stored["url"])
+    response = await auth.get(stored["url"])
     assert response.status_code == 200
     assert response.content == stored["data"]
     assert response.headers["accept-ranges"] == "bytes"
@@ -220,9 +220,9 @@ async def test_full_response_advertises_ranges_and_validators(
     ],
 )
 async def test_single_range_returns_206(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any], header: str, start: int, end: int
+    auth: httpx.AsyncClient, stored: dict[str, Any], header: str, start: int, end: int
 ) -> None:
-    response = await anonymous.get(stored["url"], headers={"Range": header})
+    response = await auth.get(stored["url"], headers={"Range": header})
     assert response.status_code == 206, header
     assert response.content == stored["data"][start : end + 1]
     assert response.headers["content-range"] == f"bytes {start}-{end}/1024"
@@ -231,9 +231,9 @@ async def test_single_range_returns_206(
 
 @pytest.mark.parametrize("header", ["bytes=1024-", "bytes=2000-3000", "bytes=-0", "bytes=9-3"])
 async def test_unsatisfiable_range_returns_416(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any], header: str
+    auth: httpx.AsyncClient, stored: dict[str, Any], header: str
 ) -> None:
-    response = await anonymous.get(stored["url"], headers={"Range": header})
+    response = await auth.get(stored["url"], headers={"Range": header})
     assert response.status_code == 416
     assert response.headers["content-range"] == "bytes */1024"
     assert response.json()["error"]["code"] == "range_not_satisfiable"
@@ -241,37 +241,35 @@ async def test_unsatisfiable_range_returns_416(
 
 @pytest.mark.parametrize("header", ["bytes=0-1,5-6", "items=0-5", "bytes=abc", "bytes=-", ""])
 async def test_unsupported_or_malformed_range_is_ignored(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any], header: str
+    auth: httpx.AsyncClient, stored: dict[str, Any], header: str
 ) -> None:
-    response = await anonymous.get(stored["url"], headers={"Range": header})
+    response = await auth.get(stored["url"], headers={"Range": header})
     assert response.status_code == 200
     assert response.content == stored["data"]
 
 
 async def test_if_range_validator_controls_range_handling(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any]
+    auth: httpx.AsyncClient, stored: dict[str, Any]
 ) -> None:
     etag = f'"{stored["meta"]["sha256"]}"'
-    fresh = await anonymous.get(stored["url"], headers={"Range": "bytes=0-9", "If-Range": etag})
+    fresh = await auth.get(stored["url"], headers={"Range": "bytes=0-9", "If-Range": etag})
     assert fresh.status_code == 206
-    stale = await anonymous.get(stored["url"], headers={"Range": "bytes=0-9", "If-Range": '"x"'})
+    stale = await auth.get(stored["url"], headers={"Range": "bytes=0-9", "If-Range": '"x"'})
     assert stale.status_code == 200
     assert len(stale.content) == 1024
 
 
-async def test_conditional_get_and_head(
-    anonymous: httpx.AsyncClient, stored: dict[str, Any]
-) -> None:
+async def test_conditional_get_and_head(auth: httpx.AsyncClient, stored: dict[str, Any]) -> None:
     etag = f'"{stored["meta"]["sha256"]}"'
-    not_modified = await anonymous.get(stored["url"], headers={"If-None-Match": etag})
+    not_modified = await auth.get(stored["url"], headers={"If-None-Match": etag})
     assert not_modified.status_code == 304
     assert not_modified.content == b""
-    head = await anonymous.head(stored["url"])
+    head = await auth.head(stored["url"])
     assert head.status_code == 200
     assert head.content == b""
     assert head.headers["content-length"] == "1024"
     assert head.headers["accept-ranges"] == "bytes"
-    head_range = await anonymous.head(stored["url"], headers={"Range": "bytes=10-19"})
+    head_range = await auth.head(stored["url"], headers={"Range": "bytes=10-19"})
     assert head_range.status_code == 206
     assert head_range.headers["content-length"] == "10"
 

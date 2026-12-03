@@ -32,9 +32,16 @@ async def record(session: AsyncSession, book_id: str, price: str, age_days: int,
 
 async def test_empty_history(auth: httpx.AsyncClient) -> None:
     book = await create_book(auth, title="x")
-    response = await auth.get(f"{API}/books/{book['id']}/price-history")
-    assert response.status_code == 200
-    assert response.json() == []
+    assert (await auth.get(f"{API}/books/{book['id']}")).json()["price_history"] == []
+
+
+async def test_the_separate_history_route_is_gone(
+    auth: httpx.AsyncClient, anonymous: httpx.AsyncClient
+) -> None:
+    """The history is part of the book detail; there is no second route for it."""
+    book = await create_book(auth, title="x")
+    for http in (auth, anonymous):
+        assert (await http.get(f"{API}/books/{book['id']}/price-history")).status_code == 404
 
 
 async def test_history_is_public_newest_first_with_json_numbers(
@@ -44,7 +51,7 @@ async def test_history_is_public_newest_first_with_json_numbers(
     await record(session, book["id"], "10.50", 10)
     await record(session, book["id"], "12.00", 1, availability=Availability.out_of_stock)
     await record(session, book["id"], "11.25", 5, source="abebooks")
-    points = (await anonymous.get(f"{API}/books/{book['id']}/price-history")).json()
+    points = (await anonymous.get(f"{API}/books/{book['id']}")).json()["price_history"]
     assert [p["price"] for p in points] == [12.0, 11.25, 10.5]
     assert points[0]["availability"] == "out_of_stock"
     assert points[1]["source"] == "abebooks"
@@ -95,17 +102,7 @@ async def test_detail_shows_only_the_last_30_points(
     detail = (await auth.get(f"{API}/books/{book['id']}")).json()
     assert len(detail["price_history"]) == 30
     assert detail["price_history"][0]["price"] == 10.0  # newest
-    full = (await auth.get(f"{API}/books/{book['id']}/price-history")).json()
-    assert len(full) == 35
-    limited = (
-        await auth.get(f"{API}/books/{book['id']}/price-history", params={"limit": 3})
-    ).json()
-    assert len(limited) == 3
-
-
-async def test_history_endpoint_404_for_unknown_book(client: httpx.AsyncClient) -> None:
-    response = await client.get(f"{API}/books/{uuid.uuid4()}/price-history")
-    assert response.status_code == 404
+    assert detail["price_history"][-1]["price"] == 39.0  # the 30th newest
 
 
 async def test_history_is_removed_with_the_book(

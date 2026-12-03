@@ -7,11 +7,12 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.config import Settings
-from booklib.errors import UnauthorizedError
+from booklib.errors import ForbiddenError, UnauthorizedError
 from booklib.providers.registry import ProviderRegistry
 from booklib.services import auth as auth_service
 from booklib.services.auth import AuthState, Principal
 from booklib.services.remote_fetch import RemoteFetcher
+from booklib.services.viewer import OWNER, VISITOR, Viewer
 
 
 def get_settings(request: Request) -> Settings:
@@ -71,3 +72,29 @@ async def require_auth(
 
 
 AuthDep = Depends(require_auth)
+
+
+async def require_session(
+    principal: Annotated[Principal, Depends(require_auth)],
+) -> Principal:
+    """Browser session only: an API token must not be able to manage API tokens."""
+    if principal.kind != "session":
+        raise ForbiddenError(
+            "This needs a browser session: log in with the admin password. "
+            "API tokens cannot manage API tokens.",
+            code="session_required",
+        )
+    return principal
+
+
+SessionOnlyDep = Depends(require_session)
+
+
+async def get_viewer(
+    principal: Annotated[Principal | None, Depends(optional_principal)],
+) -> Viewer:
+    """The owner (cookie or bearer token) or an anonymous visitor."""
+    return OWNER if principal is not None else VISITOR
+
+
+ViewerDep = Annotated[Viewer, Depends(get_viewer)]

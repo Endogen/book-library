@@ -19,6 +19,7 @@ export const measureSchema = z.looseObject({
   additive: z.boolean().default(false),
   polarity: z.enum(["up", "down", "neutral"]).default("neutral"),
   requires: z.array(z.string()).default([]),
+  owner_only: z.boolean().default(false),
 })
 export type Measure = z.infer<typeof measureSchema>
 
@@ -36,6 +37,7 @@ export const dimensionSchema = z.looseObject({
   buckets: z.record(z.string(), z.unknown()).nullish(),
   time_grains: z.array(z.string()).nullish(),
   natural_order: z.boolean().default(false),
+  owner_only: z.boolean().default(false),
 })
 export type Dimension = z.infer<typeof dimensionSchema>
 
@@ -47,6 +49,7 @@ export const fieldInfoSchema = z.looseObject({
   value_kind: z.string().default("text"),
   filter_ops: z.array(z.string()).default([]),
   values: z.array(z.string()).nullish(),
+  owner_only: z.boolean().default(false),
 })
 export type FieldInfo = z.infer<typeof fieldInfoSchema>
 
@@ -62,6 +65,17 @@ export const analyticsCatalogSchema = z.looseObject({
   widget_types: z.record(z.string(), z.unknown()).default({}),
 })
 export type AnalyticsCatalog = z.infer<typeof analyticsCatalogSchema>
+
+/** What this viewer may build with: the backend answers a visitor who asks for an `owner_only` entry (spend, shelf, loans...) with 403. */
+export function catalogForViewer(catalog: AnalyticsCatalog, authenticated: boolean): AnalyticsCatalog {
+  if (authenticated) return catalog
+  return {
+    ...catalog,
+    measures: catalog.measures.filter((m) => !m.owner_only),
+    dimensions: catalog.dimensions.filter((d) => !d.owner_only),
+    fields: catalog.fields.filter((f) => !f.owner_only),
+  }
+}
 
 /* ------------------------------------------------------------ filter groups */
 
@@ -90,6 +104,22 @@ export const filterGroupSchema: z.ZodType<FilterGroup, FilterGroup> = z.lazy(() 
 
 export const isGroup = (node: FilterNode): node is FilterGroup => "children" in node
 export const emptyGroup = (): FilterGroup => ({ op: "and", children: [] })
+
+function filterFields(node: FilterNode): string[] {
+  return isGroup(node) ? node.children.flatMap(filterFields) : [node.field]
+}
+
+/** The `owner_only` keys a query uses (sorted): a visitor would be refused with 403, so the page need not ask. */
+export function ownerOnlyKeysIn(catalog: AnalyticsCatalog, query: { measures?: string[]; dimensions?: string[]; filter?: FilterGroup | null; date_field?: string }): string[] {
+  const flagged = (entries: { key: string; owner_only: boolean }[]) => new Set(entries.filter((e) => e.owner_only).map((e) => e.key))
+  const [measures, dimensions, fields] = [flagged(catalog.measures), flagged(catalog.dimensions), flagged(catalog.fields)]
+  const used = [
+    ...(query.measures ?? []).filter((k) => measures.has(k)),
+    ...[...(query.dimensions ?? []), ...(query.date_field ? [query.date_field] : [])].filter((k) => dimensions.has(k)),
+    ...(query.filter ? filterFields(query.filter) : []).filter((k) => fields.has(k) || dimensions.has(k)),
+  ]
+  return [...new Set(used)].sort()
+}
 
 /* -------------------------------------------------------------------- query */
 

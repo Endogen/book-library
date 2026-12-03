@@ -117,3 +117,16 @@ async def test_the_schema_in_the_docs_has_the_overlay_applied(
     assert operation["summary"] == "Look up a barcode at the providers"
     assert operation["parameters"][0]["example"] == "9780140449136"
     assert any(tag["name"] == "lookup" for tag in spec["tags"])
+
+
+async def test_removed_routes_are_gone_from_the_docs_the_agent_reads(
+    app: FastAPI, anonymous: httpx.AsyncClient
+) -> None:
+    """/stats/* and the separate price-history route were removed (the history is in the book)."""
+    paths = set(app.openapi()["paths"])
+    assert not [p for p in paths if "/stats" in p or p.endswith("/price-history")]
+    assert "stats" not in {tag["name"] for tag in app.openapi()["tags"]}
+    text = (await anonymous.get("/llms.txt")).text
+    assert "/stats" not in text and "price-history" not in text
+    for url in ("/api/v1/stats/overview", "/api/v1/stats/top", "/api/v1/stats/distribution"):
+        assert (await anonymous.get(url)).status_code == 404

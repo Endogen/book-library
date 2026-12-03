@@ -245,7 +245,7 @@ test.describe("the list", () => {
     await hydrated(page)
     expect(mock.requests.filter((r) => /GET \/api\/v1\/books\/[^/?]+$/.test(r))).toHaveLength(0)
     await openColumns(page)
-    await page.getByRole("checkbox", { name: "Show Notes" }).click()
+    await page.getByRole("checkbox", { name: "Show Edition" }).click()
     await expect.poll(() => mock.requests.filter((r) => /GET \/api\/v1\/books\/[^/?]+$/.test(r)).length).toBeGreaterThan(0)
   })
 
@@ -321,6 +321,53 @@ test.describe("selection in the list", () => {
     await expect(page.getByText(/^12 selected$/)).toBeVisible()
     await all.click()
     await expect(page.getByRole("region", { name: "Bulk actions" })).toBeHidden()
+  })
+
+  test("a signed-in owner tags the selected books in one go, then takes the tag off again", async ({ page, mock }) => {
+    test.skip(isPhone(page), "phones select through the toolbar (covered in the library view)")
+    mock.session.authed = true
+    await page.goto("/?view=list")
+    await hydrated(page)
+    const rows = page.locator("[data-list-row]")
+    await rows.nth(0).getByRole("checkbox").click()
+    await rows.nth(1).getByRole("checkbox").click()
+    const bar = page.getByRole("region", { name: "Bulk actions" })
+    await bar.getByRole("button", { name: "Tag" }).click()
+    const dialog = page.getByRole("dialog", { name: "Tag 2 books" })
+    await dialog.getByLabel("Tags").fill("to-lend, gift")
+    await dialog.getByRole("button", { name: "Add tags" }).click()
+    await expect(page.getByText("Tagged 2 books.")).toBeVisible()
+    await expect(bar).toBeHidden()
+
+    for (const i of [0, 1]) await expect(rows.nth(i)).toContainText("to-lend")
+    await expect(rows.nth(2)).not.toContainText("to-lend")
+
+    await rows.nth(0).getByRole("checkbox").click()
+    await rows.nth(1).getByRole("checkbox").click()
+    await bar.getByRole("button", { name: "Tag" }).click()
+    await dialog.getByLabel("Tags").fill("to-lend")
+    await dialog.getByRole("button", { name: "Remove tags" }).click()
+    await expect(page.getByText("Untagged 2 books.")).toBeVisible()
+    for (const i of [0, 1]) await expect(rows.nth(i)).not.toContainText("to-lend")
+  })
+
+  test("a visitor with an owner-only filter in the link still sees the list, without price columns, price sort or the digital-copy filter", async ({ page, mock }) => {
+    test.skip(isPhone(page), "the column picker and the sort menu are the same on a phone; the table is not")
+    void mock
+    await page.goto("/?view=list&has_file=true&price_min=1&sort=-price")
+    await hydrated(page)
+    await expect(page.locator("[data-list-row]").first()).toBeVisible()
+    await expect(page.getByText("Has digital copy")).toHaveCount(0)
+
+    await page.getByRole("button", { name: /^Sort:/ }).click()
+    await expect(page.getByRole("menuitemradio", { name: "Rarest" })).toBeVisible()
+    await expect(page.getByRole("menuitemradio", { name: "Most valuable" })).toHaveCount(0)
+    await page.keyboard.press("Escape")
+
+    await openColumns(page)
+    const picker = page.getByRole("dialog").or(page.locator("[data-slot=popover-content]")).last()
+    await expect(picker).toContainText("Condition")
+    for (const hidden of ["Paid", "Bought at", "Lent to", "Notes", "Digital copy"]) await expect(picker.getByText(hidden, { exact: true })).toHaveCount(0)
   })
 
   test("arrow keys move between rows and Enter opens the book", async ({ page, mock }) => {

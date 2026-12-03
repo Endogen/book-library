@@ -9,7 +9,7 @@ import {
   type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { useHydrated } from "@/hooks/use-hydrated"
 import type { BookFilters } from "@/lib/filters/codec"
 import { qk } from "./keys"
@@ -74,10 +74,7 @@ export function useAuth() {
   const setup = useMutation({ mutationFn: authApi.setup, onSuccess: adopt })
   const logout = useMutation({
     mutationFn: authApi.logout,
-    onSuccess: () => {
-      adopt(ANONYMOUS)
-      void qc.invalidateQueries({ queryKey: qk.books.all })
-    },
+    onSuccess: () => adopt(ANONYMOUS),
   })
   // Until hydrated, report "loading" so server HTML and the first client render agree.
   const hydrated = useHydrated()
@@ -91,6 +88,22 @@ export function useAuth() {
     setup,
     logout,
   }
+}
+
+/**
+ * What the backend returns depends on who asks: the owner's private fields and files are left out for a visitor. The server
+ * renders pages without the owner's cookie, so what it hands over is the visitor's copy. Whenever the viewer turns out to be
+ * the owner (first load, sign-in) or stops being one (sign-out), everything cached is refetched. Mounted once, in Providers.
+ */
+export function useRefetchWhenViewerChanges() {
+  const qc = useQueryClient()
+  const { authenticated, isLoading } = useAuth()
+  const seen = useRef(false)
+  useEffect(() => {
+    if (isLoading || seen.current === authenticated) return
+    seen.current = authenticated
+    void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== qk.auth[0] })
+  }, [authenticated, isLoading, qc])
 }
 
 /* --------------------------------------------------------------- mutations */

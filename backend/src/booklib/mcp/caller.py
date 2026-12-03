@@ -19,6 +19,11 @@ class Caller:
         return self.kind != "anonymous"
 
     @property
+    def is_owner(self) -> bool:
+        """Token holders and the local user are the owner; anonymous callers are visitors."""
+        return self.kind != "anonymous"
+
+    @property
     def label(self) -> str:
         """Safe to log: the token id, never the token."""
         return str(self.token_id) if self.token_id else self.kind
@@ -32,8 +37,10 @@ ANONYMOUS = Caller("anonymous")
 LOCAL = Caller("local")
 
 
-def caller_of(request: Any | None) -> Caller:
-    """``request`` is the HTTP request the transport attached to the message (None on stdio)."""
+def caller_of(request: Any | None, fallback: Caller = ANONYMOUS) -> Caller:
+    """``request`` is the HTTP request the transport attached to the message. Without one the
+    caller is ``fallback``, which fails closed (anonymous): only the stdio entry point, whose
+    user already owns the database, passes ``LOCAL`` (``McpRuntime.no_request_caller``)."""
     if request is None:
-        return LOCAL
+        return fallback
     return request.scope.get(CALLER_KEY, ANONYMOUS)

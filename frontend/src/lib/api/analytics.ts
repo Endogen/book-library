@@ -5,12 +5,16 @@
  * (`POST /analytics/query`), so every chart, KPI and explorer view is just a different `AnalyticsQuery`.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback } from "react"
 import { api } from "./client"
+import { useAuth } from "./hooks"
 import { bookSummarySchema } from "./schemas/book"
 import { pageSchema } from "./schemas/common"
 import { qk } from "./keys"
 import {
   analyticsCatalogSchema,
+  catalogForViewer,
+  ownerOnlyKeysIn,
   analyticsQueryResultSchema,
   analyticsQuerySchema,
   dashboardSchema,
@@ -19,6 +23,7 @@ import {
   goalsSchema,
   healthReportSchema,
   insightsSchema,
+  type AnalyticsCatalog,
   type AnalyticsQuery,
   type DashboardInput,
   type DateRange,
@@ -65,19 +70,42 @@ export const dashboardsApi = {
 
 const STALE = 60_000
 
-export const useAnalyticsCatalog = (options: { enabled?: boolean } = {}) =>
-  useQuery({ queryKey: qk.analytics.catalog, queryFn: ({ signal }) => analyticsApi.catalog(signal), staleTime: 30 * 60_000, enabled: options.enabled ?? true })
+export function useAnalyticsCatalog(options: { enabled?: boolean } = {}) {
+  const { authenticated } = useAuth()
+  const select = useCallback((catalog: AnalyticsCatalog) => catalogForViewer(catalog, authenticated), [authenticated])
+  return useQuery({ queryKey: qk.analytics.catalog, queryFn: ({ signal }) => analyticsApi.catalog(signal), staleTime: 30 * 60_000, enabled: options.enabled ?? true, select })
+}
+
+/**
+ * Whether this viewer may run `query`: a visitor is refused (403) for anything built from the owner's private data, so the
+ * page asks the catalog first and does not send the request. The owner needs no check.
+ */
+export function useQueryAccess(query: AnalyticsQuery): { checking: boolean; blockedBy: string[] } {
+  const { authenticated } = useAuth()
+  const catalog = useQuery({
+    queryKey: qk.analytics.catalog,
+    queryFn: ({ signal }) => analyticsApi.catalog(signal),
+    staleTime: 30 * 60_000,
+    enabled: !authenticated,
+    select: (c: AnalyticsCatalog) => ownerOnlyKeysIn(c, query),
+  })
+  if (authenticated) return { checking: false, blockedBy: [] }
+  return { checking: catalog.isPending, blockedBy: catalog.data ?? [] }
+}
 
 /** Runs one query. Keeps the previous result on screen while a changed query loads (no chart flicker). */
-export const useAnalyticsQuery = (query: AnalyticsQuery, options: { enabled?: boolean } = {}) =>
-  useQuery({
+export function useAnalyticsQuery(query: AnalyticsQuery, options: { enabled?: boolean } = {}) {
+  const access = useQueryAccess(query)
+  const hasContent = (query.measures?.length ?? 0) + (query.dimensions?.length ?? 0) > 0
+  return useQuery({
     queryKey: qk.analytics.query(query),
     queryFn: ({ signal }) => analyticsApi.query(query, signal),
     placeholderData: keepPreviousData,
     staleTime: STALE,
     retry: (count, error) => count < 1 && !("status" in error && typeof error.status === "number" && error.status < 500),
-    enabled: options.enabled ?? (query.measures?.length ?? 0) + (query.dimensions?.length ?? 0) > 0,
+    enabled: (options.enabled ?? hasContent) && !access.checking && access.blockedBy.length === 0,
   })
+}
 
 /** Drill-down: books matching a filter (click a chart mark). */
 export const useAnalyticsBooks = (request: Omit<BooksRequest, "limit" | "offset"> | null, paging = { limit: 50, offset: 0 }) =>

@@ -12,7 +12,7 @@ questions with the analytics engine, using the same services as the web app (no 
 
 1. Open the Codex web app, **Settings -> API & MCP**.
 2. Create a token (give it the name of the client, e.g. "Claude Desktop"). It starts with `cdx_` and is shown **once**.
-3. Send it as `Authorization: Bearer cdx_...`. Revoke it in the same place; a revoked token stops working immediately.
+3. Send it as `Authorization: Bearer cdx_...`. Revoke it in the same place; a revoked token stops working immediately. Tokens are managed with a browser session only: an API token cannot list, create or revoke tokens (`403 session_required`).
 
 The same page shows ready-made connection snippets. Without the web app you can create one over REST:
 
@@ -99,12 +99,29 @@ async with Client(streamable_http_client("http://localhost:8000/mcp", http_clien
 | Unknown or revoked token | HTTP 401, -32001 "token was not accepted"; never downgraded to anonymous |
 | No token, `BOOKLIB_MCP_REQUIRE_TOKEN=false` | free read-only tools work (search, overview, analytics, facets ...) |
 | Anonymous call of a tool that writes, deletes, exports or spends provider quota | JSON-RPC error -32001 naming the tool |
+| No token, `BOOKLIB_MCP_REQUIRE_TOKEN=false`, tool reads private data | the anonymous caller is a **visitor**: see the table below |
 | More than `BOOKLIB_MCP_RATE_LIMIT_PER_MIN` messages per token and minute (default 600, 0 = unlimited) | JSON-RPC error -32002 with `retry_after_s` |
 | 20 rejected tokens per minute from one IP | HTTP 429 with `Retry-After` |
 | Request body larger than `BOOKLIB_MCP_MAX_REQUEST_KB` (default 2048) | HTTP 413 |
 
 Every tool call is logged on the `booklib.mcp` logger as `mcp.tool name=... token=<token id> duration_ms=... ok=...`.
 The token itself, arguments and book content are never logged.
+
+### Anonymous callers are visitors
+
+With `BOOKLIB_MCP_REQUIRE_TOKEN=false` an anonymous caller sees the collection like a visitor of the website: the owner's private data is withheld. A token holder (and the stdio user) is the owner and sees everything.
+
+| Tool / resource | Anonymous caller |
+| --- | --- |
+| `search_books`, `get_book`, `codex://book/{id}` | `buy_price`, `buy_date`, `bought_at`, `notes`, `lent_to`, `location` are absent, no files, `has_file` is false. `condition`, `buy_currency`, live prices and price history stay |
+| `search_books` with `has_file`, `price_min`, `price_max`, `sort=price`, or a `filter` on an owner-only field | tool error `owner_only` (the message names the fields) |
+| `analytics_query` using `spent`, `avg_price`, `value_delta`, `value_delta_pct`, `files`, `books_with_files`, the dimensions `location`, `shop`, `price`, `bought_at`, `has_file`, the field `lent_to`, or `date_field=bought_at` | tool error `owner_only` |
+| `analytics_catalog` | lists only what the caller may use |
+| `collection_overview` | without `money_spent`, `value_change`, `books_with_digital_copies` |
+| `get_insights`, `get_data_quality_report`, `get_goals` | without spend / value-since-purchase / digital-copy insights, without the purchase-price check, without the buying goals |
+| `codex://collection/summary`, `codex://catalog/analytics` | always the public view (static resources cannot tell who asks) |
+
+A message that arrives without an HTTP request is treated as anonymous (it fails closed); only the stdio entry point declares its caller local.
 
 The REST lookups (`GET /api/v1/lookup/barcode/*`, `GET /api/v1/lookup/text`) are owner-only as well
 (cookie or bearer token), because they spend provider quota. Provider list and status stay public.
@@ -140,7 +157,7 @@ Errors are plain sentences saying what was wrong and which tool to call next.
 | `list_providers` | Metadata providers, enabled/default/missing configuration (never secrets) | read |
 | `lookup_barcode` | What the providers say about a barcode, without adding (`provider="all"` compares) | read, needs token |
 | `lookup_text` | Ranked candidates by title/author when there is no barcode | read, needs token |
-| `export_collection` | Signed 10-minute download link for a `.codex` archive (optionally inline base64 up to 1 MiB) | read, needs token |
+| `export_collection` | Signed 10-minute download link for a `.codex` archive, **single use** and bound to the token that asked for it (revoking the token kills it); optionally inline base64 up to 1 MiB | read, needs token |
 | `add_book_by_barcode` | Lookup + create in one call; never guesses: duplicate / ambiguous / not_found come back with next steps | write |
 | `batch_add_books_by_barcode` | Up to 50 codes, one result each, partial failure never stops the rest | write |
 | `add_book_from_candidate` | Create from a candidate returned by a lookup (cover downloaded) | write |
@@ -229,7 +246,8 @@ Deleted 'Crime and punishment' by Фёдор Достоевский
 - **stdio** needs only `BOOKLIB_DATABASE_URL`; run the backend (or `alembic upgrade head`) once so the schema exists.
   stdout is reserved for the protocol, logs go to stderr.
 - The HTTP transport is stateless (every request stands alone), so it works with several workers and
-  load balancers; the rate limiter keeps one window per worker.
+  load balancers; the rate limiter keeps one window per worker, and so does the record of used export links
+  (with several workers a link could be used once per worker).
 
 ## 8. Troubleshooting
 
@@ -240,4 +258,4 @@ Deleted 'Crime and punishment' by Фёдор Достоевский
 | `-32001` on `add_book` in open mode | anonymous access is read-only: send the token |
 | `ambiguous` result | providers returned different titles: show the candidates to the user, then `add_book_from_candidate` |
 | `error` result with every provider failing | upstream outage or missing keys: `list_providers`, retry later, or `add_book` manually |
-| Export link says expired | links live `BOOKLIB_EXPORT_LINK_TTL_S` seconds: call `export_collection` again |
+| Export link says expired, already used or revoked | a link lives `BOOKLIB_EXPORT_LINK_TTL_S` seconds, works once and dies with its token: call `export_collection` again |

@@ -32,12 +32,17 @@ AUTH = """\
 
 - REST and MCP use an API token: `Authorization: Bearer cdx_...`. Create one in the web app under
   Settings -> API & MCP (it is shown once). Revoked tokens stop working immediately.
-- REST: reads (books, facets, analytics, settings, provider list) are public; everything that
-  writes, uploads, exports or spends provider quota needs the web session cookie
-  (`POST /api/v1/auth/login`) or an API token. A token is accepted on every route that needs auth.
+- REST: reads (books, facets, analytics, settings, provider list) are public, but a caller without
+  cookie or token is a visitor: purchase data, notes, location, loans and files are redacted, and
+  analytics on spend, purchase date, shop, location, loans or digital copies answer 403
+  `owner_only` (the catalog flags those entries `owner_only`). Everything that writes, uploads,
+  exports, spends provider quota or serves digital copies needs the web session cookie
+  (`POST /api/v1/auth/login`) or an API token. A token is accepted on every route that needs auth
+  except `/tokens`, which needs the cookie session (403 `session_required`).
 - MCP over HTTP: `{base}/mcp` (streamable HTTP, stateless). With `BOOKLIB_MCP_REQUIRE_TOKEN=true`
-  (default) every call needs a token; when false, free read-only tools work anonymously. Tools
-  that write, delete, export or spend provider quota always need a token.
+  (default) every call needs a token; when false, free read-only tools work anonymously, as a
+  visitor (same redaction and `owner_only` errors as REST). Tools that write, delete, export or
+  spend provider quota always need a token.
 - MCP over stdio (local): `python -m booklib.mcp_stdio` with `BOOKLIB_DATABASE_URL` set.
 - Always public: `GET /api/v1/health`, `GET /llms.txt` and the OpenAPI docs. Barcode and text
   lookups (`/lookup/barcode/*`, `/lookup/text`) are owner-only: they spend provider quota.

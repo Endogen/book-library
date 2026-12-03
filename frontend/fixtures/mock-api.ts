@@ -70,6 +70,24 @@ function summarize(book: Book): BookSummary {
   return Object.fromEntries(SUMMARY_KEYS.map((k) => [k, book[k]])) as unknown as BookSummary
 }
 
+/* ------------------------------------------------------------------ privacy */
+
+/** What only the owner sees; a visitor gets these as null, the files as an empty list (mirrors the backend). */
+const OWNER_ONLY_FIELDS = ["buy_price", "buy_date", "bought_at", "notes", "lent_to", "location"] as const
+
+function redact<T extends object>(book: T): T {
+  const out: Record<string, unknown> = { ...(book as Record<string, unknown>) }
+  for (const field of OWNER_ONLY_FIELDS) if (field in out) out[field] = null
+  out.has_file = false
+  if ("files" in out) out.files = []
+  return out as T
+}
+
+/** Filtering or sorting by these would reveal what `redact` hides. */
+function asksForOwnerOnly(sp: URLSearchParams): boolean {
+  return ["has_file", "price_min", "price_max"].some((key) => sp.has(key)) || /^-?price$/.test(sp.get("sort") ?? "")
+}
+
 /* ----------------------------------------------------------------- filtering */
 
 type Pred = (b: Book) => boolean
@@ -159,15 +177,19 @@ export function createMockApi(options: MockApiOptions = {}) {
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
 
   const needAuth = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to make changes."))
+  const ownerOnly = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to open digital copies."))
+  /** The book as this caller may see it. */
+  const seenBy = (req: MockRequest, book: FixtureBook): Book => (req.session.authed ? toApiBook(book) : redact(toApiBook(book)))
   const find = (id: string) => books.find((b) => b.id === id)
   const notFound = () => fail(404, "book_not_found", "No such book in your collection.")
 
   const listBooks = (req: MockRequest): MockResponse => {
+    if (!req.session.authed && asksForOwnerOnly(req.search)) return fail(403, "owner_only", "Log in to filter or sort by what you paid or by digital copies.")
     const preds = predicates(req.search)
     const matched = sortBooks(books.filter((b) => preds.every((p) => p(b))), req.search.get("sort") ?? "-added")
     const limit = Math.min(200, Number(req.search.get("limit") ?? 60))
     const offset = Number(req.search.get("offset") ?? 0)
-    return json({ items: matched.slice(offset, offset + limit).map(summarize), total: matched.length, limit, offset })
+    return json({ items: matched.slice(offset, offset + limit).map((b) => (req.session.authed ? summarize(b) : redact(summarize(b)))), total: matched.length, limit, offset })
   }
 
   const createBook = (req: MockRequest): MockResponse => {
@@ -227,13 +249,17 @@ export function createMockApi(options: MockApiOptions = {}) {
   }
 
   const findFile = (fileId: string) => books.flatMap((b) => b.files).find((f) => f.id === fileId)
-  const serveFile = (_req: MockRequest, fileId: string): MockResponse => {
+  const serveFile = (req: MockRequest, fileId: string): MockResponse => {
+    const denied = ownerOnly(req)
+    if (denied) return denied
     const file = findFile(fileId)
     const sample = file && SAMPLE_FILE[file.kind]
     if (!sample) return fail(404, "file_not_found", "No such file.")
     return { status: 200, body: sampleBytes(sample.name), headers: { "content-type": sample.mime, "accept-ranges": "bytes" } }
   }
-  const serveText = (_req: MockRequest, fileId: string): MockResponse => {
+  const serveText = (req: MockRequest, fileId: string): MockResponse => {
+    const denied = ownerOnly(req)
+    if (denied) return denied
     const file = findFile(fileId)
     if (!file || !["txt", "md"].includes(file.kind)) return fail(409, "no_text_content", "This file has no extracted text.")
     return { status: 200, body: sampleBytes(SAMPLE_FILE[file.kind].name), headers: { "content-type": "text/plain; charset=utf-8" } }
@@ -274,7 +300,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     })
   }
 
-  const analytics = createAnalyticsRoutes({ books: () => books, summarize, json, fail, newDashboardId: () => newId("dashboard") })
+  const analytics = createAnalyticsRoutes({ books: () => books, summarize, redact, json, fail, newDashboardId: () => newId("dashboard") })
 
   type Route = [method: string, pattern: RegExp, handler: (req: MockRequest, ...groups: string[]) => MockResponse]
   const lookup = createLookupRoutes({
@@ -304,8 +330,8 @@ export function createMockApi(options: MockApiOptions = {}) {
     ["POST", /^\/auth\/logout$/, (r) => ((r.session.authed = false), { status: 204, headers: { "set-cookie": "codex_session=; Path=/; Max-Age=0" } })],
     ["GET", /^\/books$/, listBooks],
     ["POST", /^\/books$/, createBook],
-    ["GET", /^\/books\/by-barcode\/([^/]+)$/, (_r, code) => (books.find((b) => b.barcode === code) ? json(toApiBook(books.find((b) => b.barcode === code) as FixtureBook)) : fail(404, "book_not_found", "Not in your collection."))],
-    ["GET", /^\/books\/([^/]+)$/, (_r, id) => (find(id) ? json(toApiBook(find(id) as FixtureBook)) : notFound())],
+    ["GET", /^\/books\/by-barcode\/([^/]+)$/, (r, code) => (books.find((b) => b.barcode === code) ? json(seenBy(r, books.find((b) => b.barcode === code) as FixtureBook)) : fail(404, "book_not_found", "Not in your collection."))],
+    ["GET", /^\/books\/([^/]+)$/, (r, id) => (find(id) ? json(seenBy(r, find(id) as FixtureBook)) : notFound())],
     ["PATCH", /^\/books\/([^/]+)$/, patchBook],
     ["GET", /^\/files\/([^/]+)$/, serveFile],
     ["GET", /^\/files\/([^/]+)\/text$/, serveText],

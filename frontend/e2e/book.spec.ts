@@ -47,14 +47,18 @@ test.describe("preview", () => {
     expect(problems).toEqual([])
   })
 
-  test("offers Read online only for books with a readable copy, and no owner actions to visitors", async ({ page, mock }) => {
-    void mock
+  test("offers Read online to the owner for books with a readable copy, and nothing owner-only to visitors", async ({ page, mock }) => {
     await page.goto("/?book=b01")
     const dialog = page.getByRole("dialog")
-    await expect(dialog.getByRole("link", { name: "Read online" })).toHaveAttribute("href", "/books/b01/read")
+    await expect(dialog.getByRole("button", { name: /Copy link/ })).toBeVisible()
+    await expect(dialog.getByRole("link", { name: "Read online" })).toHaveCount(0)
     await expect(dialog.getByRole("link", { name: "Edit" })).toHaveCount(0)
     await expect(dialog.getByRole("button", { name: "Delete" })).toHaveCount(0)
-    await expect(dialog.getByRole("button", { name: /Copy link/ })).toBeVisible()
+
+    mock.session.authed = true
+    await page.goto("/?book=b01")
+    await hydrated(page)
+    await expect(dialog.getByRole("link", { name: "Read online" })).toHaveAttribute("href", "/books/b01/read")
   })
 
   test("the owner can edit and must confirm before deleting", async ({ page, mock }) => {
@@ -73,12 +77,27 @@ test.describe("preview", () => {
 
 test.describe("detail page", () => {
   test("deep link renders the book with its sections, no errors and no horizontal scroll", async ({ page, mock, problems }) => {
-    void mock
+    mock.session.authed = true
     await page.goto("/books/b01")
     await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible()
     for (const name of ["About", "Digital copies"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible()
     await expectNoHorizontalScroll(page)
     expect(problems).toEqual([])
+  })
+
+  test("keeps what the owner paid and their digital copies from visitors, and shows both to the owner", async ({ page, mock }) => {
+    await page.goto("/books/b01")
+    await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 2, name: "About" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 2, name: "Digital copies" })).toHaveCount(0)
+    await expect(page.getByRole("link", { name: "Read online" })).toHaveCount(0)
+    await expect(page.getByText(/against the .* paid/)).toHaveCount(0)
+
+    mock.session.authed = true
+    await page.reload()
+    await hydrated(page)
+    await expect(page.getByRole("heading", { level: 2, name: "Digital copies" })).toBeVisible()
+    await expect(page.getByText(/against the .*14[.,]90.* paid/)).toHaveCount(1)
   })
 
   test("hides owner controls from visitors and shows them to the owner", async ({ page, mock }) => {
@@ -99,7 +118,7 @@ test.describe("detail page", () => {
   })
 
   test("Read online leads to the reader", async ({ page, mock }) => {
-    void mock
+    mock.session.authed = true
     await page.goto("/books/b04")
     await hydrated(page)
     await page.getByRole("link", { name: "Read online" }).first().click()
@@ -110,7 +129,7 @@ test.describe("detail page", () => {
 
 test.describe("reader", () => {
   test("turns pages with the keyboard and remembers the place after a reload (TXT)", async ({ page, mock, problems }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await openReader(page, "/books/b03/read?file=f03b")
     await page.keyboard.press("ArrowRight") // the first key press skips the opening animation
     const before = await status(page).textContent()
@@ -130,13 +149,13 @@ test.describe("reader", () => {
   })
 
   test("opens a Markdown file", async ({ page, mock }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await openReader(page, "/books/b04/read")
     await expect(page.getByRole("region", { name: /Reading Neuromancer/ })).toBeVisible()
   })
 
   test("opens an EPUB and lists its chapters", async ({ page, mock, problems }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await openReader(page, "/books/b01/read")
     await page.mouse.move(300, 300) // the toolbar fades away while reading; moving the pointer brings it back
     await page.getByRole("button", { name: /Contents/i }).first().click()
@@ -145,7 +164,7 @@ test.describe("reader", () => {
   })
 
   test("opens a PDF and draws the page", async ({ page, mock, problems }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await openReader(page, "/books/b03/read?file=f03a")
     await expect(page.locator("canvas").first()).toBeVisible()
     await page.keyboard.press("ArrowRight")
@@ -153,7 +172,7 @@ test.describe("reader", () => {
   })
 
   test("asks which copy to open when a book has several", async ({ page, mock }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await page.goto("/books/b03/read")
     await hydrated(page)
     await expect(page.getByText("Choose a copy")).toBeVisible()
@@ -162,7 +181,7 @@ test.describe("reader", () => {
   })
 
   test("closing returns to the book", async ({ page, mock }) => {
-    void mock
+    mock.session.authed = true // digital copies are the owner's
     await openReader(page, "/books/b04/read")
     await page.keyboard.press("Escape")
     await expect(page).toHaveURL(/\/books\/b04$/)

@@ -7,7 +7,7 @@ from mcp_types import CallToolResult
 from pydantic import Field
 
 from booklib.mcp import overview, present
-from booklib.mcp.context import Context, runtime_of
+from booklib.mcp.context import Context, runtime_of, viewer_for
 from booklib.mcp.errors import QUERY_EXAMPLES
 from booklib.mcp.registry import tool
 from booklib.mcp.reply import reply
@@ -23,7 +23,7 @@ from booklib.schemas.analytics import (
     TimeGrain,
 )
 from booklib.schemas.book_filters import BookFilters
-from booklib.services.analytics import goals, health, insights
+from booklib.services.analytics import goals, health, insights, privacy
 
 SHOWN_TOTALS = 6
 Section = Literal["all", "measures", "dimensions", "fields"]
@@ -37,7 +37,7 @@ async def collection_overview(ctx: Context) -> CallToolResult:
     value), the reading-status split, the top authors / categories / tags / languages and the
     data-quality score (0-100), plus pointers to the next tools. One cheap call; for anything
     more specific use search_books or analytics_query."""
-    view = await overview.collection_overview(runtime_of(ctx))
+    view = await overview.collection_overview(runtime_of(ctx), viewer_for(ctx))
     summary = (
         f"{view['total_books']} books ({view['read']} read, {view['unread']} unread), "
         f"{view['distinct_authors']} authors, live value {view['live_value']} {view['currency']}"
@@ -59,7 +59,7 @@ async def analytics_catalog(
     read_pct ...); dimensions are what you group by (author, category, tag, language,
     published_decade, read_status, finished_at ...); `fields` are extra filter-only fields.
     Also returns the filter operators per value kind, time grains, date presets and limits."""
-    view = overview.catalog_view(section)
+    view = overview.catalog_view(viewer_for(ctx), section)
     sizes = ", ".join(f"{len(v)} {k}" for k, v in view.items() if isinstance(v, list))
     return reply(f"Analytics catalogue ({sizes})", **view)
 
@@ -170,6 +170,7 @@ async def analytics_query(
         "gap_fill": gap_fill,
     }
     query = AnalyticsQuery.model_validate({k: v for k, v in body.items() if v is not None})
+    privacy.guard_query(query, viewer_for(ctx))
     rt = runtime_of(ctx)
     async with rt.session() as session:
         result = await rt.analytics_cache().run(session, query)
@@ -191,7 +192,7 @@ async def get_insights(
     or to decide what to look at next. Each insight has a `filter`: pass it to search_books to
     list the books behind it. A small or empty collection yields few or none."""
     async with runtime_of(ctx).session() as session:
-        found = await insights.generate(session, limit)
+        found = await insights.generate(session, viewer_for(ctx), limit)
     items = [
         {
             "id": i.id,
@@ -228,7 +229,7 @@ async def get_data_quality_report(
     cover). Typical clean-up: this report -> search_books(filter=...) -> update_book /
     set_categories / add_book_by_barcode to fill gaps; find_duplicates for duplicates."""
     async with runtime_of(ctx).session() as session:
-        report = await health.report(session)
+        report = await health.report(session, viewer_for(ctx))
     checks = [
         {
             "key": c.key,
@@ -261,7 +262,7 @@ async def get_goals(
     the targets, the pace expected by now, a projection and a status (ahead, on_track, behind,
     done, missed). Targets are set by the owner in the web app; unset goals are omitted."""
     async with runtime_of(ctx).session() as session:
-        progress = await goals.progress(session, year or date.today().year)
+        progress = await goals.progress(session, year or date.today().year, viewer=viewer_for(ctx))
     parts = [
         f"{name}: {goal.status} ({goal.done:g}/{goal.target:g})"
         for name, goal in (

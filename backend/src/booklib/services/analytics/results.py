@@ -83,7 +83,9 @@ def _combinations(
     dimensions can multiply to a billion tuples (a public query must not be able to build them).
     """
     free = [i for i in range(len(plan.dims)) if i not in domains]
-    observed = list(dict.fromkeys(tuple(dims[i] for i in free) for dims, _ in raw)) or [()]
+    observed = list(dict.fromkeys(tuple(dims[i] for i in free) for dims, _ in raw))
+    if not free:
+        observed = [()]  # only domain dimensions: fill them even when nothing matched
     if len(observed) * prod(len(domain) for domain in domains.values()) > MAX_FILLED_ROWS:
         return None
     combos = []

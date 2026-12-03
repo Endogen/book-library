@@ -122,7 +122,10 @@ test("the analytics dashboards render", async ({ page }) => {
   expect(problems).toEqual([])
 })
 
-test("the reader opens a book's digital copy", async ({ page }) => {
+test("the reader opens a book's digital copy, for the owner only", async ({ page }) => {
+  await page.goto("books/b01/read/")
+  await expect(page.getByText("No digital copy").first()).toBeVisible()
+  await signIn(page)
   await page.goto("books/b01/read/")
   await expect(page.getByRole("button", { name: /close|back/i }).first().or(page.getByText(/page|loading/i).first())).toBeVisible()
   await expect(page.getByText(/could not be loaded|not available/i)).toHaveCount(0)

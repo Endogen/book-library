@@ -79,6 +79,7 @@ async def test_catalog_is_public_and_complete(anonymous: httpx.AsyncClient) -> N
         "additive",
         "polarity",
         "requires",
+        "owner_only",
     }
     assert measure["additive"] is False
     assert catalog["time_grains"] == ["day", "week", "month", "quarter", "year"]

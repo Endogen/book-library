@@ -11,9 +11,10 @@ from booklib.models import Book
 from booklib.models.enums import ReadStatus
 from booklib.schemas.analytics import AnalyticsQuery, HealthCheck, Insight, InsightsResponse
 from booklib.services import app_settings
-from booklib.services.analytics import engine, health
+from booklib.services.analytics import engine, health, privacy
 from booklib.services.analytics import insight_rules as rules
 from booklib.services.analytics.temporal import Window
+from booklib.services.viewer import Viewer
 
 Pairs = list[tuple[str, int]]
 BookRef = tuple[str, str, int]  # id, title, pages
@@ -237,9 +238,18 @@ def _spend(facts: Facts) -> Insight | None:
     )  # fmt: skip
 
 
+def visible_to(viewer: Viewer, insights: list[Insight]) -> list[Insight]:
+    """A visitor never sees an insight whose drill-down filter reads private data
+    (spend, value since purchase, digital copies, missing purchase price)."""
+    if viewer.is_owner:
+        return insights
+    return [i for i in insights if not privacy.private_in_filter(i.filter)]
+
+
 async def generate(
-    session: AsyncSession, limit: int = 12, *, today: date | None = None
+    session: AsyncSession, viewer: Viewer, limit: int = 12, *, today: date | None = None
 ) -> InsightsResponse:
     day = today or date.today()
     facts = await gather(session, day)
-    return InsightsResponse(items=build(facts, day)[:limit], total_books=facts.total)
+    items = visible_to(viewer, build(facts, day))
+    return InsightsResponse(items=items[:limit], total_books=facts.total)

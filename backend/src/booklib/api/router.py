@@ -1,7 +1,7 @@
 """Aggregates every REST router under ``/api/v1``.
 
 Extension point: other agents add ``from booklib.api import <module>`` and an
-``api_router.include_router(<module>.router)`` line below (lookup, stats/analytics,
+``api_router.include_router(<module>.router)`` line below (lookup, analytics,
 export/import, ...). Keep route modules thin; business logic lives in ``services/``.
 """
 

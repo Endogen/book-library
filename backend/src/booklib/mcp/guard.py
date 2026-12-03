@@ -32,14 +32,17 @@ def _is_error(result: HandlerResult) -> bool:
 class ToolGuard:
     """``ServerMiddleware``: one instance per server; the limiter is shared by all requests."""
 
-    def __init__(self, tools: Mapping[str, ToolSpec], limiter: RateLimiter) -> None:
+    def __init__(
+        self, tools: Mapping[str, ToolSpec], limiter: RateLimiter, no_request_caller: Caller
+    ) -> None:
         self._tools = tools
         self._limiter = limiter
+        self._no_request_caller = no_request_caller
 
     async def __call__(
         self, ctx: ServerRequestContext[Any, Any], call_next: CallNext
     ) -> HandlerResult:
-        caller = caller_of(ctx.request)
+        caller = caller_of(ctx.request, self._no_request_caller)
         self._limit(caller)
         if ctx.method != "tools/call":
             return await call_next(ctx)

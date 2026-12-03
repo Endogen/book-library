@@ -2,8 +2,10 @@
 
 Runs the same tools as the HTTP endpoint against the database in ``BOOKLIB_DATABASE_URL``, as a
 local child process of the MCP client. stdio is a trusted transport (whoever starts the process
-owns the data), so there is no bearer token; if ``BOOKLIB_MCP_TOKEN`` is set it is checked once at
-start-up so a typo in a client's config fails loudly instead of being silently ignored.
+owns the data), so there is no bearer token and this entry point marks its caller as ``LOCAL``
+explicitly (the library default for a message without an HTTP request is anonymous). If
+``BOOKLIB_MCP_TOKEN`` is set it is checked once at start-up so a typo in a client's config fails
+loudly instead of being silently ignored.
 
 stdout belongs to the protocol: all logging goes to stderr.
 """
@@ -14,6 +16,7 @@ import sys
 
 from booklib.config import Settings
 from booklib.main import create_app
+from booklib.mcp.caller import LOCAL
 from booklib.mcp.runtime import McpRuntime
 from booklib.mcp.server import build_server
 from booklib.services import tokens
@@ -38,7 +41,7 @@ async def check_token(runtime: McpRuntime) -> None:
 async def serve(settings: Settings | None = None) -> None:
     app = create_app(settings or Settings())
     async with app.router.lifespan_context(app):
-        runtime = McpRuntime(app)
+        runtime = McpRuntime(app, no_request_caller=LOCAL)  # the stdio user owns the database
         await check_token(runtime)
         await build_server(runtime).run_stdio_async()
 

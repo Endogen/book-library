@@ -49,8 +49,8 @@ def _selected_range(
     return parse_range(range_header, meta.size_bytes)
 
 
-@router.head("/{file_id}", include_in_schema=False)
-@router.get("/{file_id}")
+@router.head("/{file_id}", include_in_schema=False, dependencies=[AuthDep])
+@router.get("/{file_id}", dependencies=[AuthDep])
 async def stream_file(
     file_id: uuid.UUID,
     request: Request,
@@ -61,7 +61,7 @@ async def stream_file(
     if_none_match: Annotated[str | None, Header()] = None,
     if_range: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """Stream a digital copy. Supports ``Range: bytes=a-b`` (206), ETag/304 and HEAD."""
+    """Stream a digital copy (owner only): ``Range: bytes=a-b`` (206), ETag/304 and HEAD."""
     meta = await files.get_file_meta(session, file_id)
     headers = _base_headers(meta, download)
     if etag_matches(if_none_match, headers["ETag"]):
@@ -84,7 +84,7 @@ async def delete_file(file_id: uuid.UUID, session: SessionDep) -> Response:
     return Response(status_code=204)
 
 
-@router.get("/{file_id}/text", response_class=PlainTextResponse)
+@router.get("/{file_id}/text", response_class=PlainTextResponse, dependencies=[AuthDep])
 async def file_text(file_id: uuid.UUID, session: SessionDep) -> PlainTextResponse:
-    """Extracted text of TXT/MD copies (for the reader's paginator)."""
+    """Extracted text of TXT/MD copies (owner only; for the reader's paginator)."""
     return PlainTextResponse(await files.get_text(session, file_id))

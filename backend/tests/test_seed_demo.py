@@ -70,15 +70,15 @@ async def test_seed_gives_most_physical_books_believable_sizes_and_leaves_a_few_
 
 
 async def test_seed_attaches_five_valid_digital_copies(
-    seeded: int, anonymous: httpx.AsyncClient
+    seeded: int, auth: httpx.AsyncClient
 ) -> None:
-    page = (await anonymous.get(f"{API}/books", params={"has_file": True})).json()
+    page = (await auth.get(f"{API}/books", params={"has_file": True})).json()
     assert page["total"] == 5
     kinds = []
     for item in page["items"]:
-        for meta in (await anonymous.get(f"{API}/books/{item['id']}/files")).json():
+        for meta in (await auth.get(f"{API}/books/{item['id']}/files")).json():
             kinds.append(meta["kind"])
-            body = (await anonymous.get(f"{API}/files/{meta['id']}")).content
+            body = (await auth.get(f"{API}/files/{meta['id']}")).content
             assert len(body) == meta["size_bytes"]
             if meta["kind"] == "epub":
                 names = zipfile.ZipFile(io.BytesIO(body)).namelist()

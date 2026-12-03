@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.models import Book
 from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck, HealthReport
-from booklib.services.analytics import filters
+from booklib.services.analytics import filters, privacy
 from booklib.services.analytics.kinds import MAX_LIST_VALUES
+from booklib.services.viewer import Viewer
 
 EXAMPLES = 5
 FUZZY_MIN_LENGTH = 8
@@ -425,9 +426,14 @@ async def _author_check(session: AsyncSession) -> HealthCheck:
 Weights = dict[str, int]
 
 
-def completeness_score(total: int, counts: dict[str, int]) -> int | None:
-    """0-100: weighted share of (book, field) slots that are filled in."""
-    scored = [c for c in MISSING_CHECKS if c.weight]
+def _is_private(check: MissingCheck) -> bool:
+    return bool(privacy.private_in_filter(check.group))
+
+
+def completeness_score(total: int, counts: dict[str, int], *, owner: bool = True) -> int | None:
+    """0-100: weighted share of (book, field) slots that are filled in. A visitor's score
+    leaves out the checks on private fields, so it does not reveal them."""
+    scored = [c for c in MISSING_CHECKS if c.weight and (owner or not _is_private(c))]
     if total == 0:
         return None
     weight_sum = sum(c.weight for c in scored)
@@ -458,8 +464,9 @@ async def checks(session: AsyncSession) -> tuple[int, dict[str, int], list[Healt
     return total, counts, [*special, *missing]
 
 
-async def report(session: AsyncSession) -> HealthReport:
+async def report(session: AsyncSession, viewer: Viewer) -> HealthReport:
     total, counts, all_checks = await checks(session)
-    return HealthReport(
-        total_books=total, score=completeness_score(total, counts), checks=all_checks
-    )
+    if not viewer.is_owner:
+        all_checks = [c for c in all_checks if not privacy.private_in_filter(c.filter)]
+    score = completeness_score(total, counts, owner=viewer.is_owner)
+    return HealthReport(total_books=total, score=score, checks=all_checks)

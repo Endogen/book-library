@@ -60,6 +60,7 @@ class Measure:
     additive: bool = True  # True: empty groups are 0; False: empty groups are NULL
     polarity: str = "up"  # is an increase good ("up"), bad ("down") or neutral
     requires: tuple[str, ...] = ()
+    owner_only: bool = False  # built from the owner's private data: visitors get 403
 
 
 def _books(*conditions: ColumnElement) -> ColumnElement:
@@ -200,6 +201,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="spent",
+        owner_only=True,
         label="Spent",
         unit="currency",
         format="currency",
@@ -209,6 +211,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="avg_price",
+        owner_only=True,
         label="Average price",
         unit="currency",
         format="currency",
@@ -227,6 +230,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="value_delta",
+        owner_only=True,
         label="Value change",
         unit="currency",
         format="currency",
@@ -235,6 +239,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="value_delta_pct",
+        owner_only=True,
         label="Value change %",
         unit="percent",
         format="percent",
@@ -297,6 +302,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="files",
+        owner_only=True,
         label="Digital files",
         unit="files",
         format="integer",
@@ -306,6 +312,7 @@ _MEASURE_LIST: tuple[Measure, ...] = (
     ),
     Measure(
         key="books_with_files",
+        owner_only=True,
         label="Books with a file",
         unit="books",
         format="integer",
@@ -355,6 +362,7 @@ class Field:
     values: tuple[str, ...] | None = None  # allowed values of an enum field
     ops: frozenset[str] | None = None  # restrict the operators of the kind
     predicate: Callable[[str, Any], ColumnElement] | None = None  # custom compilation
+    owner_only: bool = False  # the owner's private data: visitors get 403
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -373,7 +381,7 @@ def _text_col(column: ColumnElement) -> Source:
     return lambda: g.clean_text(column)
 
 
-def _text(key: str, label: str, description: str, column: ColumnElement) -> Dimension:
+def _text(key: str, label: str, description: str, column: ColumnElement, **extra: Any) -> Dimension:
     return Dimension(
         key=key,
         label=label,
@@ -382,6 +390,7 @@ def _text(key: str, label: str, description: str, column: ColumnElement) -> Dime
         type="categorical",
         column=_text_col(column),
         grouping=g.Plain(lambda: column),
+        **extra,
     )
 
 
@@ -411,7 +420,7 @@ def _enum(key: str, label: str, description: str, column: ColumnElement, enum: A
     )
 
 
-def _flag(key: str, label: str, description: str, expression: Source) -> Dimension:
+def _flag(key: str, label: str, description: str, expression: Source, **extra: Any) -> Dimension:
     return Dimension(
         key=key,
         label=label,
@@ -420,11 +429,13 @@ def _flag(key: str, label: str, description: str, expression: Source) -> Dimensi
         type="categorical",
         column=expression,
         grouping=g.Boolean(expression),
+        **extra,
     )
 
 
 def _bucketed(key: str, label: str, description: str, column: ColumnElement, **options: Any):
     kind = "integer" if options.pop("whole", False) else "number"
+    owner_only = options.pop("owner_only", False)
     return Dimension(
         key=key,
         label=label,
@@ -433,6 +444,7 @@ def _bucketed(key: str, label: str, description: str, column: ColumnElement, **o
         type="numeric",
         column=lambda: column,
         grouping=g.Bucketed(lambda: column, **options),
+        owner_only=owner_only,
     )
 
 
@@ -448,7 +460,7 @@ def _series(key: str, label: str, description: str, column: Source, **options: A
     )
 
 
-def _when(key: str, label: str, description: str, column: Source) -> Dimension:
+def _when(key: str, label: str, description: str, column: Source, **extra: Any) -> Dimension:
     return Dimension(
         key=key,
         label=label,
@@ -457,6 +469,7 @@ def _when(key: str, label: str, description: str, column: Source) -> Dimension:
         type="temporal",
         column=column,
         grouping=g.Temporal(column),
+        **extra,
     )
 
 
@@ -498,8 +511,14 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
     _text("series", "Series", "Series name", Book.series_name),
     _text("publisher", "Publisher", "Publisher", Book.publisher),
     _text("language", "Language", "ISO 639-1 language code", Book.language),
-    _text("location", "Location", "Physical shelf / location", Book.location),
-    _text("shop", "Bought at", "Shop or seller the book was bought at", Book.bought_at),
+    _text("location", "Location", "Physical shelf / location", Book.location, owner_only=True),
+    _text(
+        "shop",
+        "Bought at",
+        "Shop or seller the book was bought at",
+        Book.bought_at,
+        owner_only=True,
+    ),
     _enum("binding", "Binding", "Hardcover, paperback, ...", Book.binding, Binding),
     _enum("rarity", "Rarity", "common ... legendary (natural order)", Book.rarity, Rarity),
     _enum("condition", "Condition", "mint ... poor (natural order)", Book.condition, Condition),
@@ -530,6 +549,7 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
         "Price",
         "Purchase price, auto-sized buckets (see bucket_overrides)",
         Book.buy_price,
+        owner_only=True,
     ),
     _series("published_year", "Published year", "Year of publication", lambda: Book.published_year),
     _series(
@@ -541,7 +561,7 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
         suffix="s",
     ),
     _when("added_at", "Added", "When the book was added to the library (UTC)", _added_on),
-    _when("bought_at", "Bought", "Purchase date", lambda: Book.buy_date),
+    _when("bought_at", "Bought", "Purchase date", lambda: Book.buy_date, owner_only=True),
     _when("started_at", "Started", "Date reading started", lambda: Book.started_date),
     _when("finished_at", "Finished", "Date reading finished", lambda: Book.read_date),
     _part(
@@ -579,7 +599,13 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
     _flag("signed", "Signed", "Is the copy signed", lambda: Book.is_signed),
     _flag("first_edition", "First edition", "Is it a first edition", lambda: Book.is_first_edition),
     _flag("has_cover", "Has cover", "Has a cover image", lambda: Book.cover_image_id.is_not(None)),
-    _flag("has_file", "Has digital copy", "Has an attached file", book_filters.has_file_clause),
+    _flag(
+        "has_file",
+        "Has digital copy",
+        "Has an attached file",
+        book_filters.has_file_clause,
+        owner_only=True,
+    ),
     _flag(
         "has_barcode", "Has barcode", "Has an ISBN/EAN barcode", lambda: Book.barcode.is_not(None)
     ),
@@ -628,7 +654,14 @@ _FIELD_LIST: tuple[Field, ...] = (
         "text",
         _text_col(Book.metadata_source),
     ),
-    _extra("lent_to", "Lent to", "Who borrowed the book", "text", _text_col(Book.lent_to)),
+    _extra(
+        "lent_to",
+        "Lent to",
+        "Who borrowed the book",
+        "text",
+        _text_col(Book.lent_to),
+        owner_only=True,
+    ),
 )
 
 

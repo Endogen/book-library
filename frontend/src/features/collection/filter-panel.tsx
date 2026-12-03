@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useFacets } from "@/lib/api/hooks"
+import { useAuth, useFacets } from "@/lib/api/hooks"
 import { BINDINGS, CONDITIONS, RARITIES, READ_STATUSES } from "@/lib/api/schemas/common"
 import { humanize, type BookFilters, type FlagField, type MultiField } from "@/lib/filters/codec"
 import { cn } from "@/lib/utils"
@@ -104,6 +104,9 @@ function FacetGroup({
   )
 }
 
+/** A visitor cannot filter by a digital copy: the backend would not tell them which books have one. */
+const OWNER_ONLY_FLAGS: ReadonlySet<FlagField> = new Set(["has_file"])
+
 const FLAGS: { key: FlagField; label: string }[] = [
   { key: "signed", label: "Signed copy" },
   { key: "first_edition", label: "First edition" },
@@ -154,6 +157,8 @@ function NumberRange({ title, min, max, onMin, onMax }: { title: string; min?: n
 
 /** All facet controls. Used in the desktop sidebar and inside the mobile filter drawer. */
 export function FilterPanel({ filters, onChange }: { filters: BookFilters; onChange: (next: BookFilters) => void }) {
+  const { authenticated } = useAuth()
+  const flags = FLAGS.filter((f) => authenticated || !OWNER_ONLY_FLAGS.has(f.key))
   const facets = useFacets().data
   const toggle = (key: MultiField) => (value: string) => {
     const has = filters[key].includes(value)
@@ -182,7 +187,7 @@ export function FilterPanel({ filters, onChange }: { filters: BookFilters; onCha
       <fieldset className="py-4">
         <legend className="eyebrow mb-3">Collector</legend>
         <ul className="space-y-0.5">
-          {FLAGS.map((f) => (
+          {flags.map((f) => (
             <li key={f.key}>
               <Label className="min-h-8 cursor-pointer gap-2.5 px-1 py-1 font-normal hover:bg-accent/60 touch:min-h-11">
                 <Checkbox checked={!!filters[f.key]} onCheckedChange={(c) => set(f.key, c ? true : undefined)} />
