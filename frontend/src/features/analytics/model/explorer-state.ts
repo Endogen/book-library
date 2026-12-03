@@ -25,6 +25,9 @@ export type ChartType = Exclude<WidgetType, "insight" | "text">
 export const CHART_TYPES = WIDGET_TYPES.filter((t): t is ChartType => t !== "insight" && t !== "text")
 export type ChartChoice = ChartType | "auto"
 
+/** The explorer chart a widget opens as; a KPI tile (and the widgets without a query) leave the choice to the explorer. */
+export const chartChoiceFor = (type: WidgetType): ChartChoice => CHART_TYPES.find((t) => t === type && t !== "kpi") ?? "auto"
+
 export const MAX_GROUP = 2
 export const MAX_DIMENSIONS = 3
 

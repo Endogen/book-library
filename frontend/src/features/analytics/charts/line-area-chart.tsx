@@ -71,7 +71,7 @@ function geometry(props: Inner): Geo {
   const n = data.categories.length
   const x = scalePoint<number>().domain(data.categories.map((_, i) => i)).range([left, left + innerW]).padding(n > 1 ? 0.12 : 0.5)
   const step = n > 1 ? innerW / (n - 1 + 0.24) : innerW
-  const widest = Math.max(...data.categories.map((c) => textWidth(axisLabel(c, data, props.enumKeys), 11)), 10) + 8
+  const widest = Math.max(...data.categories.map((c) => textWidth(axisLabel(c, data, props.enumKeys, props.locale), 11)), 10) + 8
   return { stacked, layer, left, right, top, innerW, innerH, step, every: labelEvery(step, widest), endLabels, ticks, x, y: scale.copy().range([top + innerH, top]) }
 }
 
@@ -146,7 +146,7 @@ function Dots({ geo, props, hover }: Paint & { hover: number | null }) {
 }
 
 function Labels({ geo, props }: Paint) {
-  const { data, colors, enumKeys } = props
+  const { data, colors, enumKeys, locale } = props
   return (
     <>
       {geo.endLabels &&
@@ -164,7 +164,7 @@ function Labels({ geo, props }: Paint) {
       {data.categories.map((cat, c) =>
         c % geo.every === 0 ? (
           <text key={cat.key} x={geo.x(c)} y={geo.top + geo.innerH + 17} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-            {fitText(axisLabel(cat, data, enumKeys), geo.step * geo.every, 11)}
+            {fitText(axisLabel(cat, data, enumKeys, locale), geo.step * geo.every, 11)}
           </text>
         ) : null,
       )}

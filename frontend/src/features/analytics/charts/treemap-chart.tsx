@@ -1,6 +1,7 @@
 "use client"
 
 import { hierarchy, treemap, treemapSquarify, type HierarchyRectangularNode } from "d3-hierarchy"
+import { formatShare } from "../model/format"
 import { fitText, textWidth } from "./axis"
 import { ChartViewport, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
@@ -23,7 +24,7 @@ export function TreemapChart(props: ChartProps) {
 }
 
 /** Area-proportional tiles. Negative and empty categories are dropped (area cannot show them). */
-function Tiles({ data, fmt, interaction, colors, size, helpers, label }: Inner) {
+function Tiles({ data, fmt, interaction, colors, size, helpers, label, locale }: Inner) {
   const leaves: Root[] = data.categories.flatMap((_, index) => {
     const value = data.series.reduce((n, _s, s) => n + Math.max(0, data.values[s][index] ?? 0), 0)
     return value > 0 ? [{ index, value }] : []
@@ -45,7 +46,7 @@ function Tiles({ data, fmt, interaction, colors, size, helpers, label }: Inner) 
           <MarkGroup
             key={cat.key}
             row={data.rows[0][index]}
-            label={`${cat.label}: ${fmt(0, node.data.value)}, ${share.toFixed(1)}%`}
+            label={`${cat.label}: ${fmt(0, node.data.value)}, ${formatShare(share, locale)}`}
             interaction={interaction}
             tabbable={k === 0}
             helpers={helpers}
@@ -53,7 +54,7 @@ function Tiles({ data, fmt, interaction, colors, size, helpers, label }: Inner) 
               title: cat.label,
               rows: [
                 { label: data.series[0].label, value: fmt(0, node.data.value) },
-                { label: "Share of shown", value: `${share.toFixed(1)}%` },
+                { label: "Share of shown", value: formatShare(share, locale) },
               ],
               hint: interaction?.onMark ? CLICK_HINT : undefined,
             }}

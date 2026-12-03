@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { GoalProgress } from "@/lib/api/schemas/analytics"
-import { paceText, projectionText, ringFraction, toGoalsInput } from "./goals"
+import { goalFigure, paceText, projectionText, ringFraction, toGoalsInput } from "./goals"
 
 const progress = (over: Partial<GoalProgress>): GoalProgress => ({ target: 12, done: 5, pct: 41.7, expected_by_now: 4, projected: 10, status: "on_track", on_track: true, ...over })
 
@@ -8,6 +8,17 @@ describe("ringFraction", () => {
   it("scales pct and clamps beyond a beaten goal", () => {
     expect(ringFraction(progress({ pct: 50 }))).toBe(0.5)
     expect(ringFraction(progress({ pct: 140 }))).toBe(1)
+  })
+})
+
+describe("goalFigure", () => {
+  it("writes a budget in the owner's currency and locale", () => {
+    expect(goalFigure(1234.5, true, { currency: "USD", locale: "en-US" })).toBe("$1,235")
+    expect(goalFigure(90, true, { currency: "EUR", locale: "de-DE" })).toMatch(/^90,00\s€$/)
+  })
+  it("writes a count as a whole number", () => {
+    expect(goalFigure(11.6, false, { locale: "de-DE" })).toBe("12")
+    expect(goalFigure(1500, false, { locale: "de-DE" })).toBe("1.500")
   })
 })
 

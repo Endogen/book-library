@@ -3,6 +3,7 @@ import { analyticsCatalogSchema, type AnalyticsCatalog } from "@/lib/api/schemas
 import catalogSnapshot from "../../../../fixtures/analytics/snapshots/catalog.json"
 import { toCsv } from "./csv"
 import {
+  chartChoiceFor,
   chooseChart,
   defaultExplorerState,
   dimensionsOf,
@@ -76,6 +77,19 @@ describe("explorer state <-> URL", () => {
     expect(parseExplorer(new URLSearchParams("m=books&g=a,b,c")).group).toEqual(["a", "b"])
     expect(parseExplorer(new URLSearchParams("m=books&s=language")).split).toBeNull()
     expect(dimensionsOf(state({ group: ["a", "b"], split: "c" }))).toEqual(["a", "b", "c"])
+  })
+})
+
+describe("chartChoiceFor", () => {
+  it("opens a widget in the explorer as the same chart", () => {
+    expect(chartChoiceFor("bar")).toBe("bar")
+    expect(chartChoiceFor("heatmap")).toBe("heatmap")
+  })
+
+  it("lets the explorer choose for widgets that are not a chart of its own", () => {
+    expect(chartChoiceFor("kpi")).toBe("auto")
+    expect(chartChoiceFor("insight")).toBe("auto")
+    expect(chartChoiceFor("text")).toBe("auto")
   })
 })
 

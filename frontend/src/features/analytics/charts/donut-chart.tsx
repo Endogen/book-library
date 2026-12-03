@@ -3,6 +3,7 @@
 import { arc as d3arc, pie as d3pie, type PieArcDatum } from "d3-shape"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
+import { formatShare } from "../model/format"
 import { markProps, useElementSize, type ChartInteraction, type MarkEvent } from "./kit"
 import { CLICK_HINT, categoryColor, type ChartProps } from "./types"
 
@@ -99,9 +100,9 @@ function Ring(props: RingProps) {
   )
 }
 
-const shareText = (share: number, v: number) => `${share < 0.1 && v > 0 ? "<0.1" : share.toFixed(share >= 10 ? 0 : 1)}%`
+const shareText = (share: number, v: number, locale?: string) => (share < 0.1 && v > 0 ? `<${formatShare(0.1, locale)}` : formatShare(share, locale, share >= 10 ? 0 : 1))
 
-function Legend({ data, fmt, interaction, colors, active, setActive }: ChartProps & { active: number | null; setActive: (i: number | null) => void }) {
+function Legend({ data, fmt, interaction, colors, active, setActive, locale }: ChartProps & { active: number | null; setActive: (i: number | null) => void }) {
   const values = data.values[0] ?? []
   const total = values.reduce<number>((n, v) => n + (v ?? 0), 0)
   return (
@@ -109,7 +110,7 @@ function Legend({ data, fmt, interaction, colors, active, setActive }: ChartProp
       {data.categories.map((cat, i) => {
         const v = values[i] ?? 0
         const share = total > 0 ? (v / total) * 100 : 0
-        const label = `${cat.label}: ${fmt(0, values[i])}, ${share.toFixed(1)}% of shown`
+        const label = `${cat.label}: ${fmt(0, values[i])}, ${formatShare(share, locale)} of shown`
         const { className: markClass, role: _role, ...rest } = markProps(data.rows[0][i], label, interaction, i === 0) as Record<string, unknown>
         return (
           <li key={cat.key}>
@@ -123,7 +124,7 @@ function Legend({ data, fmt, interaction, colors, active, setActive }: ChartProp
             >
               <span aria-hidden="true" className="size-2.5 shrink-0 border border-foreground/25" style={{ background: categoryColor(cat.label, i, colors) }} />
               <span className="min-w-0 flex-1 truncate">{cat.label}</span>
-              <span className="numeric text-xs text-muted-foreground">{shareText(share, v)}</span>
+              <span className="numeric text-xs text-muted-foreground">{shareText(share, v, locale)}</span>
               <span className="numeric w-14 text-right font-medium">{fmt(0, values[i], true)}</span>
             </button>
           </li>

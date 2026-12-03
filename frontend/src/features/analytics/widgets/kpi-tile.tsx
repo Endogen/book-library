@@ -5,7 +5,7 @@ import type { AnalyticsQueryResult, CompareMode, Measure } from "@/lib/api/schem
 import { cn } from "@/lib/utils"
 import { Sparkline } from "../charts/sparkline"
 import { measureColumns } from "../model/chart-data"
-import { deltaView, formatValue } from "../model/format"
+import { deltaView, formatValue, type Localization } from "../model/format"
 import { COMPARE_LABEL } from "./chart-body"
 
 export interface KpiProps {
@@ -19,13 +19,15 @@ export interface KpiProps {
   /** Opens the list of books behind the number. */
   onOpen?: (event: { x: number; y: number }) => void
   label: string
+  /** The owner's currency and locale (`useFormatOptions`). */
+  format?: Localization
 }
 
 const TONE = { good: "text-success", bad: "text-oxblood", neutral: "text-muted-foreground" } as const
 const ICON = { up: ArrowUp, down: ArrowDown, flat: Minus } as const
 
-function Delta({ result, polarity, compare, key_ }: { result: AnalyticsQueryResult; polarity: Measure["polarity"]; compare?: CompareMode | null; key_: string }) {
-  const view = deltaView(result.comparison?.delta[key_], polarity)
+function Delta({ result, polarity, compare, key_, locale }: { result: AnalyticsQueryResult; polarity: Measure["polarity"]; compare?: CompareMode | null; key_: string; locale?: string }) {
+  const view = deltaView(result.comparison?.delta[key_], polarity, locale)
   if (!view) return null
   const Icon = ICON[view.direction]
   return (
@@ -45,10 +47,10 @@ interface Reading {
   key: string
 }
 
-function readKpi(result: AnalyticsQueryResult): Reading {
+function readKpi(result: AnalyticsQueryResult, format?: Localization): Reading {
   const measure = measureColumns(result)[0]
   const raw = measure ? (result.rows[0]?.[measure.key] ?? result.totals[measure.key]) : undefined
-  return { value: formatValue(raw, measure?.format), raw, key: measure?.key ?? "" }
+  return { value: formatValue(raw, measure?.format, format), raw, key: measure?.key ?? "" }
 }
 
 function AllClear() {
@@ -73,13 +75,13 @@ function Figure({ value, spark, clear }: { value: string; spark?: (number | null
 const TILE = "flex h-full min-h-0 flex-col justify-center gap-2 text-left"
 
 /** One big number with change versus the compared period and a sparkline. */
-export function KpiTile({ result, polarity, compare, spark, issue, onOpen, label }: KpiProps) {
-  const { value, raw, key } = readKpi(result)
+export function KpiTile({ result, polarity, compare, spark, issue, onOpen, label, format }: KpiProps) {
+  const { value, raw, key } = readKpi(result, format)
   const clear = issue === true && raw === 0
   const body = (
     <>
       <Figure value={clear ? "0" : value} spark={spark} clear={clear} />
-      {clear ? <AllClear /> : <Delta result={result} polarity={polarity} compare={compare} key_={key} />}
+      {clear ? <AllClear /> : <Delta result={result} polarity={polarity} compare={compare} key_={key} locale={format?.locale} />}
     </>
   )
   if (onOpen && !clear && typeof raw === "number" && raw > 0) {

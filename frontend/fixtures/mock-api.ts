@@ -39,6 +39,8 @@ export interface MockApiOptions {
   readSample?: (name: string) => Uint8Array
   /** Ids for what a visitor creates. The static demo can only route to ids it pre-rendered, so it hands out a fixed pool. */
   newId?: (kind: "book" | "dashboard") => string
+  /** Starting currency and locale of the site settings (default EUR / en). */
+  settings?: { currency?: string; locale?: string }
 }
 
 const PREFIX = "/api/v1"
@@ -162,6 +164,10 @@ function facetCounts(values: string[][]) {
 
 /* ------------------------------------------------------------------- factory */
 
+function initialSettings(start: MockApiOptions["settings"]) {
+  return { ui: { columns: ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"], default_view: "library" }, currency: start?.currency ?? "EUR", locale: start?.locale ?? "en" }
+}
+
 export function createMockApi(options: MockApiOptions = {}) {
   const password = options.password ?? "codex"
   let setupRequired = options.setupRequired ?? false
@@ -173,7 +179,7 @@ export function createMockApi(options: MockApiOptions = {}) {
       throw new Error(`No sample files configured (asked for ${name})`)
     })
   const newId = options.newId ?? ((kind) => (kind === "book" ? `b${Date.now()}` : crypto.randomUUID()))
-  let settings = { ui: { columns: ["cover", "title", "authors", "published_date", "page_count", "rating", "read_status", "tags"], default_view: "library" }, currency: "EUR", locale: "en" }
+  let settings = initialSettings(options.settings)
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null, revoked_at: null }]
 
   const needAuth = (req: MockRequest) => (req.session.authed ? null : fail(401, "unauthorized", "Sign in to make changes."))

@@ -10,6 +10,7 @@ import { removeAt, buildFieldIndex, conditionText, prune, type FieldMeta } from 
 import type { CrossFilter } from "../model/cross-filter"
 import type { CompareSwitch } from "../model/view-state"
 import { useDebouncedCallback } from "../shell/use-debounced"
+import { useFormatOptions } from "../shell/use-format-options"
 import { RuleBuilder } from "./rule-builder"
 import { CompareControl, DateRangeControl } from "./range-controls"
 
@@ -87,10 +88,11 @@ function Chip({ label, onRemove, tone }: { label: string; onRemove: () => void; 
 function Chips({ filter, onFilter, fields, cross, onRemoveCross }: { filter: FilterGroup; onFilter: (f: FilterGroup) => void; fields: Map<string, FieldMeta>; cross: CrossFilter[]; onRemoveCross: (id: string) => void }) {
   const top = filter.children.flatMap((node, i) => ("children" in node ? [] : [{ node: node as FilterCondition, i }]))
   const nested = countConditions(filter) - top.length
+  const { locale } = useFormatOptions()
   return (
     <ul className="flex flex-wrap items-center gap-1.5" aria-label="Active filters">
       {top.map(({ node, i }) => (
-        <Chip key={`${node.field}-${i}`} label={conditionText(node, fields)} onRemove={() => onFilter(removeAt(filter, [i]))} />
+        <Chip key={`${node.field}-${i}`} label={conditionText(node, fields, locale)} onRemove={() => onFilter(removeAt(filter, [i]))} />
       ))}
       {nested > 0 && <li className="text-xs text-muted-foreground">+{nested} in groups</li>}
       {cross.map((c) => (

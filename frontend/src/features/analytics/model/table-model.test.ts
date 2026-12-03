@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { AnalyticsQueryResult, ResultColumn } from "@/lib/api/schemas/analytics"
-import { buildLeaderboard, buildPivot, columnMax, intensity, nextSort, pageOf, sortedIndexes } from "./table-model"
+import { buildLeaderboard, buildPivot, cellText, columnMax, intensity, nextSort, pageOf, sortedIndexes } from "./table-model"
 
 const col = (key: string, kind: "dimension" | "measure", extra: Partial<ResultColumn> = {}): ResultColumn => ({ key, label: key, kind, type: kind === "measure" ? "number" : "string", unit: null, format: kind === "measure" ? "integer" : null, grain: null, ...extra }) as ResultColumn
 
@@ -75,5 +75,30 @@ describe("buildLeaderboard", () => {
   it("starts at rank 1 even when the leading values are missing (an average with no data)", () => {
     const r = result([col("author", "dimension"), col("avg_rating", "measure")], [{ author: "A", avg_rating: null }, { author: "B", avg_rating: null }])
     expect(buildLeaderboard(r).map((o) => o.rank)).toEqual([1, 1])
+  })
+})
+
+describe("cellText", () => {
+  const spent = col("spent", "measure", { format: "currency" })
+  const added = col("added", "dimension", { grain: "day" })
+
+  it("writes a money cell in the currency and locale it is given", () => {
+    expect(cellText(spent, 91.5, { format: { currency: "USD", locale: "en-US" } })).toBe("$91.50")
+    expect(cellText(spent, 91.5, { format: { currency: "EUR", locale: "de-DE" } })).toMatch(/^91,50\s€$/)
+    expect(cellText(spent, 3406.82, { format: { currency: "JPY", locale: "ja-JP" } })).toMatch(/^[¥￥]3,407$/)
+  })
+
+  it("keeps the compact flag next to the locale", () => {
+    expect(cellText(spent, 2_300_000, { format: { currency: "USD", locale: "de-DE" } }, true)).toMatch(/^2,3\sMio\.$/)
+  })
+
+  it("writes a date cell in the given locale", () => {
+    expect(cellText(added, "2026-03-09", { format: { locale: "en-GB" } })).toBe("9 Mar 2026")
+    expect(cellText(added, "2026-03-09")).toBe("Mar 9, 2026")
+  })
+
+  it("labels leaderboard rows in the given locale", () => {
+    const r = result([added, col("books", "measure")], [{ added: "2026-03-09", books: 3 }])
+    expect(buildLeaderboard(r, { format: { locale: "en-GB" } })[0].label).toBe("9 Mar 2026")
   })
 })

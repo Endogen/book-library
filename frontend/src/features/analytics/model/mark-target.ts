@@ -1,6 +1,6 @@
 /** What a click on a chart mark means: the filter selecting exactly that mark's books, and a chip label for it. */
 import type { AnalyticsQueryResult, FilterGroup } from "@/lib/api/schemas/analytics"
-import { dimensionColumns, OTHER, type SeriesData } from "./chart-data"
+import { dimensionColumns, OTHER, type BuildOptions, type SeriesData } from "./chart-data"
 import { cellText } from "./table-model"
 
 export interface MarkTarget {
@@ -16,13 +16,13 @@ function otherTarget(data: SeriesData | null): MarkTarget | null {
 }
 
 /** `row` is a result row index, or -1 for the aggregated "Other" mark of a top-N chart. */
-export function markTarget(result: AnalyticsQueryResult, data: SeriesData | null, row: number): MarkTarget | null {
+export function markTarget(result: AnalyticsQueryResult, data: SeriesData | null, row: number, build: BuildOptions = {}): MarkTarget | null {
   if (row === -1) return otherTarget(data)
   const filter = result.drill[row]
   const values = result.rows[row]
   if (!filter || !values) return null
   const label = dimensionColumns(result)
-    .map((d) => `${d.label}: ${cellText(d, values[d.key])}`)
+    .map((d) => `${d.label}: ${cellText(d, values[d.key], build)}`)
     .join(" · ")
   return { filter, label: label || "All books" }
 }

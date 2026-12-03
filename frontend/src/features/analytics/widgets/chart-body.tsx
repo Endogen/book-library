@@ -47,9 +47,12 @@ export function useSeriesData(result: AnalyticsQueryResult, build: BuildOptions)
   return useMemo(() => buildSeriesData(result, build), [result, build])
 }
 
+/** One measure's formatter, in the owner's currency and locale (`build.format`). */
+const measureFmt = (p: BodyProps, format: string | null | undefined) => (v: number | null, compact?: boolean) => formatValue(v, format, { ...p.build.format, compact })
+
 function chartProps(p: BodyProps, data: SeriesData): ChartProps {
-  const fmt = (s: number, v: number | null, compact?: boolean) => formatValue(v, data.series[s]?.format, { compact })
-  return { data, fmt, interaction: p.interaction, colors: colorsOf(p.viz), showValues: bool(p.viz.show_values), compareLabel: p.compare ? COMPARE_LABEL[p.compare] : undefined, label: p.label, enumKeys: p.build.enumKeys }
+  const fmt = (s: number, v: number | null, compact?: boolean) => measureFmt(p, data.series[s]?.format)(v, compact)
+  return { data, fmt, locale: p.build.format?.locale, interaction: p.interaction, colors: colorsOf(p.viz), showValues: bool(p.viz.show_values), compareLabel: p.compare ? COMPARE_LABEL[p.compare] : undefined, label: p.label, enumKeys: p.build.enumKeys }
 }
 
 type Renderer = (p: BodyProps, data: SeriesData) => ReactNode
@@ -59,7 +62,7 @@ const orientation = (p: BodyProps, fallback: "horizontal" | "vertical") => (p.vi
 function donut(p: BodyProps, data: SeriesData, hollow: boolean) {
   const m = measureColumns(p.result)[0]
   const total = m ? p.result.totals[m.key] : undefined
-  const center = hollow && m ? { value: formatValue(total, m.format, { compact: true }), caption: m.label } : undefined
+  const center = hollow && m ? { value: formatValue(total, m.format, { ...p.build.format, compact: true }), caption: m.label } : undefined
   return <DonutChart {...chartProps(p, data)} donut={hollow} center={center} />
 }
 
@@ -67,22 +70,22 @@ function scatter(p: BodyProps) {
   const points = buildScatter(p.result, p.build)
   const [mx, my, ms] = measureColumns(p.result)
   if (!mx || !my) return <p className="p-3 text-sm text-muted-foreground">A scatter plot needs two measures (x and y); a third sets the bubble size.</p>
-  const spec = (m: typeof mx) => ({ label: m.label, fmt: (v: number | null, compact?: boolean) => formatValue(v, m.format, { compact }) })
+  const spec = (m: typeof mx) => ({ label: m.label, fmt: measureFmt(p, m.format) })
   return <ScatterChart points={points} x={spec(mx)} y={spec(my)} size={ms ? spec(ms) : undefined} interaction={p.interaction} label={p.label} />
 }
 
 function heatmap(p: BodyProps, data: SeriesData) {
   const m = measureColumns(p.result)[0]
-  if (p.viz.display === "calendar") return <CalendarHeatmap data={data} fmt={(v) => formatValue(v, m?.format)} measureLabel={m?.label ?? ""} interaction={p.interaction} label={p.label} />
+  if (p.viz.display === "calendar") return <CalendarHeatmap data={data} fmt={measureFmt(p, m?.format)} measureLabel={m?.label ?? ""} interaction={p.interaction} label={p.label} locale={p.build.format?.locale} />
   if (dimensionColumns(p.result).length < 2 || !m) return <p className="p-3 text-sm text-muted-foreground">A heatmap needs two group-by fields.</p>
-  return <HeatmapChart grid={buildHeatmap(p.result, p.build)} fmt={(v, compact) => formatValue(v, m.format, { compact })} measureLabel={m.label} interaction={p.interaction} label={p.label} />
+  return <HeatmapChart grid={buildHeatmap(p.result, p.build)} fmt={measureFmt(p, m.format)} measureLabel={m.label} interaction={p.interaction} label={p.label} />
 }
 
 function leaderboard(p: BodyProps) {
   const m = measureColumns(p.result)[0]
   const limit = typeof p.viz.limit === "number" ? p.viz.limit : 10
   const ranks = buildLeaderboard(p.result, { ...p.build, limit })
-  return <Leaderboard ranks={ranks} fmt={(v) => formatValue(v, m?.format)} measureLabel={m?.label ?? ""} interaction={p.interaction} lead={p.lead ? (r) => p.lead?.(r.row, r.label) : undefined} label={p.label} />
+  return <Leaderboard ranks={ranks} fmt={measureFmt(p, m?.format)} measureLabel={m?.label ?? ""} interaction={p.interaction} lead={p.lead ? (r) => p.lead?.(r.row, r.label) : undefined} label={p.label} />
 }
 
 const RENDERERS: Record<ChartType, Renderer> = {

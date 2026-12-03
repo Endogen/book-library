@@ -3,6 +3,7 @@
 import { scaleBand } from "d3-scale"
 import { sequentialFor } from "@/lib/chart-tokens"
 import type { HeatGrid, SeriesData } from "../model/chart-data"
+import { formatUtcDate } from "../model/format"
 import { fitText, textWidth } from "./axis"
 import { ChartViewport, markProps, useRovingMarks, type ChartInteraction, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
@@ -80,17 +81,20 @@ export interface CalendarProps {
   measureLabel: string
   interaction?: ChartInteraction
   label: string
+  /** Locale of day and month names (the owner's setting). */
+  locale?: string
 }
 
 const DAY_MS = 86_400_000
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const CELL = 13
 const GAP = 3
 const LEFT = 28
 const TOP = 22
 const toDay = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY_MS)
 const weekdayOf = (day: number) => (day + 3) % 7 // 1970-01-01 was a Thursday; Monday = 0
-const dayText = (day: number) => new Date(day * DAY_MS).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+const dayText = (day: number, locale?: string) => formatUtcDate(day * DAY_MS, locale, { day: "numeric", month: "short", year: "numeric" })
+/** Mon, Wed, Fri in the locale; the grid starts on a Monday (1970-01-05 was one). */
+const weekdayText = (index: number, locale?: string) => formatUtcDate(Date.UTC(1970, 0, 5 + index), locale, { weekday: "short" })
 
 interface Calendar {
   first: number
@@ -119,13 +123,14 @@ interface CellProps {
   fmt: CalendarProps["fmt"]
   measureLabel: string
   interaction?: ChartInteraction
+  locale?: string
 }
 
-function Day({ day, k, cal, data, fmt, measureLabel, interaction }: CellProps) {
+function Day({ day, k, cal, data, fmt, measureLabel, interaction, locale }: CellProps) {
   const idx = cal.byDay.get(day)
   const value = idx === undefined ? 0 : (data.values[0][idx] ?? 0)
   const row = idx === undefined ? -2 : data.rows[0][idx]
-  const text = `${dayText(day)}: ${fmt(value)} ${measureLabel}`
+  const text = `${dayText(day, locale)}: ${fmt(value)} ${measureLabel}`
   return (
     <rect
       x={LEFT + Math.floor(k / 7) * (CELL + GAP)}
@@ -144,7 +149,7 @@ function Day({ day, k, cal, data, fmt, measureLabel, interaction }: CellProps) {
 }
 
 /** GitHub-style calendar of one value per day (reading or acquisition by day). */
-export function CalendarHeatmap({ data, fmt, measureLabel, interaction, label }: CalendarProps) {
+export function CalendarHeatmap({ data, fmt, measureLabel, interaction, label, locale }: CalendarProps) {
   const cal = calendarOf(data)
   const onKeyDown = useRovingMarks()
   if (!cal) return null
@@ -152,21 +157,21 @@ export function CalendarHeatmap({ data, fmt, measureLabel, interaction, label }:
   return (
     <div className="a-chart h-full overflow-x-auto overflow-y-hidden" data-selecting={(interaction?.selected?.size ?? 0) > 0 ? "true" : undefined} onKeyDown={onKeyDown}>
       <svg width={LEFT + cal.weeks * (CELL + GAP)} height={TOP + 7 * (CELL + GAP)} role="img" aria-label={label} className="block">
-        {["Mon", "Wed", "Fri"].map((d, i) => (
-          <text key={d} x={0} y={TOP + i * 2 * (CELL + GAP) + CELL / 2} dominantBaseline="central" className="fill-muted-foreground text-[10px]">
-            {d}
+        {[0, 2, 4].map((weekday, i) => (
+          <text key={weekday} x={0} y={TOP + i * 2 * (CELL + GAP) + CELL / 2} dominantBaseline="central" className="fill-muted-foreground text-[10px]">
+            {weekdayText(weekday, locale)}
           </text>
         ))}
         {Array.from({ length: cal.weeks }, (_, w) => {
           const date = new Date((cal.start + w * 7) * DAY_MS)
           return date.getUTCDate() <= 7 ? (
             <text key={`m${w}`} x={LEFT + w * (CELL + GAP)} y={12} className="fill-muted-foreground text-[10px]">
-              {MONTHS[date.getUTCMonth()]}
+              {formatUtcDate(date.getTime(), locale, { month: "short" })}
             </text>
           ) : null
         })}
         {cells.map(({ k, day }) => (
-          <Day key={day} day={day} k={k} cal={cal} data={data} fmt={fmt} measureLabel={measureLabel} interaction={interaction} />
+          <Day key={day} day={day} k={k} cal={cal} data={data} fmt={fmt} measureLabel={measureLabel} interaction={interaction} locale={locale} />
         ))}
       </svg>
     </div>

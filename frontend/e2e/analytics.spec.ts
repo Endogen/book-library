@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { mockApi } from "./support/mock-api"
 import { pickOption } from "./support/select"
 import { expect, expectNoHorizontalScroll, test } from "./support/test"
 
@@ -390,6 +391,21 @@ test.describe("library health, insights, goals", () => {
     await expect(page.getByRole("article", { name: /Books to read/ })).toContainText("of 30")
     expect(problems).toEqual([])
   })
+})
+
+test.describe("currency and locale", () => {
+  const settings = [
+    { name: "the default, euros", currency: undefined, locale: undefined, value: /^Collection value: €/ },
+    { name: "US dollars", currency: "USD", locale: "en-US", value: /^Collection value: \$/ },
+  ]
+  for (const { name, currency, locale, value } of settings) {
+    test(`a money figure uses the owner's setting: ${name}`, async ({ page }) => {
+      await mockApi(page, { authed: true, settings: { currency, locale } })
+      await page.goto("/analytics/overview")
+      await hydrated(page)
+      await expect(page.getByLabel(value)).toBeVisible()
+    })
+  }
 })
 
 test.describe("layout", () => {

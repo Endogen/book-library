@@ -8,6 +8,14 @@ function call(api: ReturnType<typeof createMockApi>, authed: boolean, path: stri
   return api.handle(req)
 }
 
+describe("the mock API serves the owner's currency and locale as public settings", () => {
+  it("defaults to euros in English and takes another currency and locale from the options", () => {
+    expect(call(createMockApi(), false, "/settings").json).toMatchObject({ currency: "EUR", locale: "en" })
+    const api = createMockApi({ settings: { currency: "USD", locale: "en-US" } })
+    expect(call(api, false, "/settings").json).toMatchObject({ currency: "USD", locale: "en-US" })
+  })
+})
+
 describe("the mock API keeps the owner's private data from visitors, like the backend", () => {
   const api = createMockApi({ readSample: () => new Uint8Array([1]) })
 

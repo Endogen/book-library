@@ -28,10 +28,10 @@ export function linearScale(values: (number | null)[], range: [number, number], 
 }
 
 /** Short axis label of a category (periods as "Mar ’26"). */
-export function axisLabel(cat: Cat, data: Pick<SeriesData, "dimension">, enumKeys?: ReadonlySet<string>): string {
+export function axisLabel(cat: Cat, data: Pick<SeriesData, "dimension">, enumKeys?: ReadonlySet<string>, locale?: string): string {
   const dim = data.dimension
   if (!dim?.grain) return cat.label
-  return formatDimensionLabel(cat.raw, { key: dim.key, grain: dim.grain, short: true, enumLike: enumKeys?.has(dim.key) })
+  return formatDimensionLabel(cat.raw, { key: dim.key, grain: dim.grain, short: true, locale, enumLike: enumKeys?.has(dim.key) })
 }
 
 /** Every k-th index so labels of width `labelPx` do not collide on a band of `step` px. */

@@ -15,7 +15,7 @@ import { DrillSheet } from "../drill/drill-sheet"
 import { MarkMenu, type MarkMenuState } from "../drill/mark-menu"
 import { FilterBar } from "../filters/filter-bar"
 import { indexCatalog } from "../model/catalog-index"
-import { fromQuery, serializeExplorer } from "../model/explorer-state"
+import { chartChoiceFor, fromQuery, serializeExplorer } from "../model/explorer-state"
 import type { QueryContext } from "../model/widget-query"
 import { findDashboard } from "../shell/paths"
 import { useViewState } from "../shell/use-view-state"
@@ -47,7 +47,7 @@ function GridSkeleton() {
 function exploreFor(event: WidgetMarkEvent): string | null {
   const q = event.widget.query
   if (!q) return null
-  return `/analytics/explore?${serializeExplorer({ ...fromQuery({ ...q, filter: event.scope.filter }), chart: event.widget.type === "kpi" ? "auto" : (event.widget.type as never) }).toString()}`
+  return `/analytics/explore?${serializeExplorer({ ...fromQuery({ ...q, filter: event.scope.filter }), chart: chartChoiceFor(event.widget.type) }).toString()}`
 }
 
 /** One dashboard in view mode: filter bar, widgets, cross-filtering, drill-down sheet and the focused-widget dialog. */

@@ -35,6 +35,7 @@ import type { SeriesData } from "../model/chart-data"
 import { downloadBlob, toCsv } from "../model/csv"
 import { CHART_TYPES, effectiveChart, toQuery, validTypes, type ChartType, type ExplorerState } from "../model/explorer-state"
 import { describeQueryError } from "../model/query-error"
+import { useFormatOptions } from "../shell/use-format-options"
 import { ChartBody, legendItems, useSeriesData } from "../widgets/chart-body"
 import { ChartSkeleton } from "../widgets/frame"
 import { KpiTile } from "../widgets/kpi-tile"
@@ -153,7 +154,7 @@ function ChartView({ type, result, state, index, data, build, viz, interaction, 
   return (
     <div ref={chartRef} className={type === "kpi" ? "h-40" : "h-[26rem]"}>
       {type === "kpi" ? (
-        <KpiTile result={result} polarity={index.measure(state.measures[0])?.polarity ?? "neutral"} compare={state.compare} label="Result" />
+        <KpiTile result={result} polarity={index.measure(state.measures[0])?.polarity ?? "neutral"} compare={state.compare} label="Result" format={build.format} />
       ) : (
         <ChartBody type={type} result={result} data={data} viz={viz} build={build} interaction={interaction} compare={state.compare} label="Explorer chart" />
       )}
@@ -209,7 +210,8 @@ function useResultModel(catalog: AnalyticsCatalog, state: ExplorerState, tab: Ta
   const result = q.data
   const type = effectiveChart(state, catalog, result ? result.rows.length : null)
   const viz = useMemo(() => ({ stacked: state.stacked }), [state.stacked])
-  const build = useMemo(() => buildOptionsFor(index, viz), [index, viz])
+  const format = useFormatOptions()
+  const build = useMemo(() => buildOptionsFor(index, viz, format), [index, viz, format])
   const data = useSeriesData(result ?? EMPTY, build)
   const legend = tab === "chart" && result && LEGEND_TYPES.includes(type) ? legendItems(data, viz) : undefined
   return { query, q, index, type, viz, build, data, legend }

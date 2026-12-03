@@ -154,7 +154,7 @@ function Vertical(props: Inner) {
   const grouped = data.series.length > 1 && !stacked
   const sub = scaleBand<number>().domain(data.series.map((_, i) => i)).range([0, x.bandwidth()]).paddingInner(0.08)
   const barW = grouped ? sub.bandwidth() : x.bandwidth()
-  const every = labelEvery(x.step(), Math.max(...data.categories.map((c) => textWidth(axisLabel(c, data, props.enumKeys), 11)), 10) + 6)
+  const every = labelEvery(x.step(), Math.max(...data.categories.map((c) => textWidth(axisLabel(c, data, props.enumKeys, props.locale), 11)), 10) + 6)
   return (
     <svg width={size.width} height={size.height} role="img" aria-label={props.label} className="block">
       <HatchDefs />
@@ -185,7 +185,7 @@ function Vertical(props: Inner) {
       {data.categories.map((cat, c) =>
         c % every === 0 ? (
           <text key={cat.key} x={(x(c) ?? 0) + x.bandwidth() / 2} y={top + innerH + 16} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-            {fitText(axisLabel(cat, data, props.enumKeys), x.step() * every, 11)}
+            {fitText(axisLabel(cat, data, props.enumKeys, props.locale), x.step() * every, 11)}
             <title>{cat.label}</title>
           </text>
         ) : null,

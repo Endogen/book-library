@@ -17,6 +17,8 @@ export interface ChartProps {
   compareLabel?: string
   label: string
   enumKeys?: ReadonlySet<string>
+  /** Locale of dates and percentages (the owner's setting). */
+  locale?: string
 }
 
 export function seriesColor(i: number, count: number, colors?: string[]): string {

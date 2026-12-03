@@ -4,7 +4,7 @@
  * index of the result row it came from so a click can resolve its drill-down filter.
  */
 import type { AnalyticsQueryResult, FilterGroup, ResultColumn, ResultRow } from "@/lib/api/schemas/analytics"
-import { formatDimensionLabel } from "./format"
+import { formatDimensionLabel, type Localization } from "./format"
 
 export interface Cat {
   key: string
@@ -42,6 +42,8 @@ export interface BuildOptions {
   short?: boolean
   /** Max series before the tail collapses into "Other" (second dimension). */
   maxSeries?: number
+  /** The owner's currency and locale for money, numbers and dates (`useFormatOptions`). */
+  format?: Localization
 }
 
 export const OTHER = "Other"
@@ -52,7 +54,7 @@ export const dimensionColumns = (r: AnalyticsQueryResult) => r.columns.filter((c
 export const measureColumns = (r: AnalyticsQueryResult) => r.columns.filter((c) => c.kind === "measure")
 
 function labeler(col: ResultColumn | undefined, opts: BuildOptions) {
-  return (raw: unknown) => formatDimensionLabel(raw, { key: col?.key, grain: col?.grain, short: opts.short, enumLike: col ? opts.enumKeys?.has(col.key) : false })
+  return (raw: unknown) => formatDimensionLabel(raw, { key: col?.key, grain: col?.grain, short: opts.short, locale: opts.format?.locale, enumLike: col ? opts.enumKeys?.has(col.key) : false })
 }
 
 const ser = (m: ResultColumn): Ser => ({ key: m.key, label: m.label || m.key, measure: m.key, format: m.format ?? null })

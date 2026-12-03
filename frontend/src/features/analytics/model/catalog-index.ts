@@ -1,6 +1,7 @@
 /** Quick lookups over the semantic catalog (measure polarity/additivity, enum vocabulary, labels). */
 import type { AnalyticsCatalog, Dimension, FieldInfo, Measure } from "@/lib/api/schemas/analytics"
 import type { BuildOptions } from "./chart-data"
+import type { Localization } from "./format"
 
 export interface CatalogIndex {
   catalog: AnalyticsCatalog | null
@@ -30,7 +31,7 @@ export function indexCatalog(catalog: AnalyticsCatalog | null | undefined): Cata
 }
 
 /** Chart build options for a widget's `viz` (top-N folding comes from `viz.top_n`). */
-export function buildOptionsFor(index: CatalogIndex, viz: Record<string, unknown> = {}): BuildOptions {
+export function buildOptionsFor(index: CatalogIndex, viz: Record<string, unknown> = {}, format?: Localization): BuildOptions {
   const topN = typeof viz.top_n === "number" && viz.top_n > 0 ? viz.top_n : undefined
-  return { topN, additive: index.additive, enumKeys: index.enumKeys }
+  return { topN, additive: index.additive, enumKeys: index.enumKeys, format }
 }

@@ -12,8 +12,9 @@ import { useGoals, useSaveGoals } from "@/lib/api/analytics"
 import { useAuth } from "@/lib/api/hooks"
 import type { GoalProgress, GoalStatus, Goals } from "@/lib/api/schemas/analytics"
 import { cn } from "@/lib/utils"
-import { formatValue } from "../model/format"
-import { draftOf, hasAnyGoal, paceText, projectionText, ringFraction, STATUS_LABEL, STATUS_TONE, toGoalsInput, type GoalDraft, type GoalKey } from "../model/goals"
+import { formatShare } from "../model/format"
+import { draftOf, goalFigure, hasAnyGoal, paceText, projectionText, ringFraction, STATUS_LABEL, STATUS_TONE, toGoalsInput, type GoalDraft, type GoalKey } from "../model/goals"
+import { useFormatOptions } from "../shell/use-format-options"
 import { PageHeader, PageSkeleton } from "./page-header"
 
 const TONE: Record<(typeof STATUS_TONE)[GoalStatus], string> = { good: "text-success", neutral: "text-muted-foreground", warn: "text-brass-text", bad: "text-oxblood" }
@@ -36,7 +37,7 @@ const R = 52
 const C = 2 * Math.PI * R
 
 /** Progress ring. The centre figure and the status word carry the meaning, the stroke colour only echoes it. */
-function Ring({ progress, tone }: { progress: GoalProgress; tone: string }) {
+function Ring({ progress, tone, locale }: { progress: GoalProgress; tone: string; locale?: string }) {
   const filled = C * ringFraction(progress)
   const marker = Math.min(1, Math.max(0, progress.expected_by_now / progress.target))
   const a = 2 * Math.PI * marker - Math.PI / 2
@@ -46,7 +47,7 @@ function Ring({ progress, tone }: { progress: GoalProgress; tone: string }) {
       <circle cx="64" cy="64" r={R} fill="none" strokeWidth="11" strokeDasharray={`${filled} ${C}`} transform="rotate(-90 64 64)" className={cn("a-gauge stroke-current", tone)} />
       <line x1={64 + (R - 9) * Math.cos(a)} y1={64 + (R - 9) * Math.sin(a)} x2={64 + (R + 9) * Math.cos(a)} y2={64 + (R + 9) * Math.sin(a)} strokeWidth="2" className="stroke-foreground" />
       <text x="64" y="68" textAnchor="middle" className="fill-foreground font-display text-[26px] font-medium" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {Math.round(progress.pct)}%
+        {formatShare(progress.pct, locale, 0)}
       </text>
     </svg>
   )
@@ -55,10 +56,11 @@ function Ring({ progress, tone }: { progress: GoalProgress; tone: string }) {
 function GoalCard({ meta, progress }: { meta: GoalMeta; progress: GoalProgress }) {
   const tone = TONE[STATUS_TONE[progress.status]]
   const Icon = STATUS_ICON[progress.status]
-  const show = (n: number) => (meta.money ? formatValue(n, "currency") : String(Math.round(n)))
+  const format = useFormatOptions()
+  const show = (n: number) => goalFigure(n, meta.money, format)
   return (
     <article className="a-widget flex flex-wrap items-center gap-4 border border-border bg-card p-4" aria-label={`${meta.title}: ${STATUS_LABEL[progress.status]}`}>
-      <Ring progress={progress} tone={tone} />
+      <Ring progress={progress} tone={tone} locale={format.locale} />
       <div className="min-w-0 flex-1 basis-48 space-y-1.5">
         <h2 className="font-display text-title leading-tight font-medium">{meta.title}</h2>
         <p className="numeric text-sm">

@@ -10,8 +10,8 @@ export interface SortState {
 }
 
 export function cellText(col: ResultColumn, value: unknown, opts: BuildOptions = {}, compact = false): string {
-  if (col.kind === "measure") return formatValue(value, col.format, { compact })
-  return formatDimensionLabel(value, { key: col.key, grain: col.grain, short: opts.short, enumLike: opts.enumKeys?.has(col.key) ?? false })
+  if (col.kind === "measure") return formatValue(value, col.format, { ...opts.format, compact })
+  return formatDimensionLabel(value, { key: col.key, grain: col.grain, short: opts.short, locale: opts.format?.locale, enumLike: opts.enumKeys?.has(col.key) ?? false })
 }
 
 const compareValues = (a: unknown, b: unknown): number => {

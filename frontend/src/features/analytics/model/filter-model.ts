@@ -164,11 +164,9 @@ export function prune(group: FilterGroup): FilterGroup {
 
 /* --------------------------------------------------------------------- text */
 
-const dateText = (iso: string) => formatDimensionLabel(iso, { grain: "day" })
-
-function valueText(c: FilterCondition, field: FieldMeta | undefined): string {
+function valueText(c: FilterCondition, field: FieldMeta | undefined, locale?: string): string {
   const show = (v: unknown) => {
-    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return dateText(v)
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDimensionLabel(v, { grain: "day", locale })
     return formatDimensionLabel(v, { key: field?.key === "language" ? "language" : undefined, enumLike: field?.kind === "enum" })
   }
   if (Array.isArray(c.value)) return c.op === "between" ? c.value.map(show).join(" and ") : c.value.map(show).join(", ")
@@ -176,11 +174,11 @@ function valueText(c: FilterCondition, field: FieldMeta | undefined): string {
 }
 
 /** "Category is Fiction", "Rating ≥ 4", "Pages between 100 and 300". */
-export function conditionText(c: FilterCondition, fields: Map<string, FieldMeta>): string {
+export function conditionText(c: FilterCondition, fields: Map<string, FieldMeta>, locale?: string): string {
   const field = fields.get(c.field)
   const name = field?.label ?? c.field
   const op = field?.kind === "array" && c.op === "eq" ? "is" : OP_LABELS[c.op]
   if (valueArity(c.op) === "none") return `${name} ${op}`
   const listOp = c.op === "in" ? OP_LABELS.in : op
-  return `${name} ${listOp} ${valueText(c, field)}`
+  return `${name} ${listOp} ${valueText(c, field, locale)}`
 }

@@ -1,4 +1,5 @@
 import type { GoalProgress, GoalStatus, Goals, GoalsInput } from "@/lib/api/schemas/analytics"
+import { formatValue, type Localization } from "./format"
 
 export const STATUS_LABEL: Record<GoalStatus, string> = {
   done: "Done",
@@ -27,6 +28,9 @@ export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
 
 /** Ring fill, 0..1. The engine reports pct as 0..100 and it can exceed 100 once the goal is beaten. */
 export const ringFraction = (p: GoalProgress): number => clamp01(p.pct / 100)
+
+/** A goal figure: the budget as money in the owner's currency, anything else as a whole number. */
+export const goalFigure = (n: number, money: boolean, format?: Localization): string => formatValue(n, money ? "currency" : "integer", format)
 
 /** Where the year is heading, as a sentence ("You are on course to finish 14 by December; 2 ahead of the target"). */
 export function projectionText(p: GoalProgress, unit: string): string {

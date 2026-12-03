@@ -10,6 +10,7 @@ import { useAnalyticsCatalog, useAnalyticsQuery } from "@/lib/api/analytics"
 import { DrillSheet } from "../drill/drill-sheet"
 import { drillScope } from "../model/drill"
 import { markTarget } from "../model/mark-target"
+import { useFormatOptions } from "../shell/use-format-options"
 import { toQuery } from "../model/explorer-state"
 import { buildOptionsFor, indexCatalog } from "../model/catalog-index"
 import { useSeriesData } from "../widgets/chart-body"
@@ -37,14 +38,16 @@ function Explorer({ catalog }: { catalog: NonNullable<ReturnType<typeof useAnaly
   // Shares the result with ResultPanel through the query cache (same key), so marks can be resolved to filters here.
   const result = useAnalyticsQuery(query).data
   const index = useMemo(() => indexCatalog(catalog), [catalog])
-  const data = useSeriesData(result ?? { columns: [], rows: [], drill: [], totals: {}, meta: { row_count: 0, truncated: false, elapsed_ms: 0, sql_ms: 0, cached: false } }, useMemo(() => buildOptionsFor(index, { stacked: state.stacked }), [index, state.stacked]))
+  const format = useFormatOptions()
+  const build = useMemo(() => buildOptionsFor(index, { stacked: state.stacked }, format), [index, state.stacked, format])
+  const data = useSeriesData(result ?? { columns: [], rows: [], drill: [], totals: {}, meta: { row_count: 0, truncated: false, elapsed_ms: 0, sql_ms: 0, cached: false } }, build)
   const onMark = useCallback(
     (e: { row: number }) => {
       if (!result) return
-      const target = markTarget(result, data, e.row)
+      const target = markTarget(result, data, e.row, build)
       if (target) setDrill({ title: target.label, scope: drillScope(query, target.filter, result.meta.date_range) })
     },
-    [result, data, query],
+    [result, data, query, build],
   )
   const interaction = useMemo(() => ({ onMark }), [onMark])
   const builder = <Builder catalog={catalog} state={state} onChange={change} />

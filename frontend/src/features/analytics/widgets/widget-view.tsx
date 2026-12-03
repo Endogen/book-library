@@ -13,9 +13,11 @@ import { drillScope } from "../model/drill"
 import { selectedMarks } from "../model/cross-filter"
 import { fromQuery, serializeExplorer, type ChartType } from "../model/explorer-state"
 import { isIssueQuery } from "../model/issue"
+import type { Localization } from "../model/format"
 import { markTarget } from "../model/mark-target"
 import { OWNER_ONLY_PROBLEM, describeQueryError } from "../model/query-error"
 import { readSparkline, resolveWidgetQuery, sparkQuery } from "../model/widget-query"
+import { useFormatOptions } from "../shell/use-format-options"
 import { ChartBody, legendItems, useSeriesData } from "./chart-body"
 import { WidgetFrame, type FrameState } from "./frame"
 import type { WidgetHost } from "./host"
@@ -57,7 +59,8 @@ interface ResultViewProps extends WidgetViewProps {
 
 /** Chart data plus the mark interaction (cross-filter, menu, drill-down) of one loaded widget. */
 function useWidgetModel({ widget, host, result, query }: Pick<ResultViewProps, "widget" | "host" | "result" | "query">) {
-  const build = useMemo(() => buildOptionsFor(host.index, widget.viz), [host.index, widget.viz])
+  const format = useFormatOptions()
+  const build = useMemo(() => buildOptionsFor(host.index, widget.viz, format), [host.index, widget.viz, format])
   const data = useSeriesData(result, build)
   const selected = useMemo(() => selectedMarks(host.cross, widget.id, result.drill), [host.cross, widget.id, result.drill])
   const onMark = host.onMark
@@ -66,12 +69,12 @@ function useWidgetModel({ widget, host, result, query }: Pick<ResultViewProps, "
       selected,
       onMark: onMark
         ? (e) => {
-            const target = markTarget(result, data, e.row)
+            const target = markTarget(result, data, e.row, build)
             if (target) onMark({ widget, target, scope: drillScope(query, target.filter, result.meta.date_range), kind: e.kind, x: e.x, y: e.y, additive: e.additive })
           }
         : undefined,
     }),
-    [selected, onMark, result, data, widget, query],
+    [selected, onMark, result, data, widget, query, build],
   )
   return { build, data, selected, interaction }
 }
@@ -106,7 +109,7 @@ function ResultView(props: ResultViewProps) {
     >
       <div ref={bodyRef} className="h-full min-h-0">
         {kpi ? (
-          <KpiBody widget={widget} host={host} result={result} query={query} />
+          <KpiBody widget={widget} host={host} result={result} query={query} format={build.format} />
         ) : view === "table" ? (
           <DataTable result={result} build={build} pageSize={25} bars={false} interaction={interaction} label={`${widget.title} (table)`} />
         ) : (
@@ -130,7 +133,7 @@ const COVER_DIMENSIONS: ReadonlySet<string> = new Set(["author", "series", "publ
 const trendValues = (data: AnalyticsQueryResult | undefined, key: string | undefined): (number | null)[] | null =>
   data && key ? data.rows.map((r) => (typeof r[key] === "number" ? r[key] : null)) : null
 
-function KpiBody({ widget, host, result, query }: { widget: Widget; host: WidgetHost; result: AnalyticsQueryResult; query: AnalyticsQuery }) {
+function KpiBody({ widget, host, result, query, format }: { widget: Widget; host: WidgetHost; result: AnalyticsQueryResult; query: AnalyticsQuery; format?: Localization }) {
   const spark = readSparkline(widget.viz)
   const trend = useAnalyticsQuery(spark ? sparkQuery(query, spark) : { measures: [], dimensions: [] }, { enabled: spark !== null })
   const m = measureColumns(result)[0]
@@ -144,6 +147,7 @@ function KpiBody({ widget, host, result, query }: { widget: Widget; host: Widget
       spark={values}
       issue={isIssueQuery(widget)}
       label={widget.title}
+      format={format}
       onOpen={host.onOpenBooks && drill ? () => host.onOpenBooks?.({ title: widget.title, scope: drillScope(query, drill, result.meta.date_range) }) : undefined}
     />
   )
