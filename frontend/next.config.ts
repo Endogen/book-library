@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { contentSecurityPolicy } from "./src/lib/csp"
 
 /** Where /api/* and /mcp/* are proxied to. Server-side only. */
 const BACKEND = (process.env.BOOKLIB_BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "")
@@ -14,6 +15,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy({ dev: process.env.NODE_ENV === "development" }) },
   // Browsers ignore this over plain http (localhost); behind a TLS proxy it pins the site to https.
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   // Camera is needed for barcode scanning / cover photos; everything else stays off.

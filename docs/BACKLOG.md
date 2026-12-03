@@ -3,10 +3,6 @@
 Collected from the multi-perspective code review (see the "Multi-perspective code review" entry in `LOG.md`); what has been done is in `LOG.md` ("Backlog round one", 2026-12-03), not here.
 Each item says what was found and where, so it can be picked up cold.
 
-## Needs a decision
-
-1. **Content-Security-Policy.** `next.config.ts` now sets HSTS and `global-error.tsx` exists, but there is still no CSP: it needs a nonce strategy under Cache Components (a per-request nonce makes the prerendered shell dynamic).
-
 ## Not fixed (verified, left alone)
 
 - **Analytics ignores the owner's currency and locale.** `FormatOptions.currency/locale` exist, but no caller passes them: every analytics money value renders as EUR / `en` (`chart-body.tsx`, `kpi-tile.tsx`, `goals-page.tsx`, `table-model.ts cellText`). Fix: a `useFormatOptions()` from settings threaded through ~10 files; mixed-currency semantics are an owner call.

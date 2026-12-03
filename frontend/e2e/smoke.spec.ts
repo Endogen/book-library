@@ -9,6 +9,19 @@ const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("d
 /** The bottom nav and FAB exist below the md breakpoint (768px). */
 const isPhoneWidth = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
 
+test.describe("security headers", () => {
+  test("every page carries a Content-Security-Policy that keeps scripts and connections to this site", async ({ page, mock }) => {
+    void mock
+    const response = await page.goto("/")
+    const policy = response?.headers()["content-security-policy"] ?? ""
+    expect(policy).toContain("default-src 'self'")
+    expect(policy).toMatch(/connect-src 'self' blob: data:(;|$)/)
+    expect(policy).toContain("object-src 'none'")
+    expect(policy).toContain("frame-ancestors 'self'")
+    expect(policy).not.toMatch(/script-src[^;]*https?:/)
+  })
+})
+
 test.describe("collection", () => {
   test("renders the library, with no console errors and no horizontal scroll", async ({ page, mock, problems }) => {
     void mock

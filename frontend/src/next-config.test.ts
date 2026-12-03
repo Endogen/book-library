@@ -34,3 +34,13 @@ describe("next.config (the server build)", () => {
     expect(headers?.[0].headers).toContainEqual({ key: "Strict-Transport-Security", value: expect.stringContaining("max-age=") })
   })
 })
+
+describe("next.config (Content-Security-Policy)", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it("sends the policy with every server response", async () => {
+    const headers = await (await loadConfig({})).headers?.()
+    const csp = headers?.[0].headers.find((h) => h.key === "Content-Security-Policy")
+    expect(csp?.value).toContain("default-src 'self'")
+  })
+})
