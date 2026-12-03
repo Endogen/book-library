@@ -59,7 +59,7 @@ export function LibraryView({ books, onOpen, selection, loading }: CollectionVie
         <ChoiceControl value={banner} onChange={setBanner} options={BANNER_OPTIONS} label="Banner" compact />
         {layout === "rails" && <ChoiceControl value={railMode} onChange={setRailMode} options={RAIL_OPTIONS} label="Rails" />}
       </OptionsBar>
-      {showHero && <LibraryHero book={showHero} onOpen={onOpen} />}
+      {showHero && <LibraryHero book={showHero} />}
       <div ref={ref} onPointerDownCapture={trackPointer}>
         {!box ? (
           <LibrarySkeleton />

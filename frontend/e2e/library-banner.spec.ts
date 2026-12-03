@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 import { bigLibraryURL } from "./support/big-library"
 import { expect, test } from "./support/test"
 
-/** The featured banner stays in view while the library scrolls: compact bar when scrolled, full card at the top. */
+/** The featured banner stays in view, at the same size, while the library scrolls. It informs; it has no buttons. */
 test.use({ baseURL: bigLibraryURL() })
 
 const hydrated = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
@@ -27,25 +27,24 @@ const box = (page: Page) =>
 
 for (const layout of ["grid", "rails"] as const) {
   test.describe(`featured banner, ${layout}`, () => {
-    test("sticks under the top bar as a compact bar while scrolled, and expands again at the top", async ({ page }) => {
+    test("stays pinned under the top bar at the same size while scrolling", async ({ page }) => {
       await openLibrary(page, layout)
       const atTop = await box(page)
       expect(atTop.height, "full banner at the top").toBeGreaterThan(120)
 
       await page.evaluate(() => window.scrollTo(0, 1500))
       await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(900)
-      await expect
-        .poll(async () => (await box(page)).height, { message: "banner collapses to a compact bar", timeout: 5000 })
-        .toBeLessThanOrEqual(80)
+      await page.waitForTimeout(600)
       const scrolled = await box(page)
       expect(Math.abs(scrolled.top - scrolled.headerBottom), "pinned right under the top bar").toBeLessThanOrEqual(2)
-      expect(scrolled.bottom).toBeLessThan(scrolled.vh / 2)
+      expect(scrolled.height, "same height as at the top").toBeCloseTo(atTop.height, 0)
 
       await page.evaluate(() => window.scrollTo(0, 0))
-      await expect.poll(async () => (await box(page)).height, { message: "banner expands back", timeout: 5000 }).toBeGreaterThan(120)
+      await page.waitForTimeout(400)
+      expect((await box(page)).height).toBeCloseTo(atTop.height, 0)
     })
 
-    test("never covers the first row of content at the top, nor the bottom navigation", async ({ page }) => {
+    test("never covers the first row of content at the top", async ({ page }) => {
       await openLibrary(page, layout)
       const gap = await page.evaluate(() => {
         const banner = document.querySelector('section[aria-label="Featured book"]')!.getBoundingClientRect()
@@ -53,21 +52,34 @@ for (const layout of ["grid", "rails"] as const) {
         return first.top - banner.bottom
       })
       expect(gap, "space between the banner and the first row").toBeGreaterThanOrEqual(0)
-      await page.evaluate(() => window.scrollTo(0, 1500))
-      await expect.poll(async () => (await box(page)).height).toBeLessThanOrEqual(80)
-      // phones have a bottom navigation (the desktop one is in the top bar)
-      for (const nav of await page.getByRole("navigation", { name: "Primary" }).all()) {
-        const nb = await nav.boundingBox()
-        if (nb && nb.y > page.viewportSize()!.height / 2) expect((await box(page)).bottom).toBeLessThan(nb.y)
-      }
     })
 
-    test("still opens the featured book from the compact bar", async ({ page }) => {
+    test("has no Open button, pinned or not: clicking a poster is what opens a book", async ({ page }) => {
       await openLibrary(page, layout)
+      const banner = page.getByRole("region", { name: "Featured book" })
+      await expect(banner.getByRole("button")).toHaveCount(0)
       await page.evaluate(() => window.scrollTo(0, 1500))
-      await expect.poll(async () => (await box(page)).height).toBeLessThanOrEqual(80)
-      await page.locator(".cx-hero-compact").getByRole("button", { name: "Open" }).click()
-      await expect(page.getByRole("dialog")).toBeVisible()
+      await page.waitForTimeout(500)
+      await expect(banner.getByRole("button")).toHaveCount(0)
+    })
+
+    test("tells a sentence about the book under the pointer (for books that have a description)", async ({ page }) => {
+      await openLibrary(page, layout)
+      const blurb = page.getByRole("region", { name: "Featured book" }).getByTestId("hero-blurb")
+      // Only some of the demo books carry a description: sweep the first posters until the banner shows one.
+      await expect
+        .poll(
+          async () => {
+            for (let i = 0; i < 12; i++) {
+              await page.locator("[data-poster]").nth(i).hover()
+              if (await blurb.waitFor({ state: "visible", timeout: 700 }).then(() => true, () => false)) return (await blurb.innerText()).length
+            }
+            return 0
+          },
+          { timeout: 30_000 },
+        )
+        .toBeGreaterThan(10)
+      expect((await blurb.innerText()).length, "one short sentence").toBeLessThanOrEqual(201)
     })
   })
 }

@@ -401,9 +401,10 @@
 @layer base {
   :root {
     --scrollbar-size: 12px;
-    --scrollbar-thumb: var(--brass);
-    --scrollbar-thumb-hover: var(--brass-text);
-    --scrollbar-thumb-active: color-mix(in oklab, var(--brass-text) 80%, var(--foreground));
+    /* Quiet at rest: the same hairline tone as the rules; the brass only shows while you reach for it. */
+    --scrollbar-thumb: var(--rule-strong);
+    --scrollbar-thumb-hover: var(--muted-foreground);
+    --scrollbar-thumb-active: var(--brass-text);
   }
   @supports not selector(::-webkit-scrollbar) {
     * {

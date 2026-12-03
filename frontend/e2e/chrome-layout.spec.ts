@@ -123,7 +123,7 @@ test.describe("custom scrollbar", () => {
   })
 
   for (const theme of ["light", "dark"] as const) {
-    test(`desktop scrollbar is a square brass bar, ${theme} theme`, async ({ page, mock, browserName, isMobile }, info) => {
+    test(`desktop scrollbar is a square, quiet bar, ${theme} theme`, async ({ page, mock, browserName, isMobile }, info) => {
       test.skip(isMobile || browserName !== "chromium", "overlay scrollbars on touch devices; pixel check needs a classic Blink bar")
       void mock
       await page.goto("/")
@@ -133,7 +133,7 @@ test.describe("custom scrollbar", () => {
       const probe = await page.evaluate(() => ({
         w: window.innerWidth - document.documentElement.clientWidth,
         h: window.innerHeight,
-        brass: getComputedStyle(document.documentElement).getPropertyValue("--brass").trim(),
+        brass: getComputedStyle(document.documentElement).getPropertyValue("--scrollbar-thumb").trim(),
         thumb: getComputedStyle(document.documentElement, "::-webkit-scrollbar-thumb").backgroundColor,
         radius: getComputedStyle(document.documentElement, "::-webkit-scrollbar-thumb").borderRadius,
       }))
@@ -161,7 +161,7 @@ test.describe("custom scrollbar", () => {
       // The thumb: find a brass pixel in the middle column, then measure its rectangle.
       const midX = Math.floor(grid.w / 2)
       const ys = Array.from({ length: grid.h }, (_, y) => y).filter((y) => isBrass(midX, y))
-      expect(ys.length, "brass thumb pixels in the scrollbar").toBeGreaterThan(20)
+      expect(ys.length, "thumb pixels in the scrollbar").toBeGreaterThan(20)
       const midY = ys[Math.floor(ys.length / 2)]
       const xs = Array.from({ length: grid.w }, (_, x) => x).filter((x) => isBrass(x, midY))
       const x0 = Math.min(...xs)
