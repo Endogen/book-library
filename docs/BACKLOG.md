@@ -6,7 +6,6 @@ Each item says what was found and where, so it can be picked up cold.
 ## Not fixed (verified, left alone)
 
 - **Analytics ignores the owner's currency and locale.** `FormatOptions.currency/locale` exist, but no caller passes them: every analytics money value renders as EUR / `en` (`chart-body.tsx`, `kpi-tile.tsx`, `goals-page.tsx`, `table-model.ts cellText`). Fix: a `useFormatOptions()` from settings threaded through ~10 files; mixed-currency semantics are an owner call.
-- **No global 401 handling.** When the session expires, `qk.auth` stays "authenticated" until a feature handles the error itself. Fix: a `MutationCache`/`QueryCache` `onError` that invalidates `qk.auth` on 401.
 - **Orphaned images.** Nothing deletes `images` rows after a book is deleted or its cover replaced (storage grows). Fix: cleanup job.
 - **ISBN normalisation** accepts non-ASCII digits (`\d` matches them) and rejects an `ISBN`/`ISBN:` prefix.
 - **Import atomicity.** With `include_settings`, a malformed `settings.json`/`provider_settings.json` fails with 422 only after the books were committed; `EXPORT_FORMAT.md` says nothing is written on archive failure. Fix: validate the side documents before `import_records`.

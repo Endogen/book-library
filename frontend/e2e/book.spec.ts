@@ -117,6 +117,22 @@ test.describe("detail page", () => {
     await expect(page.getByRole("slider", { name: "Rating" }).first()).toBeVisible()
   })
 
+  test("a session that ended is noticed at the next change: owner controls go and the owner is told", async ({ page, mock }) => {
+    mock.session.authed = true
+    await page.goto("/books/b01")
+    await hydrated(page)
+    await expect(page.getByRole("link", { name: "Edit" })).toBeVisible()
+
+    mock.session.authed = false // the cookie expired meanwhile
+    const rating = page.getByRole("slider", { name: "Rating" }).first()
+    await rating.focus()
+    await page.keyboard.press("ArrowLeft") // Dune is already at 5 stars, so only a step down is a change
+
+    await expect(page.getByText(/You were signed out/)).toBeVisible()
+    await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+    await expect(page.getByRole("slider", { name: "Rating" })).toHaveCount(0)
+  })
+
   test("Read online leads to the reader", async ({ page, mock }) => {
     mock.session.authed = true
     await page.goto("/books/b04")
