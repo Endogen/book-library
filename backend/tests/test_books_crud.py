@@ -63,6 +63,8 @@ async def test_money_and_ratings_are_json_numbers(auth: httpx.AsyncClient) -> No
         ("0-306-40615-2", "9780306406157", "0306406152"),
         ("0 8044 2957 X", "9780804429573", "080442957X"),
         ("0-8044-2957-x", "9780804429573", "080442957X"),
+        ("ISBN: 978-0-306-40615-7", "9780306406157", "0306406152"),
+        ("isbn-10 0 306 40615 2", "9780306406157", "0306406152"),
         ("4006381333931", "4006381333931", None),
         ("036000291452", "0036000291452", None),
     ],
@@ -75,13 +77,27 @@ async def test_barcode_is_normalised_and_isbn10_derived(
     assert book["isbn10"] == isbn10
 
 
+async def test_isbn10_with_label_derives_barcode_and_lookup_by_label(
+    auth: httpx.AsyncClient,
+) -> None:
+    book = await create_book(auth, isbn10="ISBN 0-306-40615-2")
+    assert book["isbn10"] == "0306406152"
+    found = await auth.get(BOOKS, params={"q": "ISBN: 978-0-306-40615-7"})
+    assert [item["id"] for item in found.json()["items"]] == [book["id"]]
+
+
 async def test_isbn10_alone_derives_barcode(auth: httpx.AsyncClient) -> None:
     book = await create_book(auth, isbn10="0-306-40615-2")
     assert book["barcode"] == "9780306406157"
     assert book["isbn10"] == "0306406152"
 
 
-@pytest.mark.parametrize("bad", ["9780306406158", "12345", "abcdefghijklm", "0306406153"])
+ARABIC_INDIC_ISBN13 = "".join(chr(0x0660 + int(d)) for d in "9780306406157")
+
+
+@pytest.mark.parametrize(
+    "bad", ["9780306406158", "12345", "abcdefghijklm", "0306406153", ARABIC_INDIC_ISBN13]
+)
 async def test_invalid_barcodes_are_rejected(auth: httpx.AsyncClient, bad: str) -> None:
     response = await auth.post(BOOKS, json={"title": "x", "barcode": bad})
     assert response.status_code == 422

@@ -3,7 +3,12 @@
 import re
 from dataclasses import dataclass
 
-_SEPARATORS = re.compile(r"[\s\-]")
+# ASCII digits only: a bare ``\d`` also matches Arabic-Indic and fullwidth digits.
+_SEPARATORS = re.compile(r"[\s\-]")  # unicode \s on purpose: pasted codes carry NBSP
+_PREFIX = re.compile(r"\s*[Ii][Ss][Bb][Nn](?:-?1[03](?=[\s:]))?\s*:?")
+_ISBN10 = re.compile(r"\d{9}[\dX]", re.ASCII)
+_EAN13 = re.compile(r"\d{13}", re.ASCII)
+_UPC_A = re.compile(r"\d{12}", re.ASCII)
 
 
 class InvalidBarcode(ValueError):
@@ -33,11 +38,11 @@ def _isbn10_check_digit(first9: str) -> str:
 
 
 def is_valid_isbn10(value: str) -> bool:
-    return bool(re.fullmatch(r"\d{9}[\dX]", value)) and _isbn10_check_digit(value[:9]) == value[9]
+    return bool(_ISBN10.fullmatch(value)) and _isbn10_check_digit(value[:9]) == value[9]
 
 
 def is_valid_ean13(value: str) -> bool:
-    return bool(re.fullmatch(r"\d{13}", value)) and _ean13_check_digit(value[:12]) == int(value[12])
+    return bool(_EAN13.fullmatch(value)) and _ean13_check_digit(value[:12]) == int(value[12])
 
 
 def isbn10_to_isbn13(isbn10: str) -> str:
@@ -53,7 +58,8 @@ def isbn13_to_isbn10(isbn13: str) -> str | None:
 
 
 def clean(raw: str) -> str:
-    return _SEPARATORS.sub("", raw).upper()
+    """Drop an ``ISBN`` / ``ISBN-13`` / ``ISBN:`` label, spaces and hyphens; upper-case ``x``."""
+    return _SEPARATORS.sub("", _PREFIX.sub("", raw, count=1)).upper()
 
 
 def normalise_isbn10(raw: str) -> str:
@@ -66,9 +72,9 @@ def normalise_isbn10(raw: str) -> str:
 def normalise_barcode(raw: str) -> Barcode:
     """Strip separators, convert ISBN-10 / UPC-A to EAN-13 and validate the checksum."""
     value = clean(raw)
-    if re.fullmatch(r"\d{9}[\dX]", value):
+    if _ISBN10.fullmatch(value):
         value = isbn10_to_isbn13(normalise_isbn10(value))
-    elif re.fullmatch(r"\d{12}", value):
+    elif _UPC_A.fullmatch(value):
         value = "0" + value
     if not is_valid_ean13(value):
         raise InvalidBarcode(
