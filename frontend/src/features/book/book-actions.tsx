@@ -18,7 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth, useDeleteBooks } from "@/lib/api/hooks"
 import type { Book } from "@/lib/api/schemas"
 import { copyText } from "@/lib/clipboard"
-import { collectionReturnUrl, editHref } from "@/lib/return-to"
+import { currentUrl, editHref } from "@/lib/return-to"
 import { cn } from "@/lib/utils"
 import { isReadable } from "./lib/sections"
 import { previewUrl } from "./use-preview-nav"
@@ -88,8 +88,8 @@ export function BookActions({ book, context, onDeleted, className }: ActionsProp
   const { authenticated } = useAuth()
   const pathname = usePathname()
   const search = useSearchParams()
-  // From the preview popup, editing remembers the collection view behind it so Cancel can skip the popup.
-  const editFrom = context === "preview" ? collectionReturnUrl(pathname, search) : null
+  // Editing remembers exactly where it was opened (popup over a list, the detail page, ...) so Cancel and Save go back there.
+  const editFrom = currentUrl(pathname, search)
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {/* Hard navigation on purpose: soft links to /books/[id] are intercepted back into the preview modal. */}

@@ -450,3 +450,8 @@ Short entry per work unit: what, why, how proven. Newest last.
 - **Cause**: a modal (command palette, preview, sign-in) marks everything behind it inert. If it opens before React has hydrated the Suspense boundaries that stream in after the first commit, React finds attributes it did not render.
 - **Reproduced** only in `next dev` with 6x CPU throttling and Ctrl+K pressed the moment `data-hydrated` is set (32 reports in 4 runs); never with a shared `?book=` link on its own. Attribute mismatches are logged in development only, and the attributes are the correct ones, so the production site is not affected.
 - **Deviation**: delaying modals until the browser is idle only reduced the reports (React hydrates those boundaries at idle priority too); a reliable gate would read React's internal fibre keys. Reverted instead of shipping that.
+
+### Edit → Cancel goes back to wherever the edit was opened
+- **What**: the Edit link now records the exact page it was clicked on (`?from=` path and query: a popup over a list with its `?book=`, or the detail page). Cancel steps back in history so that page returns as it was; Save goes to the same place. Without an origin both go to the book page by a real navigation.
+- **Why**: from the detail page there was no origin, so Cancel did a soft navigation to `/books/<id>`, which the intercepting route turned into the preview popup drawn over the still-mounted edit form; closing it and pressing Cancel again did nothing (same URL).
+- **Proof**: `e2e/edit-return.spec.ts` (popup over a list, detail page, repeated Cancel, reload, no origin, hostile `from`) on desktop, tablet and mobile; `return-to.test.ts`.

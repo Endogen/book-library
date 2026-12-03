@@ -1,6 +1,6 @@
 /**
- * "Where did the user come from?" for flows that leave the collection (edit a book from the
- * preview popup). One place decides what a safe return target is and how it is encoded.
+ * "Where did the user come from?" for flows that leave a page (edit a book from the preview popup, the
+ * detail page, a list). One place decides what a safe return target is and how it is encoded.
  */
 
 const PROBE_ORIGIN = "http://return-to.invalid"
@@ -15,16 +15,9 @@ export function safeReturnTo(value: string | null | undefined): string | null {
   }
 }
 
-/**
- * The collection URL behind a book popup: the same path and query without `book`, so view, filters and
- * sort survive. A popup opened through the intercepted `/books/<id>` route has no collection URL of its
- * own, so it returns to the collection root (the device remembers the last view).
- */
-export function collectionReturnUrl(pathname: string, search: URLSearchParams): string {
-  if (pathname.startsWith("/books/")) return "/"
-  const next = new URLSearchParams(search)
-  next.delete("book")
-  const query = next.toString()
+/** The page the user is on right now (path and query), so a flow that leaves it can bring them back exactly here. */
+export function currentUrl(pathname: string, search: URLSearchParams): string {
+  const query = search.toString()
   return query ? `${pathname}?${query}` : pathname
 }
 

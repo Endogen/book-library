@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, BookX } from "lucide-react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { EmptyState } from "@/components/codex/EmptyState"
@@ -17,6 +17,7 @@ import { BookForm } from "./book-form"
 import { existingCover } from "./cover"
 import { DangerZone } from "./danger-zone"
 import { valuesFromBook } from "./model"
+import { useLeaveEdit } from "./leave-edit"
 import { updateBookFromForm, type SaveProgress } from "./save"
 
 function describe(step: Parameters<SaveProgress>[0], detail?: Parameters<SaveProgress>[1]): string {
@@ -25,8 +26,8 @@ function describe(step: Parameters<SaveProgress>[0], detail?: Parameters<SavePro
 }
 
 /** The loaded book in the shared form: PATCH of only what changed, cover management, delete. */
-function EditForm({ book, backTo }: { book: Book; backTo: string }) {
-  const router = useRouter()
+function EditForm({ book, from }: { book: Book; from: string | null }) {
+  const leave = useLeaveEdit(from, book.id)
   const qc = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
   const initialValues = useMemo(() => valuesFromBook(book), [book])
@@ -41,12 +42,12 @@ function EditForm({ book, backTo }: { book: Book; backTo: string }) {
       saving={saving}
       defaultOpen={["general", "cover"]}
       footer={<DangerZone book={book} />}
-      onCancel={() => router.push(backTo)}
+      onCancel={leave.cancel}
       onSubmit={async ({ values, cover }) => {
         try {
           const updated = await updateBookFromForm(qc, book, initialValues, values, { before: initialCover, after: cover }, { progress: (step, detail) => setSaving(describe(step, detail)) })
           toast.success(`Saved "${updated.title}"`)
-          router.push(backTo)
+          leave.done()
         } finally {
           setSaving(null)
         }
@@ -58,7 +59,7 @@ function EditForm({ book, backTo }: { book: Book; backTo: string }) {
 /** `/books/[id]/edit`: header, loading and not-found states around the form. */
 export function EditBook({ id }: { id: string }) {
   const { data: book, isPending, error } = useBook(id)
-  // Came from a collection view (via the preview popup)? Go back there, not to the popup or the book page.
+  // Where the edit was opened (popup over a list, the detail page, ...): Cancel and Save return there.
   const from = safeReturnTo(useSearchParams().get("from"))
   const backTo = from ?? `/books/${id}`
   const missing = isApiError(error) && error.status === 404
@@ -81,12 +82,12 @@ export function EditBook({ id }: { id: string }) {
     <div className="mx-auto w-full max-w-4xl">
       <div className="mb-6 space-y-3">
         <a href={backTo} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5" })}>
-          <ArrowLeft aria-hidden="true" /> {from ? "Back to the collection" : "Back to the book"}
+          <ArrowLeft aria-hidden="true" /> {from ? "Back" : "Back to the book"}
         </a>
         <p className="eyebrow">Edit</p>
         <h1 className="font-display text-headline font-medium">{book.title}</h1>
       </div>
-      <EditForm key={book.id} book={book} backTo={backTo} />
+      <EditForm key={book.id} book={book} from={from} />
     </div>
   )
 }

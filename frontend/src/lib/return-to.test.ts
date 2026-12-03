@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { collectionReturnUrl, editHref, safeReturnTo } from "./return-to"
+import { currentUrl, editHref, safeReturnTo } from "./return-to"
 
 describe("safeReturnTo", () => {
   it("accepts same-site relative paths with a query", () => {
@@ -15,17 +15,10 @@ describe("safeReturnTo", () => {
   )
 })
 
-describe("collectionReturnUrl", () => {
-  it("drops the book popup parameter but keeps view, filters and sort", () => {
-    expect(collectionReturnUrl("/", new URLSearchParams("view=shelf&tag=a&tag=b&sort=-added&book=42"))).toBe("/?view=shelf&tag=a&tag=b&sort=-added")
-  })
-
-  it("returns the bare path when only the popup parameter was set", () => {
-    expect(collectionReturnUrl("/", new URLSearchParams("book=42"))).toBe("/")
-  })
-
-  it("falls back to the collection root when the popup was an intercepted /books/<id> route", () => {
-    expect(collectionReturnUrl("/books/42", new URLSearchParams(""))).toBe("/")
+describe("currentUrl", () => {
+  it("keeps path and query, popup parameter included, so the way back is the exact page", () => {
+    expect(currentUrl("/", new URLSearchParams("view=shelf&tag=a&tag=b&book=42"))).toBe("/?view=shelf&tag=a&tag=b&book=42")
+    expect(currentUrl("/books/42", new URLSearchParams(""))).toBe("/books/42")
   })
 })
 
