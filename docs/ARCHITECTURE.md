@@ -39,6 +39,7 @@ Browser talks only to Next.js origin. `next.config` rewrites `/api/:path*` and `
 5. Operations idempotent (import twice = same state).
 6. One decision, one place. Subtract before you add.
 7. Keep a short `docs/LOG.md` entry per work unit: what, why, how proven.
+8. Choosing a value from a list is `components/ui/select.tsx`, never a native `<select>` (the browser draws its own list); one component per job.
 
 ## 3. Domain model (PostgreSQL)
 All ids are UUIDv4 (`uuid`). Timestamps `timestamptz`. Money `numeric(12,2)` + ISO currency code.
