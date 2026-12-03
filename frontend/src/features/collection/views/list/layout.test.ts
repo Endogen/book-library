@@ -47,9 +47,9 @@ describe("fillWidths", () => {
     expect(widths(out).title).toBeGreaterThan(widths(out).authors)
   })
 
-  it("stops at the minimum widths, then the table has to scroll", () => {
+  it("stops at 60% of a column (or its minimum), then the table has to scroll", () => {
     const out = fillWidths(columns, 300, spec, none)
-    expect(widths(out)).toEqual({ cover: 72, title: 140, authors: 140 })
+    expect(widths(out)).toEqual({ cover: 72, title: 168, authors: 140 })
   })
 
   it("keeps the columns the owner sized, and the one being dragged", () => {

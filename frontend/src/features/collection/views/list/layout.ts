@@ -29,6 +29,9 @@ export function pinnedLefts(columns: readonly { width: number; fixed: boolean }[
   return fits ? lefts : lefts.slice(0, 1)
 }
 
+/** How far a column may shrink below its default width before the table scrolls instead: past this it stops being readable. */
+const SHRINK_FLOOR = 0.6
+
 export interface Elastic {
   /** The cover: a fixed thumbnail. */
   fixed?: boolean
@@ -37,12 +40,13 @@ export interface Elastic {
 
 /**
  * Shrink-to-fit: when the columns add up to more than the table, the columns the owner has not sized themselves give
- * way (each in proportion to how far it is above its minimum) until the table fits, or they are all at their
- * minimum and it scrolls sideways. A column the owner has set, and the one being dragged, keep their width. This
+ * way (each in proportion to how much it can give, down to 60% of its width or its minimum) until the table fits, or
+ * they are all at that floor and it scrolls sideways. A column the owner has set, and the one being dragged, keep their width. This
  * only changes how the columns are drawn, never what is stored.
  */
 export function fillWidths<T extends { id: string; width: number }>(columns: readonly T[], container: number, spec: (id: string) => Elastic, sized: ReadonlySet<string>, dragging?: string): T[] {
-  const give = (c: T) => (spec(c.id).fixed || sized.has(c.id) || c.id === dragging ? 0 : Math.max(0, c.width - spec(c.id).min))
+  const floor = (id: string, width: number) => Math.max(spec(id).min, Math.ceil(width * SHRINK_FLOOR))
+  const give = (c: T) => (spec(c.id).fixed || sized.has(c.id) || c.id === dragging ? 0 : Math.max(0, c.width - floor(c.id, c.width)))
   const total = SELECT_WIDTH + columns.reduce((sum, c) => sum + c.width, 0)
   const slack = columns.reduce((sum, c) => sum + give(c), 0)
   if (container <= 0 || total <= container || slack === 0) return [...columns]

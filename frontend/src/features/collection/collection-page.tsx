@@ -1,6 +1,6 @@
 "use client"
 
-import { Plus, SearchX } from "lucide-react"
+import { PanelLeftClose, Plus, SearchX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useEffect, useMemo, useRef } from "react"
@@ -16,6 +16,7 @@ import { useMotionPreset } from "@/lib/motion"
 import { BulkBar } from "./bulk-bar"
 import { CollectionToolbar } from "./collection-toolbar"
 import { FilterPanel } from "./filter-panel"
+import { useFilterSidebar } from "./use-filter-sidebar"
 import { SelectionProvider, useSelection, useSelectionStore } from "./selection"
 import { useCollectionFilters, usePreviewParam } from "./use-collection-url"
 import { useView } from "./view-switcher"
@@ -39,20 +40,35 @@ function useSentinel(onVisible: () => void, enabled: boolean) {
   return ref
 }
 
-function DesktopFilters({ filters, onChange }: { filters: BookFilters; onChange: (f: BookFilters) => void }) {
+function DesktopFilters({ filters, onChange, onHide }: { filters: BookFilters; onChange: (f: BookFilters) => void; onHide: () => void }) {
   const active = countActive(filters)
   return (
-    <aside aria-label="Filters" className="sticky top-[4.75rem] hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto border-r border-border pr-5 lg:block">
-      <div className="mb-4 flex items-baseline justify-between">
+    <aside id="filter-sidebar" aria-label="Filters" className="sticky top-[4.75rem] hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto border-r border-border pr-5 lg:block">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="font-display text-lg font-medium">Filters</h2>
-        {active > 0 && (
-          <button type="button" onClick={() => onChange({ ...emptyFilters(), sort: filters.sort })} className="text-xs font-medium text-brass-text underline-offset-4 hover:underline">
-            Clear all
+        <div className="flex items-center gap-3">
+          {active > 0 && (
+            <button type="button" onClick={() => onChange({ ...emptyFilters(), sort: filters.sort })} className="text-xs font-medium text-brass-text underline-offset-4 hover:underline">
+              Clear all
+            </button>
+          )}
+          <button type="button" onClick={onHide} aria-label="Hide filters" title="Hide filters" className="grid size-8 place-items-center text-muted-foreground hover:text-foreground">
+            <PanelLeftClose aria-hidden="true" className="size-4" />
           </button>
-        )}
+        </div>
       </div>
       <FilterPanel filters={filters} onChange={onChange} />
     </aside>
+  )
+}
+
+/** The books, with the filter sidebar beside them on wide screens unless the owner has hidden it. */
+function WithSidebar({ open, filters, onChange, onHide, children }: { open: boolean; filters: BookFilters; onChange: (f: BookFilters) => void; onHide: () => void; children: React.ReactNode }) {
+  return (
+    <div className={open ? "lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-8" : undefined}>
+      {open && <DesktopFilters filters={filters} onChange={onChange} onHide={onHide} />}
+      {children}
+    </div>
   )
 }
 
@@ -94,6 +110,7 @@ interface CollectionPageProps {
 function CollectionBody({ initialFilters, initialPage, defaultView }: CollectionPageProps) {
   const { filters, setFilters } = useCollectionFilters()
   const { view, setView } = useView(defaultView)
+  const sidebar = useFilterSidebar()
   useViewShortcuts(setView)
   useViewScroll(view)
   const preview = usePreviewParam()
@@ -119,8 +136,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
         title="The collection"
         description={loading ? "Counting volumes…" : `${pluralize(query.total, "volume")} on the shelves.`}
       />
-      <div className="lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-8">
-        <DesktopFilters filters={filters} onChange={setFilters} />
+      <WithSidebar open={sidebar.open} filters={filters} onChange={setFilters} onHide={() => sidebar.setOpen(false)}>
         <section aria-label="Books" className="min-w-0">
           <CollectionToolbar
             filters={filters}
@@ -129,6 +145,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
             loaded={books.length}
             isFetching={query.isFetching && !query.isPending}
             selection={selection}
+            sidebar={{ open: sidebar.open, toggle: () => sidebar.setOpen(!sidebar.open) }}
           />
           {query.isError && !query.data ? (
             <EmptyState
@@ -156,7 +173,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
             </div>
           )}
         </section>
-      </div>
+      </WithSidebar>
       <BulkBar selection={selection} books={books} />
       {preview.id && (
         <PreviewModal onClose={preview.close} label="Book preview">

@@ -24,7 +24,7 @@ const body = (page: Page) =>
 test.describe("list sideways scroll", () => {
   test.skip(({ isMobile }) => isMobile, "phones show cards, not the table")
 
-  for (const width of [1920, 1600, 1280, 900]) {
+  for (const width of [1920, 1600, 1280]) {
     test(`${width}px: the default columns give way to fit, so there is no scrollbar at all`, async ({ page }) => {
       await openList(page, width)
       const { client, scroll } = await body(page)
@@ -33,6 +33,15 @@ test.describe("list sideways scroll", () => {
       await expect(page.locator("html")).not.toHaveJSProperty("scrollWidth", width + 1)
     })
   }
+
+  test("a narrow window keeps the columns readable and scrolls, with the bar in reach and the page itself not scrolling", async ({ page }) => {
+    await openList(page, 900)
+    await expect(page.getByTestId("list-scrollbar")).toBeVisible()
+    const widths = await page.locator("[role=columnheader]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)))
+    expect(Math.min(...widths.filter((w) => w > 48)), "no column is crushed").toBeGreaterThanOrEqual(72)
+    await expect(page.locator("html")).not.toHaveJSProperty("scrollWidth", 901)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
 
   test("columns the owner made wide get a bar pinned to the bottom of the window, which moves the heading and rows together", async ({ page }) => {
     await page.addInitScript(() => {

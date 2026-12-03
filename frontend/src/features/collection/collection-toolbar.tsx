@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDownUp, CheckSquare, SlidersHorizontal, X } from "lucide-react"
+import { ArrowDownUp, CheckSquare, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, X } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -67,6 +67,18 @@ function FilterDrawer({ filters, onChange, total }: { filters: BookFilters; onCh
   )
 }
 
+/** Wide screens: shows or hides the filter sidebar. Hidden filters still count, so you can tell some are on. */
+function SidebarToggle({ open, onToggle, active }: { open: boolean; onToggle: () => void; active: number }) {
+  const Icon = open ? PanelLeftClose : PanelLeftOpen
+  return (
+    <Button variant="outline" size="sm" className="hidden lg:inline-flex" aria-expanded={open} aria-controls="filter-sidebar" onClick={onToggle}>
+      <Icon aria-hidden="true" />
+      {open ? "Hide filters" : "Show filters"}
+      {!open && active > 0 && <span className="numeric ml-0.5 bg-primary px-1.5 text-[0.6875rem] font-semibold text-primary-foreground">{active}</span>}
+    </Button>
+  )
+}
+
 function FilterChips({ filters, onChange }: { filters: BookFilters; onChange: (f: BookFilters) => void }) {
   const chips = activeChips(filters)
   if (chips.length === 0) return null
@@ -105,10 +117,12 @@ interface ToolbarProps {
   loaded: number
   isFetching: boolean
   selection: SelectionApi
+  /** The wide-screen sidebar's state and its toggle. */
+  sidebar: { open: boolean; toggle: () => void }
 }
 
 /** Result count, sort, filter drawer trigger, selection toggle, and active-filter chips. */
-export function CollectionToolbar({ filters, onChange, total, loaded, isFetching, selection }: ToolbarProps) {
+export function CollectionToolbar({ filters, onChange, total, loaded, isFetching, selection, sidebar }: ToolbarProps) {
   return (
     <div className="mb-6 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +143,7 @@ export function CollectionToolbar({ filters, onChange, total, loaded, isFetching
           Select
         </Button>
         <SortMenu value={filters.sort ?? DEFAULT_SORT} onChange={(sort) => onChange({ ...filters, sort })} />
+        <SidebarToggle open={sidebar.open} onToggle={sidebar.toggle} active={countActive(filters)} />
         <FilterDrawer filters={filters} onChange={onChange} total={total} />
       </div>
       <FilterChips filters={filters} onChange={onChange} />
