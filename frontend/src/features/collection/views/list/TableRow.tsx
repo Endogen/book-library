@@ -79,7 +79,9 @@ function TableRowView({ book, detail, index, offset, height, cells, pinned, sele
       onClick={activate}
       style={{ position: "absolute", top: 0, left: 0, width: "100%", height, transform: `translateY(${offset}px)` }}
       className={cn(
-        "group/row flex cursor-pointer border-b border-rule/70 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "group/row flex cursor-pointer border-b border-rule/70 outline-none",
+        // The focus ring is an overlay above the pinned cells (z-[2]); a box-shadow on the row would sit under them and show only in part.
+        "after:pointer-events-none after:absolute after:inset-0 after:z-[3] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
         selected
           ? "bg-[color-mix(in_srgb,var(--primary)_12%,var(--accent))]"
           : index % 2 === 1
