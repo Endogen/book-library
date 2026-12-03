@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_COLUMNS } from "@/lib/book-columns"
+import { specFor } from "./columns"
 import {
   DEFAULT_CONFIG,
   MAX_WIDTH,
@@ -107,5 +108,14 @@ describe("resolveColumns", () => {
   it("falls back to the defaults", () => {
     expect(resolveColumns({ authenticated: false, local: null, server: undefined })).toEqual([...DEFAULT_COLUMNS])
     expect(resolveColumns({ authenticated: true, local: null, server: ["bogus"] })).toEqual([...DEFAULT_COLUMNS])
+  })
+})
+
+describe("resizing back to the default width", () => {
+  it("forgets the stored width so the column is free to give way again", () => {
+    const sized = reduceConfig(DEFAULT_CONFIG, { type: "resize", key: "title", width: 400 })
+    expect(sized.widths.title).toBe(400)
+    const reset = reduceConfig(sized, { type: "resize", key: "title", width: specFor("title").width })
+    expect(reset.widths).toEqual({})
   })
 })

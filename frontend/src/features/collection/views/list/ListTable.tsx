@@ -10,7 +10,7 @@ import { useElementBox } from "../use-element-box"
 import type { ColumnAction, ColumnConfig } from "./column-config"
 import { needsDetail, specFor } from "./columns"
 import { HeaderRow } from "./HeaderRow"
-import { ROW_HEIGHT, SELECT_WIDTH, SITE_HEADER, HEADER_HEIGHT, pinnedLefts } from "./layout"
+import { ROW_HEIGHT, SELECT_WIDTH, SITE_HEADER, HEADER_HEIGHT, fillWidths, pinnedLefts } from "./layout"
 import { nextRow, rowKeyAction } from "./row-nav"
 import { TableRow } from "./TableRow"
 import { useListTable, type ResizePreview } from "./use-list-table"
@@ -40,6 +40,30 @@ function selectStateOf(selection: SelectionApi, loaded: number): "none" | "some"
 }
 
 /**
+ * The body's own horizontal bar would sit under the very last row, out of sight on a long list. This one stays at the
+ * bottom of the window while any of the table is on screen, and exists only when the columns really are wider than it.
+ */
+function SideScrollbar({ content, container }: { content: number; container: number }) {
+  if (container <= 0 || content <= container) return null
+  const follow = (e: UIEvent<HTMLDivElement>) => {
+    const body = e.currentTarget.previousElementSibling
+    if (body) body.scrollLeft = e.currentTarget.scrollLeft
+  }
+  return (
+    <div data-list-scrollbar="" data-testid="list-scrollbar" aria-hidden="true" onScroll={follow} className="sticky bottom-0 z-20 overflow-x-auto overflow-y-hidden overscroll-x-contain border-t border-border bg-card">
+      <div style={{ width: content, height: 1 }} />
+    </div>
+  )
+}
+
+/** The visible columns with their drawn widths: the stored ones, with those the owner has not sized giving way to fit the table. */
+function useHeaders(table: ReturnType<typeof useListTable>, config: ColumnConfig, preview: ResizePreview | null, container: number) {
+  const natural = useMemo(() => (table.getHeaderGroups()[0]?.headers ?? []).map((h) => ({ id: h.column.id, label: String(h.column.columnDef.header), width: h.getSize() })), [table, config, preview]) // eslint-disable-line react-hooks/exhaustive-deps -- table is a stable instance; config and preview drive its state
+  const sized = useMemo(() => new Set(Object.keys(config.widths)), [config.widths])
+  return useMemo(() => fillWidths(natural, container, specFor, sized, preview?.key), [natural, container, sized, preview?.key])
+}
+
+/**
  * The ledger: TanStack Table for columns, order, sizes and headings; react-virtual for the rows
  * (the page scrolls, so the window is the scroller). The body scrolls sideways when the columns are
  * wider than the screen; the heading mirrors it through `--scroll-x`, with the checkbox and first
@@ -51,10 +75,11 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
   const { ref, box } = useElementBox()
   const table = useListTable(books, config, preview)
   const rows = table.getRowModel().rows
-  const headers = useMemo(() => (table.getHeaderGroups()[0]?.headers ?? []).map((h) => ({ id: h.column.id, label: String(h.column.columnDef.header), width: h.getSize() })), [table, config, preview]) // eslint-disable-line react-hooks/exhaustive-deps -- table is a stable instance; config and preview drive its state
+  const width = box?.width ?? 0
+  const headers = useHeaders(table, config, preview, width)
   const contentWidth = SELECT_WIDTH + headers.reduce((sum, h) => sum + h.width, 0)
   const height = ROW_HEIGHT[config.density]
-  const pinned = useMemo(() => pinnedLefts(headers.map((h) => ({ width: h.width, fixed: !!specFor(h.id).fixed })), box?.width ?? 0), [headers, box?.width])
+  const pinned = useMemo(() => pinnedLefts(headers.map((h) => ({ width: h.width, fixed: !!specFor(h.id).fixed })), width), [headers, width])
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
@@ -79,6 +104,8 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
     const left = e.currentTarget.scrollLeft
     root.style.setProperty("--scroll-x", String(left))
     root.dataset.scrolled = String(left > 0)
+    const bar = root.querySelector<HTMLElement>("[data-list-scrollbar]")
+    if (bar) bar.scrollLeft = left
   }, [])
 
   const moveTo = (to: number) => {
@@ -116,7 +143,7 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
           onToggleAll={() => (selection.count >= books.length ? selection.clear() : selection.selectAll())}
         />
       </div>
-      <div ref={ref} role="rowgroup" onScroll={onScroll} onKeyDown={onKeyDown} className="overflow-x-auto overscroll-x-contain">
+      <div ref={ref} role="rowgroup" onScroll={onScroll} onKeyDown={onKeyDown} className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div style={{ height: virtualizer.getTotalSize(), minWidth: contentWidth, position: "relative" }}>
           {items.map((v) => {
             const book = rows[v.index].original
@@ -141,6 +168,7 @@ export function ListTable({ books, onOpen, selection, config, dispatch, sort, on
           })}
         </div>
       </div>
+      <SideScrollbar content={contentWidth} container={width} />
     </div>
   )
 }

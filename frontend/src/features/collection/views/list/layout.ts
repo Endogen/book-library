@@ -28,3 +28,24 @@ export function pinnedLefts(columns: readonly { width: number; fixed: boolean }[
   const fits = left <= container * PIN_BUDGET
   return fits ? lefts : lefts.slice(0, 1)
 }
+
+export interface Elastic {
+  /** The cover: a fixed thumbnail. */
+  fixed?: boolean
+  min: number
+}
+
+/**
+ * Shrink-to-fit: when the columns add up to more than the table, the columns the owner has not sized themselves give
+ * way (each in proportion to how far it is above its minimum) until the table fits, or they are all at their
+ * minimum and it scrolls sideways. A column the owner has set, and the one being dragged, keep their width. This
+ * only changes how the columns are drawn, never what is stored.
+ */
+export function fillWidths<T extends { id: string; width: number }>(columns: readonly T[], container: number, spec: (id: string) => Elastic, sized: ReadonlySet<string>, dragging?: string): T[] {
+  const give = (c: T) => (spec(c.id).fixed || sized.has(c.id) || c.id === dragging ? 0 : Math.max(0, c.width - spec(c.id).min))
+  const total = SELECT_WIDTH + columns.reduce((sum, c) => sum + c.width, 0)
+  const slack = columns.reduce((sum, c) => sum + give(c), 0)
+  if (container <= 0 || total <= container || slack === 0) return [...columns]
+  const take = Math.min(total - container, slack) / slack
+  return columns.map((c) => ({ ...c, width: Math.floor(c.width - give(c) * take) }))
+}

@@ -52,7 +52,10 @@ export function clampWidth(key: string, width: number): number {
 
 function resize(config: ColumnConfig, key: string, width: number): ColumnConfig {
   if (specFor(key).fixed || !config.columns.includes(key)) return config
-  return { ...config, widths: { ...config.widths, [key]: clampWidth(key, width) } }
+  const next = clampWidth(key, width)
+  // Back at the default width means "no preference": the column is free to give way to fit the table again.
+  if (next === specFor(key).width) return { ...config, widths: Object.fromEntries(Object.entries(config.widths).filter(([k]) => k !== key)) }
+  return { ...config, widths: { ...config.widths, [key]: next } }
 }
 
 export function reduceConfig(config: ColumnConfig, action: ColumnAction): ColumnConfig {
