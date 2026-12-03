@@ -36,11 +36,12 @@ test.describe("default view (real backend)", () => {
     const read = async () => ((await (await api.get("/api/v1/settings")).json()) as { ui: { default_view: string } }).ui.default_view
     const original = await read()
     try {
+      await api.put("/api/v1/settings", { data: { ui: { default_view: "library" } } }) // a known start, whatever the demo seed chose
       await signIn(page)
       await page.addInitScript(() => window.localStorage.setItem("codex.view", "list"))
       await page.goto("/settings?tab=library")
       await hydrated(page)
-      for (const [label, key] of [["Shelf", "shelf"], ["Library", "library"], ["List", "list"]] as const) {
+      for (const [label, key] of [["Shelf", "shelf"], ["List", "list"], ["Library", "library"]] as const) {
         await card(page, label).click()
         await expect(radio(page, label)).toBeChecked()
         await expect(page.getByText(`Default view: ${label} saved`).last()).toBeVisible()
