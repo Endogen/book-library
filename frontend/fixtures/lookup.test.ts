@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { MOCK_CODES } from "./lookup"
 import { createMockApi } from "./mock-api"
 import { barcodeLookupSchema, textLookupSchema } from "../src/lib/api/schemas"
+import { zBookCandidateOutput } from "../src/lib/api/generated/zod.gen"
 
 const api = createMockApi()
 const call = (pathname: string, search = "", session = { authed: true }, method = "GET", body: unknown = null) =>
@@ -36,6 +37,18 @@ describe("mock lookup", () => {
   it("ranks text candidates", () => {
     const res = textLookupSchema.parse(call("/lookup/text", "title=piranesi&author=susanna clarke").json)
     expect(res.results.find((r) => r.provider === "openlibrary")?.candidates[0].title).toBe("Piranesi")
+  })
+  it("serves candidates with exactly the fields the backend's BookCandidate has (providers never send edition, series or live_*)", () => {
+    const wire: Record<string, unknown>[] = []
+    for (const code of Object.values(MOCK_CODES)) {
+      const all = call(`/lookup/barcode/${code}`, "provider=all").json as { results: { candidate: Record<string, unknown> | null }[]; merged: Record<string, unknown> | null }
+      wire.push(...all.results.flatMap((r) => (r.candidate ? [r.candidate] : [])), ...(all.merged ? [all.merged] : []))
+    }
+    const text = call("/lookup/text", "title=piranesi&author=clarke&provider=all").json as { results: { candidates: Record<string, unknown>[] }[] }
+    wire.push(...text.results.flatMap((r) => r.candidates))
+    expect(wire.length).toBeGreaterThan(8)
+    const backendKeys = Object.keys(zBookCandidateOutput.shape).sort()
+    for (const candidate of wire) expect(Object.keys(candidate).sort()).toEqual(backendKeys)
   })
   it("imports a candidate (409 when owned) and validates barcodes on create", () => {
     const candidate = barcodeLookupSchema.parse(call(`/lookup/barcode/${MOCK_CODES.everywhere}`).json).results[0].candidate

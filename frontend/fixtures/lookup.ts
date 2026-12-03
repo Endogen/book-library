@@ -72,9 +72,6 @@ interface Variant {
   language?: string | null
   categories?: string[]
   binding?: string | null
-  edition?: string | null
-  series_name?: string | null
-  series_index?: number | null
   cover?: string | null
   confidence?: number
 }
@@ -94,20 +91,20 @@ function scenarios(): Record<string, Record<string, Outcome>> {
     [MOCK_CODES.everywhere]: {
       openlibrary: hit(piranesi({ publisher: "Bloomsbury Publishing", published_date: "2020", page_count: 272, summary: PIRANESI_SUMMARY, language: "en", binding: "hardcover", cover: "piranesi-ol", confidence: 1 })),
       googlebooks: hit(piranesi({ publisher: "Bloomsbury", published_date: "2020-09-15", page_count: 274, summary: `${PIRANESI_SUMMARY} Piranesi lives there happily, but there is another person in the house.`, language: "en", categories: ["Fiction", "Fantasy"], binding: "hardcover", cover: "piranesi-gb", confidence: 1 })),
-      dnb: hit(piranesi({ authors: ["Clarke, Susanna"], publisher: "Bloomsbury Berlin", published_date: "2021", page_count: 336, language: "de", binding: "paperback", edition: "1. Auflage", cover: null, confidence: 0.9 })),
+      dnb: hit(piranesi({ authors: ["Clarke, Susanna"], publisher: "Bloomsbury Berlin", published_date: "2021", page_count: 336, language: "de", binding: "paperback", cover: null, confidence: 0.9 })),
       hardcover: failed("Hardcover rejected the API token (HTTP 401)"),
     },
     [MOCK_CODES.fallback]: {
       openlibrary: MISS,
       googlebooks: hit({ title: "Die Wand", authors: ["Marlen Haushofer"], publisher: "Claassen", published_date: "2004", page_count: 272, language: "de", summary: "Eine Frau bleibt allein in den Bergen zurück.", cover: "wand-gb", confidence: 1 }),
-      dnb: hit({ title: "Die Wand", subtitle: "Roman", authors: ["Haushofer, Marlen"], publisher: "List", published_date: "2012", page_count: 288, language: "de", edition: "Taschenbuchausgabe", cover: null, confidence: 0.95 }),
+      dnb: hit({ title: "Die Wand", subtitle: "Roman", authors: ["Haushofer, Marlen"], publisher: "List", published_date: "2012", page_count: 288, language: "de", cover: null, confidence: 0.95 }),
       hardcover: MISS,
     },
     [MOCK_CODES.defaultFails]: {
       openlibrary: failed("Open Library did not answer within 8 s"),
       googlebooks: hit({ title: "The Dispossessed", authors: ["Ursula K. Le Guin"], publisher: "Harper Voyager", published_date: "2017", page_count: 400, language: "en", categories: ["Science fiction"], cover: "dispossessed-gb", confidence: 1 }),
       dnb: MISS,
-      hardcover: hit({ title: "The Dispossessed: An Ambiguous Utopia", authors: ["Ursula K. Le Guin"], published_date: "1974", page_count: 387, series_name: "Hainish Cycle", series_index: 5, cover: "dispossessed-hc", confidence: 0.92 }),
+      hardcover: hit({ title: "The Dispossessed: An Ambiguous Utopia", authors: ["Ursula K. Le Guin"], published_date: "1974", page_count: 387, cover: "dispossessed-hc", confidence: 0.92 }),
     },
     [MOCK_CODES.unreachable]: {
       openlibrary: failed("The provider did not answer within 8 s"),
@@ -145,8 +142,12 @@ const hslToHex = (hsl: string): string => {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
-const NULLABLE_FIELDS = ["subtitle", "publisher", "published_date", "language", "page_count", "summary", "series_name", "series_index", "edition", "binding"] as const
+const NULLABLE_FIELDS = ["subtitle", "publisher", "published_date", "language", "page_count", "summary", "binding"] as const
 
+/**
+ * What `booklib.providers.base.BookCandidate` serialises, every key present (`null` when the provider has nothing).
+ * Providers never send edition, series or live-price fields, so the mock does not either; `lookup.test.ts` pins the key set to the backend model.
+ */
 function candidateOf(provider: string, code: string, v: Variant) {
   const nullable = Object.fromEntries(NULLABLE_FIELDS.map((k) => [k, v[k] ?? null])) as Record<(typeof NULLABLE_FIELDS)[number], string | number | null>
   return {
@@ -156,6 +157,12 @@ function candidateOf(provider: string, code: string, v: Variant) {
     barcode: code,
     isbn10: null,
     categories: v.categories ?? [],
+    dimensions: null,
+    list_price: null,
+    currency: null,
+    availability: null,
+    community_rating: null,
+    community_ratings_count: null,
     cover_url: v.cover ? `/api/v1/mock-covers/${v.cover}` : null,
     provider,
     provider_url: `https://example.org/${provider}/${code}`,
@@ -164,7 +171,7 @@ function candidateOf(provider: string, code: string, v: Variant) {
   }
 }
 
-const MERGE_FIELDS = ["title", "subtitle", "authors", "publisher", "published_date", "language", "page_count", "summary", "series_name", "series_index", "edition", "binding", "categories", "cover_url"] as const
+const MERGE_FIELDS = ["title", "subtitle", "authors", "publisher", "published_date", "language", "page_count", "summary", "binding", "categories", "cover_url"] as const
 
 /** Best-of-all candidate with `field_sources` (default provider preferred), like the backend's `merged`. */
 function mergeCandidates(candidates: ReturnType<typeof candidateOf>[], defaultKey: string | null) {
@@ -182,6 +189,9 @@ function mergeCandidates(candidates: ReturnType<typeof candidateOf>[], defaultKe
   }
   return { ...merged, field_sources: sources }
 }
+
+/** Candidate keys that are not book fields (provenance and provider extras): left out when a candidate becomes a book. */
+const PROVENANCE_FIELDS = new Set(["cover_url", "provider", "provider_url", "confidence", "field_sources", "list_price", "currency", "availability", "community_rating", "community_ratings_count"])
 
 const DELAY_ALL_MS = 1200
 
@@ -310,7 +320,7 @@ export function createLookupRoutes(ctx: LookupContext) {
     if (!c?.title) return fail(422, "validation_error", "candidate.title: Field required")
     const dup = c.barcode ? ctx.findByBarcode(c.barcode) : undefined
     if (dup) return fail(409, "barcode_exists", `A book with barcode ${c.barcode} already exists`, { book_id: dup.id })
-    const fields = Object.fromEntries(Object.entries(c).filter(([k]) => !["cover_url", "provider", "provider_url", "confidence", "field_sources"].includes(k)))
+    const fields = Object.fromEntries(Object.entries(c).filter(([k]) => !PROVENANCE_FIELDS.has(k)))
     const cover = c.cover_url?.split("/").pop()
     return ctx.createBook({
       ...req,
