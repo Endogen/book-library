@@ -9,7 +9,7 @@ import { ExportPanel } from "./export-panel"
 let search = ""
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/data",
+  usePathname: () => "/settings",
   useSearchParams: () => new URLSearchParams(search),
 }))
 

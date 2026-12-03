@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, DatabaseZap, Library, Settings, type LucideIcon } from "lucide-react"
+import { ChartNoAxesCombined, Library, Settings, type LucideIcon } from "lucide-react"
 
 export interface NavItem {
   href: string
@@ -12,7 +12,6 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Collection", icon: Library },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined, prefix: true },
-  { href: "/data", label: "Data", icon: DatabaseZap, prefix: true },
   { href: "/settings", label: "Settings", icon: Settings, prefix: true },
 ]
 

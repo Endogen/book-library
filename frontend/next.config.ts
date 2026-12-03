@@ -42,8 +42,19 @@ const nextConfig: NextConfig = {
     ]
   },
   async redirects() {
-    // The analytics platform replaced the fixed stats page.
-    return [{ source: "/stats", destination: "/analytics", permanent: false }]
+    // The analytics platform replaced the fixed stats page; import & export became a Settings section.
+    // Other query params (scope, ids, kind) ride along with the redirect.
+    const data = ["export", "import", "backup"].map((section) => ({
+      source: "/data",
+      has: [{ type: "query" as const, key: "tab", value: section }],
+      destination: `/settings?tab=data&section=${section}`,
+      permanent: false,
+    }))
+    return [
+      { source: "/stats", destination: "/analytics", permanent: false },
+      ...data,
+      { source: "/data", destination: "/settings?tab=data", permanent: false },
+    ]
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]

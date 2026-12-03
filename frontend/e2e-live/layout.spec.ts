@@ -9,11 +9,11 @@ const SCREENS: { url: string; ready: RegExp }[] = [
   { url: "/settings?tab=appearance", ready: /appearance/i },
   { url: "/settings?tab=security", ready: /security/i },
   { url: "/settings?tab=api", ready: /api tokens/i },
-  { url: "/data?tab=export", ready: /what to export/i },
-  { url: "/data?tab=export&scope=selection", ready: /what to export/i },
-  { url: "/data?tab=import", ready: /choose a \.codex archive/i },
-  { url: "/data?tab=import&kind=csv", ready: /choose a csv file/i },
-  { url: "/data?tab=backup", ready: /back up everything/i },
+  { url: "/settings?tab=data&section=export", ready: /what to export/i },
+  { url: "/settings?tab=data&section=export&scope=selection", ready: /what to export/i },
+  { url: "/settings?tab=data&section=import", ready: /choose a \.codex archive/i },
+  { url: "/settings?tab=data&section=import&kind=csv", ready: /choose a csv file/i },
+  { url: "/settings?tab=data&section=backup", ready: /back up everything/i },
 ]
 
 const IGNORED = [/Download the React DevTools/i, /\[HMR\]/i, /favicon/i]

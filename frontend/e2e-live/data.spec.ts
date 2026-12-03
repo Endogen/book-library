@@ -17,7 +17,7 @@ async function downloadFrom(page: Page, click: () => Promise<void>, dir: string)
 }
 
 test.describe("visitors", () => {
-  for (const route of ["/data", "/settings"]) {
+  for (const route of ["/data", "/settings?tab=data", "/settings"]) {
     test(`${route} asks a visitor to sign in instead of showing the tools`, async ({ page }) => {
       await page.goto(route)
       await hydrated(page)
@@ -42,7 +42,7 @@ test.describe("import and export (real backends)", () => {
       for (const title of names) await createBook(a, title, { tags: ["e2e-roundtrip"] })
 
       // --- export from A: pick the three books through the search picker ---
-      await page.goto("/data?tab=export&scope=selection")
+      await page.goto("/settings?tab=data&section=export&scope=selection")
       await hydrated(page)
       await page.getByRole("searchbox", { name: "Search books to export" }).fill(`E2E ${s}`)
       await expect(page.getByRole("button", { name: /add all 3 matches/i })).toBeEnabled()
@@ -59,7 +59,7 @@ test.describe("import and export (real backends)", () => {
       const bPage = await library.newPage()
       await signIn(bPage)
       expect(await titles(b, `E2E ${s}`)).toHaveLength(0)
-      await bPage.goto("/data?tab=import")
+      await bPage.goto("/settings?tab=data&section=import")
       await hydrated(bPage)
       await uploadArchive(bPage, file.path)
       await expect(bPage.getByRole("button", { name: /import \d+ books?/i })).toHaveCount(0)
@@ -97,7 +97,7 @@ test.describe("import and export (real backends)", () => {
     const { context, page: bPage } = await openLibraryB(browser)
     const b = await apiFor(LIVE.b)
     try {
-      await page.goto("/data?tab=backup")
+      await page.goto("/settings?tab=data&section=backup")
       await hydrated(page)
       await expect(page.getByText(/no export has been made from this browser yet|last export/i)).toBeVisible()
       await expect(page.getByText(/uv run python -m booklib\.transfer export backup\.codex/)).toBeVisible()
@@ -106,7 +106,7 @@ test.describe("import and export (real backends)", () => {
       await expect(page.getByText(new RegExp(`${total} books`))).toBeVisible()
       await expect(page.getByText(/last export:/i)).toBeVisible()
 
-      await bPage.goto("/data?tab=import")
+      await bPage.goto("/settings?tab=data&section=import")
       await hydrated(bPage)
       await uploadArchive(bPage, file.path)
       await bPage.getByRole("button", { name: "Preview the import" }).click()
@@ -133,7 +133,7 @@ test.describe("import and export (real backends)", () => {
     const a = await apiFor(LIVE.a)
     const s = stamp()
     try {
-      await page.goto("/data?tab=import&kind=csv")
+      await page.goto("/settings?tab=data&section=import&kind=csv")
       await hydrated(page)
       const template = await downloadFrom(page, () => page.getByRole("link", { name: /download the csv template/i }).click(), info.outputDir)
       const header = (await readFile(template.path, "utf8")).split("\n")[0].trim()
@@ -157,7 +157,7 @@ test.describe("import and export (real backends)", () => {
   })
 
   test("a file that is not an archive is explained, not imported", async ({ page }, info) => {
-    await page.goto("/data?tab=import")
+    await page.goto("/settings?tab=data&section=import")
     await hydrated(page)
     await mkdir(info.outputDir, { recursive: true })
     const junk = `${info.outputDir}/not-an-archive.codex`
@@ -195,12 +195,12 @@ test.describe("bulk actions on the collection (real backend)", () => {
       await page.getByRole("button", { name: "Add tags" }).click()
       await expect.poll(async () => countBooks(a, "&tag=e2e-bulk&tag=e2e-second")).toBeGreaterThanOrEqual(11)
 
-      // export two of them: the hand-off lands on /data with exactly those books
+      // export two of them: the hand-off lands on Settings → Import & export with exactly those books
       await expect(page.getByRole("region", { name: "Bulk actions" })).toBeHidden()
       await rows.nth(0).getByRole("checkbox").click()
       await rows.nth(1).getByRole("checkbox").click()
       await page.getByRole("region", { name: "Bulk actions" }).getByRole("button", { name: "Export" }).click()
-      await expect(page).toHaveURL(/\/data\?tab=export&scope=selection/)
+      await expect(page).toHaveURL(/\/settings\?tab=data&section=export&scope=selection/)
       await expect(page.getByText("2 books chosen")).toBeVisible()
       await page.goBack()
       await hydrated(page)

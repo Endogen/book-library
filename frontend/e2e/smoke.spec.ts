@@ -153,7 +153,7 @@ test.describe("shell", () => {
 
   test("every page keeps within the viewport", async ({ page, mock }) => {
     void mock
-    for (const path of ["/", "/analytics", "/data", "/settings", "/login"]) {
+    for (const path of ["/", "/analytics", "/settings?tab=data", "/settings", "/login"]) {
       await page.goto(path)
       await expectNoHorizontalScroll(page)
     }

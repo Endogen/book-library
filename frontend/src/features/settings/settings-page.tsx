@@ -8,6 +8,7 @@ import { RequireAuth } from "@/features/auth/require-auth"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useUrlTab } from "@/hooks/use-url-tab"
 import { cn } from "@/lib/utils"
+import { DataSection } from "@/features/data/data-section"
 import { ApiPanel } from "./api/api-panel"
 import { AppearancePanel } from "./appearance/appearance-panel"
 import { LibraryPanel } from "./library/library-panel"
@@ -19,6 +20,7 @@ const PANELS: Record<SettingsTab, () => ReactNode> = {
   providers: () => <ProvidersPanel />,
   library: () => <LibraryPanel />,
   appearance: () => <AppearancePanel />,
+  data: () => <DataSection />,
   security: () => <SecurityPanel />,
   api: () => <ApiPanel />,
 }
@@ -110,7 +112,7 @@ function SettingsBody() {
 export function SettingsPage() {
   return (
     <PageShell width="default">
-      <PageHeader eyebrow="Owner" title="Settings" description="Providers, library defaults, appearance, your password and API access." />
+      <PageHeader eyebrow="Owner" title="Settings" description="Providers, library defaults, appearance, import and export, your password and API access." />
       <RequireAuth title="Settings are for the owner" description="Sign in to change providers, tokens and defaults.">
         <SettingsBody />
       </RequireAuth>

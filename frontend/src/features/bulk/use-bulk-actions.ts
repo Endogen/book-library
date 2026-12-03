@@ -65,6 +65,6 @@ export function useExportSelection() {
   const router = useRouter()
   return (books: readonly BookSummary[]) => {
     stashHandoff(books.map(toSelectionItem))
-    router.push("/data?tab=export&scope=selection")
+    router.push("/settings?tab=data&section=export&scope=selection")
   }
 }

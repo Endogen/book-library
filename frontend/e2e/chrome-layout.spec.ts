@@ -35,7 +35,7 @@ test.describe("scrollbar does not move the layout", () => {
   test("top bar has the same x and width on every page, tall or short", async ({ page, mock }) => {
     mock.session.authed = true
     const seen: { path: string; scrolls: boolean; box: Awaited<ReturnType<typeof headerBox>> }[] = []
-    for (const path of ["/", "/analytics", "/settings", "/data", "/add"]) {
+    for (const path of ["/", "/analytics", "/settings", "/settings?tab=data", "/add"]) {
       await page.goto(path)
       await hydrated(page)
       await settle(page, 300)
