@@ -1,5 +1,6 @@
 """Image ingestion (sniff, orient, downscale, dedupe by sha256) and thumbnails."""
 
+import asyncio
 import hashlib
 import io
 import uuid
@@ -105,7 +106,7 @@ def make_thumbnail(data: bytes, width: int) -> tuple[bytes, str]:
 
 async def store_image(session: AsyncSession, data: bytes) -> ImageMeta:
     """Persist an uploaded image (deduplicated by the sha256 of the processed bytes)."""
-    processed = process_image(data)
+    processed = await asyncio.to_thread(process_image, data)  # CPU-bound: keep the loop free
     sha256 = hashlib.sha256(processed.data).hexdigest()
     statement = (
         insert(Image)

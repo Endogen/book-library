@@ -2,8 +2,10 @@
 
 import io
 import os
+import threading
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from PIL import Image
 
@@ -144,3 +146,27 @@ async def test_unknown_image_is_404(client: httpx.AsyncClient) -> None:
     response = await client.get(f"{IMAGES}/00000000-0000-0000-0000-000000000000")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "image_not_found"
+
+
+async def test_decode_runs_off_the_event_loop_through_the_pure_function(
+    auth: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pillow work is CPU-bound: it must not block the loop that serves every other request."""
+    from booklib.services import images as image_service
+
+    loop_thread = threading.get_ident()
+    seen: list[int] = []
+    real = image_service.process_image
+
+    def spy(data: bytes) -> image_service.ProcessedImage:
+        seen.append(threading.get_ident())
+        return real(data)
+
+    monkeypatch.setattr(image_service, "process_image", spy)
+    created = await upload(auth, png_bytes(size=(40, 60)))
+    assert created.status_code == 201
+    assert (created.json()["width"], created.json()["height"]) == (40, 60)
+    assert seen and all(thread != loop_thread for thread in seen)
+    rejected = await upload(auth, b"not an image")
+    assert rejected.status_code == 422  # errors raised in the worker thread still map to a 422
+    assert rejected.json()["error"]["code"] == "unsupported_image"

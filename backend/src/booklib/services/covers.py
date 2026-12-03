@@ -4,6 +4,7 @@ Rule: a book's ``spine_color`` follows its cover as long as it was never set by 
 i.e. while it is empty or still equals the colour derived from the previous cover.
 """
 
+import asyncio
 import uuid
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,8 @@ if TYPE_CHECKING:
 async def _color_of(session: AsyncSession, image_id: uuid.UUID | None) -> str | None:
     if image_id is None:
         return None
-    return colors.dominant_color_hex(await images.get_image_bytes(session, image_id))
+    data = await images.get_image_bytes(session, image_id)
+    return await asyncio.to_thread(colors.dominant_color_hex, data)
 
 
 async def derive_spine_color_on_create(session: AsyncSession, book: "Book") -> None:
