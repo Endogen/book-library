@@ -144,8 +144,8 @@ Errors are plain sentences saying what was wrong and which tool to call next.
 | `add_book_by_barcode` | Lookup + create in one call; never guesses: duplicate / ambiguous / not_found come back with next steps | write |
 | `batch_add_books_by_barcode` | Up to 50 codes, one result each, partial failure never stops the rest | write |
 | `add_book_from_candidate` | Create from a candidate returned by a lookup (cover downloaded) | write |
-| `add_book` | Create from fields you know (only `title` required; optional `cover_url`) | write |
-| `update_book` | Partial update; `clear_fields` empties fields | write, destructive |
+| `add_book` | Create from fields you know (only `title` required; optional `cover_url`; physical size as `height_mm`, `width_mm`, `thickness_mm`) | write |
+| `update_book` | Partial update; `clear_fields` empties fields (also single sizes such as `thickness_mm`; the other two sizes are kept) | write, destructive |
 | `delete_book` | Deletes only with `confirm=true`; otherwise previews what would go | write, destructive |
 | `add_tags` / `remove_tags` | Bulk tag edits on one or many books, per-book results | write |
 | `set_categories` | Replace the category list of one or many books | write, destructive |

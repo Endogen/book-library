@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.mcp import present
 from booklib.mcp.args import BookIdArg, OneOrMany, as_list, parse_book_id
-from booklib.mcp.book_fields import CLEARABLE, keyword, with_book_fields
+from booklib.mcp.book_fields import (
+    CLEARABLE,
+    DIMENSION_FIELDS,
+    fold_dimensions,
+    keyword,
+    with_book_fields,
+)
 from booklib.mcp.context import Context, runtime_of
 from booklib.mcp.reading import reading_dates
 from booklib.mcp.registry import tool
@@ -223,6 +229,16 @@ def _field_values(arguments: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in arguments.items() if v is not None and k != "cover_url"}
 
 
+async def _with_dimensions(
+    session: AsyncSession, book_id: Any, patch: dict[str, Any]
+) -> dict[str, Any]:
+    """Turn flat dimension arguments into one ``dimensions`` entry that keeps untouched axes."""
+    if not any(name in patch for name in DIMENSION_FIELDS):
+        return patch
+    current = (await books.get_book(session, book_id)).dimensions
+    return fold_dimensions(patch, current)
+
+
 @tool("Add a book manually", open_world=True)
 @with_book_fields(tail=[keyword("ctx", Context)], title_required=True)
 async def add_book(ctx: Context, **fields: Any) -> CallToolResult:
@@ -234,7 +250,7 @@ async def add_book(ctx: Context, **fields: Any) -> CallToolResult:
     cover. Returns the created book (`book`, with its new `id`)."""
     rt = runtime_of(ctx)
     cover_url = fields.get("cover_url")
-    data = BookCreate.model_validate(_field_values(fields))
+    data = BookCreate.model_validate(fold_dimensions(_field_values(fields)))
     async with rt.session() as session:
         if cover_url:
             data.cover_image_id = await _cover_id(rt, session, cover_url)
@@ -278,6 +294,7 @@ async def update_book(ctx: Context, **arguments: Any) -> CallToolResult:
     async with rt.session() as session:
         if cover_url:
             patch["cover_image_id"] = await _cover_id(rt, session, cover_url)
+        patch = await _with_dimensions(session, book_id, patch)
         updated = await books.update_book(session, book_id, BookUpdate.model_validate(patch))
         detail = await books.book_detail(session, updated)
     return reply(f"Updated '{detail.title}'", book=present.full(detail, set()))

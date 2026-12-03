@@ -140,6 +140,52 @@ async def test_update_changes_only_given_fields_and_clear_fields_empties(
     assert "location" not in updated
 
 
+async def test_dimensions_are_flat_millimetre_fields_and_come_back_as_one_object(
+    app: FastAPI, token: str
+) -> None:
+    async with connect(app, token) as client:
+        book = await add(client, title="Sized", height_mm=198, width_mm=129, thickness_mm=30.5)
+        fetched = payload(await call(client, "get_book", book_id=book["id"]))["book"]
+    expected = {"height_mm": 198.0, "width_mm": 129.0, "thickness_mm": 30.5}
+    assert book["dimensions"] == expected
+    assert fetched["dimensions"] == expected
+
+
+async def test_updating_one_dimension_keeps_the_others_and_clear_fields_removes_one(
+    app: FastAPI, token: str
+) -> None:
+    async with connect(app, token) as client:
+        book = await add(client, title="Sized", height_mm=198, width_mm=129, thickness_mm=30)
+        taller = payload(await call(client, "update_book", book_id=book["id"], height_mm=210))
+        thinner = payload(
+            await call(client, "update_book", book_id=book["id"], clear_fields=["thickness_mm"])
+        )
+        none_left = payload(
+            await call(
+                client,
+                "update_book",
+                book_id=book["id"],
+                clear_fields=["height_mm", "width_mm"],
+            )
+        )
+    assert taller["book"]["dimensions"] == {
+        "height_mm": 210.0,
+        "width_mm": 129.0,
+        "thickness_mm": 30.0,
+    }
+    assert thinner["book"]["dimensions"] == {"height_mm": 210.0, "width_mm": 129.0}
+    assert "dimensions" not in none_left["book"]
+
+
+async def test_an_implausible_dimension_is_refused_with_the_field_named(
+    app: FastAPI, token: str
+) -> None:
+    async with connect(app, token) as client:
+        result = await call(client, "add_book", title="Huge", height_mm=2500)
+    assert result.is_error
+    assert "height_mm" in text_of(result)
+
+
 async def test_update_without_any_field_is_an_actionable_error(app: FastAPI, token: str) -> None:
     async with connect(app, token) as client:
         book = await add(client, title="Same")

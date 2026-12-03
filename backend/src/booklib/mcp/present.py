@@ -36,7 +36,6 @@ HIDDEN_IN_FULL = {
     "cover_image_id",
     "spine_image_id",
     "spine_color",
-    "dimensions",
     "files",
     "price_history",
 }

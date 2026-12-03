@@ -114,6 +114,9 @@ async def test_duplicate_barcode_conflicts_and_names_existing_book(
         {"title": "x", "spine_color": "red"},
         {"title": "x", "dimensions": {"height_mm": -5}},
         {"title": "x", "dimensions": {"depth": 5}},
+        {"title": "x", "dimensions": {"height_mm": 1000.5}},  # a typo, not a book
+        {"title": "x", "dimensions": {"thickness_mm": 0}},
+        {"title": "x", "dimensions": {"width_mm": "wide"}},
         {"title": "x", "not_a_field": 1},
         {},
     ],
@@ -134,6 +137,22 @@ async def test_dimensions_round_trip(auth: httpx.AsyncClient) -> None:
     assert book["dimensions"] == dims
     fetched = (await auth.get(f"{BOOKS}/{book['id']}")).json()
     assert fetched["dimensions"] == dims
+
+
+async def test_each_dimension_is_independent_and_patch_replaces_the_set(
+    auth: httpx.AsyncClient,
+) -> None:
+    book = await create_book(auth, dimensions={"width_mm": 130})
+    assert book["dimensions"] == {"height_mm": None, "width_mm": 130.0, "thickness_mm": None}
+    patched = await auth.patch(f"{BOOKS}/{book['id']}", json={"dimensions": {"height_mm": 1000}})
+    assert patched.status_code == 200
+    assert patched.json()["dimensions"] == {
+        "height_mm": 1000.0,
+        "width_mm": None,
+        "thickness_mm": None,
+    }
+    cleared = await auth.patch(f"{BOOKS}/{book['id']}", json={"dimensions": None})
+    assert cleared.json()["dimensions"] is None
 
 
 async def test_unknown_cover_image_is_rejected(auth: httpx.AsyncClient) -> None:

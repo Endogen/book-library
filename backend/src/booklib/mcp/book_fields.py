@@ -39,6 +39,9 @@ BOOK_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("series_index", float, "Volume number within the series (e.g. 2 or 2.5)"),
     FieldSpec("edition", str, "Edition statement, e.g. 'First edition, 1954'"),
     FieldSpec("binding", Binding, "Physical form"),
+    FieldSpec("height_mm", float, "Cover height in millimetres, e.g. 198 (1-1000)"),
+    FieldSpec("width_mm", float, "Cover width in millimetres, e.g. 129 (1-1000)"),
+    FieldSpec("thickness_mm", float, "Spine thickness (depth) in millimetres, e.g. 30 (1-1000)"),
     FieldSpec("rarity", Rarity, "How rare the copy is"),
     FieldSpec("rating", float, "Personal rating 0-5 in steps of 0.1"),
     FieldSpec("tags", list[str], "Free-form tags (the full list, not additions: see add_tags)"),
@@ -59,7 +62,23 @@ BOOK_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("cover_url", str, "Public http(s) URL of a cover image; it is downloaded and stored"),
 )
 FIELD_NAMES = tuple(spec.name for spec in BOOK_FIELDS)
+DIMENSION_FIELDS = ("height_mm", "width_mm", "thickness_mm")
 CLEARABLE = tuple(name for name in FIELD_NAMES if name != "title")
+
+
+def fold_dimensions(
+    values: dict[str, Any], current: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Flat ``height_mm`` / ``width_mm`` / ``thickness_mm`` -> the book's one ``dimensions`` object.
+
+    Axes the caller did not mention keep their ``current`` value; a ``None`` empties its axis.
+    """
+    folded = {k: v for k, v in values.items() if k not in DIMENSION_FIELDS}
+    given = {k: values[k] for k in DIMENSION_FIELDS if k in values}
+    if given:
+        merged = {**(current or {}), **given}
+        folded["dimensions"] = {k: v for k, v in merged.items() if v is not None} or None
+    return folded
 
 
 def keyword(
