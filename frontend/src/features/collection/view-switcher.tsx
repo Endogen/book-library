@@ -26,8 +26,10 @@ export function useView(serverDefault?: ViewMode) {
   const router = useRouter()
   // localStorage is only readable after hydration; before that the default (or URL) view renders.
   const hydrated = useHydrated()
-  // `serverDefault` is the default the server already fetched: the settings query has no data yet while rendering on the server.
-  const accountDefault = useSettings().data?.ui.default_view ?? serverDefault ?? FALLBACK_VIEW
+  // `serverDefault` is the default the server already fetched: the settings query has no data while rendering on the server, and
+  // the client's own copy must not be used before hydration has finished (it can be newer than the HTML it hydrates).
+  const settings = useSettings().data?.ui.default_view
+  const accountDefault = (hydrated ? settings : undefined) ?? serverDefault ?? FALLBACK_VIEW
   const view = resolveView(params.get("view"), hydrated ? readStoredView() : null, accountDefault)
 
   const setView = useCallback(
