@@ -1,8 +1,8 @@
 "use client"
 
 import { motion } from "motion/react"
-import { useCallback, useState } from "react"
-import { imageSrc, imageSrcSet } from "@/lib/book-visuals"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { imageSrc } from "@/lib/book-visuals"
 import type { BookSummary } from "@/lib/api/schemas"
 import { cn } from "@/lib/utils"
 import { GeneratedCover } from "./GeneratedCover"
@@ -20,8 +20,12 @@ interface BookCoverProps {
   sizes?: string
   /** Eager-load above-the-fold covers. */
   priority?: boolean
-  /** Shared-element id for cover -> preview -> detail transitions. */
-  layoutId?: string
+  /**
+   * Shared-element id for cover -> preview -> detail transitions. It must be unique among the mounted covers: two covers
+   * with one id make motion cross-fade them into each other and leave one at opacity 0. `null` keeps the cover animatable
+   * (same DOM) without taking part until an id is given, so a card can claim the id when it is the one being opened.
+   */
+  layoutId?: string | null
   /** Use "" when the title is already announced next to the cover. */
   alt?: string
   elevation?: "none" | "paper" | "lifted"
@@ -44,21 +48,41 @@ function Bindings() {
   )
 }
 
+/** A failed image is retried this many times, with growing pauses, before the typographic cover takes over (a busy backend can drop a burst of thumbnails). */
+const RETRY_DELAYS_MS = [900, 2400]
+
+function withRetry(url: string, attempt: number): string {
+  return attempt === 0 ? url : `${url}${url.includes("?") ? "&" : "?"}r=${attempt}`
+}
+
 function CoverImage({ id, title, alt, sizes, priority, onFail }: { id: string; title: string; alt: string; sizes: string; priority: boolean; onFail: () => void }) {
   const [loaded, setLoaded] = useState(false)
-  // Cached images can finish before hydration attaches onLoad.
-  const ref = useCallback((img: HTMLImageElement | null) => {
-    if (img?.complete && img.naturalWidth > 0) setLoaded(true)
-  }, [])
+  const [attempt, setAttempt] = useState(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), [])
+  const failed = useCallback(() => {
+    if (attempt >= RETRY_DELAYS_MS.length) return onFail()
+    timer.current = setTimeout(() => setAttempt(attempt + 1), RETRY_DELAYS_MS[attempt])
+  }, [attempt, onFail])
+  // A cached image can finish, and a broken one can fail, before hydration attaches onLoad/onError: read the state it is in.
+  const ref = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img?.complete || !img.currentSrc) return
+      if (img.naturalWidth > 0) setLoaded(true)
+      else failed()
+    },
+    [failed],
+  )
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- thumbnails come from the backend image route (?w=), not next/image */}
       <img src={imageSrc(id, 24)} alt="" aria-hidden="true" className="absolute inset-0 size-full scale-110 object-cover blur-md" />
       {/* eslint-disable-next-line @next/next/no-img-element -- see above */}
       <img
+        key={attempt}
         ref={ref}
-        src={imageSrc(id, 360)}
-        srcSet={imageSrcSet(id, WIDTHS)}
+        src={withRetry(imageSrc(id, 360), attempt)}
+        srcSet={WIDTHS.map((w) => `${withRetry(imageSrc(id, w), attempt)} ${w}w`).join(", ")}
         sizes={sizes}
         alt={alt}
         title={title}
@@ -67,7 +91,7 @@ function CoverImage({ id, title, alt, sizes, priority, onFail }: { id: string; t
         decoding="async"
         draggable={false}
         onLoad={() => setLoaded(true)}
-        onError={onFail}
+        onError={failed}
         className={cn("absolute inset-0 size-full object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
       />
     </>
@@ -76,11 +100,11 @@ function CoverImage({ id, title, alt, sizes, priority, onFail }: { id: string; t
 
 const FRAME_CLASS = "relative aspect-[2/3] w-full select-none overflow-hidden bg-muted"
 
-/** Shared-element wrapper only when a layoutId is requested. */
-function Frame({ layoutId, className, children, ...aria }: { layoutId?: string; className: string; children: React.ReactNode; role?: string; "aria-label"?: string }) {
-  if (layoutId)
+/** Shared-element wrapper only when a layoutId is requested (`null`: ready to take one, none yet). */
+function Frame({ layoutId, className, children, ...aria }: { layoutId?: string | null; className: string; children: React.ReactNode; role?: string; "aria-label"?: string }) {
+  if (layoutId !== undefined)
     return (
-      <motion.div layoutId={layoutId} className={className} {...aria}>
+      <motion.div layoutId={layoutId ?? undefined} className={className} {...aria}>
         {children}
       </motion.div>
     )
@@ -103,7 +127,7 @@ export function BookCover({ book, className, sizes = DEFAULT_SIZES, priority = f
       aria-label={coverId ? undefined : label}
     >
       {coverId ? (
-        <CoverImage id={coverId} title={book.title} alt={label} sizes={sizes} priority={priority} onFail={() => setFailed(true)} />
+        <CoverImage key={coverId} id={coverId} title={book.title} alt={label} sizes={sizes} priority={priority} onFail={() => setFailed(true)} />
       ) : (
         <GeneratedCover book={book} />
       )}

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, type CSSProperties, type MouseEvent, type PointerEvent } from "react"
+import { memo, useId, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent } from "react"
 import { BookCover } from "@/components/codex/BookCover"
 import { RatingStars } from "@/components/codex/RatingStars"
 import type { BookSummary } from "@/lib/api/schemas"
@@ -32,6 +32,22 @@ interface PosterCardProps extends PosterHandlers {
   style?: CSSProperties
 }
 
+/**
+ * Which poster owns the shared-element id of its cover. The smart rails show one book in several rails, and two mounted
+ * covers with the same layoutId cross-fade into each other, which left the later ones invisible. The poster that is clicked
+ * to open the preview takes the id (the preview morphs from it and back); until then no poster has one.
+ */
+const morphOwner = { id: null as string | null, listeners: new Set<() => void>() }
+const subscribeMorph = (listener: () => void) => {
+  morphOwner.listeners.add(listener)
+  return () => void morphOwner.listeners.delete(listener)
+}
+function claimMorph(id: string) {
+  if (morphOwner.id === id) return
+  morphOwner.id = id
+  morphOwner.listeners.forEach((l) => l())
+}
+
 const labelOf = (book: BookSummary) => `${book.title}${book.authors.length ? ` by ${authorLine(book)}` : ""}`
 
 function InfoStrip({ book }: { book: BookSummary }) {
@@ -51,6 +67,8 @@ function InfoStrip({ book }: { book: BookSummary }) {
 
 function PosterCardView({ book, width, active, selected, selecting, tabbable, row, col, style: itemStyle, ...handlers }: PosterCardProps) {
   const pointer = usePosterPointer()
+  const instance = useId()
+  const owns = useSyncExternalStore(subscribeMorph, () => morphOwner.id === instance, () => false)
   const cloth = clothFor(book).base
   const style = { "--t": `${edgeThickness(book.page_count)}px`, "--cloth": cloth } as CSSProperties
   const height = Math.round(width * 1.5)
@@ -75,7 +93,10 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
         }}
         onClick={(e) => {
           // flatten for the preview morph only when this click opens it; selecting keeps the hover pose
-          if (!selecting && !(e.shiftKey || e.metaKey || e.ctrlKey)) pointer.settle(e.currentTarget)
+          if (!selecting && !(e.shiftKey || e.metaKey || e.ctrlKey)) {
+            claimMorph(instance)
+            pointer.settle(e.currentTarget)
+          }
           handlers.onActivate(book, e)
         }}
         className="cx-poster"
@@ -85,7 +106,7 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
           <span className="cx-shadow" />
           <span className="cx-card">
             <span className="cx-front" style={{ height }}>
-              <BookCover book={book} layoutId={`cover-${book.id}`} alt="" elevation="none" sizes={`${Math.ceil(width * 2)}px`} className="aspect-auto size-full" />
+              <BookCover book={book} layoutId={owns ? `cover-${book.id}` : null} alt="" elevation="none" sizes={`${Math.ceil(width * 2)}px`} className="aspect-auto size-full" />
               <span className="cx-sheen" />
               <span className="cx-glare" />
               <FlagChips book={book} />
