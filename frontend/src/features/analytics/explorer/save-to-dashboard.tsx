@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Select } from "@/components/ui/select"
 import { useCreateDashboard, useDashboards, useUpdateDashboard } from "@/lib/api/analytics"
 import { useAuth } from "@/lib/api/hooks"
 import { emptyGroup, toDashboardInput, type AnalyticsCatalog, type Dashboard } from "@/lib/api/schemas/analytics"
@@ -77,14 +77,7 @@ export function SaveToDashboard({ state, catalog, rows }: Props) {
           </label>
           <label className="grid gap-1 text-sm">
             Dashboard
-            <NativeSelect className="w-full [&_select]:h-9 touch:[&_select]:h-11" value={chosen} onChange={(e) => setTarget(e.target.value)}>
-              {dashboards.map((d) => (
-                <NativeSelectOption key={d.id} value={d.id}>
-                  {d.name}
-                </NativeSelectOption>
-              ))}
-              <NativeSelectOption value={NEW}>New dashboard…</NativeSelectOption>
-            </NativeSelect>
+            <Select aria-label="Dashboard" value={chosen} options={[...dashboards.map((d) => ({ value: d.id, label: d.name })), { value: NEW, label: "New dashboard…" }]} onValueChange={setTarget} />
           </label>
           {chosen === NEW && (
             <label className="grid gap-1 text-sm">

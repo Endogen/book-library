@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { pickOption } from "./support/select"
 import { expect, expectNoHorizontalScroll, test } from "./support/test"
 
 /** Server HTML is visible before React attaches; wait for the flag set by <Providers> before interacting. */
@@ -192,7 +193,7 @@ test.describe("explorer", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Explorer" })).toBeVisible()
     if (!hasFreeGrid(page) && (page.viewportSize()?.width ?? 0) < 1280) await page.getByRole("button", { name: "Builder" }).click()
     const builder = page.getByRole("complementary", { name: "Query builder" }).or(page.getByRole("dialog", { name: /Query builder/ }))
-    await builder.getByLabel("Group by", { exact: true }).selectOption("language")
+    await pickOption(page, builder.getByRole("combobox", { name: "Group by", exact: true }), "Language")
     await expect(page).toHaveURL(/[?&]g=language/)
     if (isPhone(page) || (page.viewportSize()?.width ?? 0) < 1280) await page.keyboard.press("Escape")
 

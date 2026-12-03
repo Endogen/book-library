@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react"
 import { useId, useState, type KeyboardEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select"
+import { Select, type SelectEntry } from "@/components/ui/select"
 import { isGroup, type FilterCondition, type FilterGroup, type FilterNode, type FilterOp } from "@/lib/api/schemas/analytics"
 import { cn } from "@/lib/utils"
 import {
@@ -30,8 +30,6 @@ export interface BuilderProps {
   onChange: (group: FilterGroup) => void
 }
 
-const SELECT = "w-full touch:[&_select]:h-11 [&_select]:h-9"
-
 /* ----------------------------------------------------------------- values */
 
 interface ValueProps {
@@ -47,31 +45,18 @@ function inputType(field: FieldMeta | undefined): "text" | "number" | "date" {
 }
 
 const coerce = (field: FieldMeta | undefined, raw: string): unknown => (inputType(field) === "number" ? (raw === "" ? null : Number(raw)) : raw)
+const BOOL_OPTIONS = [
+  { value: "true", label: "Yes" },
+  { value: "false", label: "No" },
+]
+const enumOptions = (values: readonly string[]) => [{ value: "", label: "Choose…" }, ...values.map((v) => ({ value: v, label: v.replace(/_/g, " ") }))]
 const show = (v: unknown) => (v === null || v === undefined ? "" : String(v))
 
 function SingleValue({ field, condition, onChange, label }: ValueProps) {
   const list = useId()
   const suggestions = useValueSuggestions(field)
-  if (field?.kind === "bool") {
-    return (
-      <NativeSelect className={SELECT} aria-label={label} value={String(condition.value ?? true)} onChange={(e) => onChange(e.target.value === "true")}>
-        <NativeSelectOption value="true">Yes</NativeSelectOption>
-        <NativeSelectOption value="false">No</NativeSelectOption>
-      </NativeSelect>
-    )
-  }
-  if (field?.kind === "enum" && field.values) {
-    return (
-      <NativeSelect className={SELECT} aria-label={label} value={show(condition.value)} onChange={(e) => onChange(e.target.value)}>
-        <NativeSelectOption value="">Choose…</NativeSelectOption>
-        {field.values.map((v) => (
-          <NativeSelectOption key={v} value={v}>
-            {v.replace(/_/g, " ")}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    )
-  }
+  if (field?.kind === "bool") return <Select aria-label={label} value={String(condition.value ?? true)} options={BOOL_OPTIONS} onValueChange={(v) => onChange(v === "true")} />
+  if (field?.kind === "enum" && field.values) return <Select aria-label={label} value={show(condition.value)} options={enumOptions(field.values)} onValueChange={onChange} />
   return (
     <>
       <Input type={inputType(field)} aria-label={label} list={suggestions.length ? list : undefined} value={show(condition.value)} onChange={(e) => onChange(coerce(field, e.target.value))} className="h-9 touch:h-11" />
@@ -173,27 +158,18 @@ interface RuleProps extends BuilderProps {
   path: NodePath
 }
 
-function FieldPicker({ fields, value, onChange, label }: { fields: Map<string, FieldMeta>; value: string; onChange: (key: string) => void; label: string }) {
+function fieldOptions(fields: Map<string, FieldMeta>, value: string): SelectEntry[] {
   const all = [...fields.values()]
-  return (
-    <NativeSelect className={SELECT} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {!fields.has(value) && <NativeSelectOption value={value}>{value || "Choose a field…"}</NativeSelectOption>}
-      <NativeSelectOptGroup label="Group-by fields">
-        {all.filter((f) => f.groupable).map((f) => (
-          <NativeSelectOption key={f.key} value={f.key}>
-            {f.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelectOptGroup>
-      <NativeSelectOptGroup label="Other fields">
-        {all.filter((f) => !f.groupable).map((f) => (
-          <NativeSelectOption key={f.key} value={f.key}>
-            {f.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelectOptGroup>
-    </NativeSelect>
-  )
+  const of = (groupable: boolean) => all.filter((f) => f.groupable === groupable).map((f) => ({ value: f.key, label: f.label }))
+  const groups = [
+    { label: "Group-by fields", options: of(true) },
+    { label: "Other fields", options: of(false) },
+  ].filter((g) => g.options.length > 0)
+  return [...(fields.has(value) ? [] : [{ value, label: value || "Choose a field…" }]), ...groups]
+}
+
+function FieldPicker({ fields, value, onChange, label }: { fields: Map<string, FieldMeta>; value: string; onChange: (key: string) => void; label: string }) {
+  return <Select aria-label={label} value={value} options={fieldOptions(fields, value)} onValueChange={onChange} />
 }
 
 function Rule({ condition, path, group, fields, onChange }: RuleProps) {
@@ -202,13 +178,7 @@ function Rule({ condition, path, group, fields, onChange }: RuleProps) {
   return (
     <li className="grid gap-1.5 border border-border bg-card p-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,1.4fr)_auto] @md:items-start">
       <FieldPicker fields={fields} value={condition.field} label={`Rule ${path.join(".")} field`} onChange={(key) => fields.get(key) && onChange(setFieldAt(group, path, fields.get(key) as FieldMeta))} />
-      <NativeSelect className={SELECT} aria-label={`${name}: operator`} value={condition.op} onChange={(e) => onChange(setOpAt(group, path, e.target.value as FilterOp))}>
-        {(field ? opsFor(field) : [condition.op]).map((op) => (
-          <NativeSelectOption key={op} value={op}>
-            {OP_LABELS[op]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <Select aria-label={`${name}: operator`} value={condition.op} options={(field ? opsFor(field) : [condition.op]).map((op) => ({ value: op, label: OP_LABELS[op] }))} onValueChange={(op) => onChange(setOpAt(group, path, op as FilterOp))} />
       <div className="min-w-0">
         <ValueEditor field={field} condition={condition} label={name} onChange={(value) => onChange(setValueAt(group, path, value))} />
       </div>

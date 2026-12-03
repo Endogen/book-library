@@ -4,7 +4,7 @@ import { CalendarRange, GitCompareArrows } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Select, type SelectOption } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { DatePreset, DateRange } from "@/lib/api/schemas/analytics"
 import { cn } from "@/lib/utils"
@@ -115,7 +115,7 @@ interface CompareProps {
   available: boolean
 }
 
-const COMPARE_OPTIONS: { value: string; label: string }[] = [
+const COMPARE_OPTIONS: SelectOption[] = [
   { value: "", label: "Compare: as designed" },
   { value: "none", label: "Compare: off" },
   { value: "previous_period", label: "vs previous period" },
@@ -124,23 +124,16 @@ const COMPARE_OPTIONS: { value: string; label: string }[] = [
 
 export function CompareControl({ value, onChange, available }: CompareProps) {
   return (
-    <label className="relative inline-flex items-center">
-      <span className="sr-only">Compare to an earlier period</span>
-      <GitCompareArrows className="pointer-events-none absolute left-2.5 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
-      <NativeSelect
-        size="sm"
-        className={cn("[&_select]:h-8 [&_select]:pl-8 touch:[&_select]:h-10", value && value !== "none" && "[&_select]:border-brass")}
-        value={value ?? ""}
-        disabled={!available}
-        title={available ? undefined : "Choose a date range (not all time) to compare periods"}
-        onChange={(e) => onChange(e.target.value === "" ? null : (e.target.value as CompareSwitch))}
-      >
-        {COMPARE_OPTIONS.map((o) => (
-          <NativeSelectOption key={o.value} value={o.value}>
-            {o.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </label>
+    <Select
+      size="sm"
+      aria-label="Compare to an earlier period"
+      className={cn("w-auto", value && value !== "none" && "border-brass")}
+      leading={<GitCompareArrows className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+      value={value ?? ""}
+      options={COMPARE_OPTIONS}
+      disabled={!available}
+      title={available ? undefined : "Choose a date range (not all time) to compare periods"}
+      onValueChange={(v) => onChange(v === "" ? null : (v as CompareSwitch))}
+    />
   )
 }

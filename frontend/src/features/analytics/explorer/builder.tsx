@@ -3,16 +3,16 @@
 import { X } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Select, type SelectOption } from "@/components/ui/select"
 import { TIME_GRAINS, type AnalyticsCatalog, type DateRange } from "@/lib/api/schemas/analytics"
-import { cn } from "@/lib/utils"
 import { CompareControl, DateRangeControl } from "../filters/range-controls"
 import { RuleBuilder } from "../filters/rule-builder"
 import { buildFieldIndex, type FieldMeta } from "../model/filter-model"
 import { MAX_GROUP, type ExplorerState } from "../model/explorer-state"
 
 const MAX_MEASURES = 4
-const SELECT = "w-full [&_select]:h-9 touch:[&_select]:h-11"
+const opt = (list: readonly { key: string; label: string }[]): SelectOption[] => list.map((x) => ({ value: x.key, label: x.label }))
+const withEmpty = (label: string, list: SelectOption[]): SelectOption[] => [{ value: "", label }, ...list]
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -48,14 +48,7 @@ function Measures({ catalog, state, onChange }: BuilderProps) {
         ))}
       </ul>
       {state.measures.length < MAX_MEASURES && rest.length > 0 && (
-        <NativeSelect className={SELECT} aria-label="Add a measure" value="" onChange={(e) => e.target.value && onChange((s) => ({ ...s, measures: [...s.measures, e.target.value] }))}>
-          <NativeSelectOption value="">Add a measure…</NativeSelectOption>
-          {rest.map((m) => (
-            <NativeSelectOption key={m.key} value={m.key}>
-              {m.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <Select aria-label="Add a measure" value="" placeholder="Add a measure…" options={opt(rest)} onValueChange={(key) => key && onChange((s) => ({ ...s, measures: [...s.measures, key] }))} />
       )}
     </Section>
   )
@@ -64,18 +57,8 @@ function Measures({ catalog, state, onChange }: BuilderProps) {
 /* ------------------------------------------------------------- group by */
 
 function DimensionSelect({ catalog, value, exclude, label, empty, onPick }: { catalog: AnalyticsCatalog; value: string | null; exclude: (string | null)[]; label: string; empty: string; onPick: (key: string | null) => void }) {
-  return (
-    <NativeSelect className={SELECT} aria-label={label} value={value ?? ""} onChange={(e) => onPick(e.target.value || null)}>
-      <NativeSelectOption value="">{empty}</NativeSelectOption>
-      {catalog.dimensions
-        .filter((d) => d.key === value || !exclude.includes(d.key))
-        .map((d) => (
-          <NativeSelectOption key={d.key} value={d.key}>
-            {d.label}
-          </NativeSelectOption>
-        ))}
-    </NativeSelect>
-  )
+  const dimensions = catalog.dimensions.filter((d) => d.key === value || !exclude.includes(d.key))
+  return <Select aria-label={label} value={value ?? ""} options={withEmpty(empty, opt(dimensions))} onValueChange={(key) => onPick(key || null)} />
 }
 
 function GroupBy({ catalog, state, onChange }: BuilderProps) {
@@ -98,6 +81,11 @@ function GroupBy({ catalog, state, onChange }: BuilderProps) {
 
 /* ----------------------------------------------------------------- time */
 
+const GRAIN_OPTIONS = withEmpty("Automatic", TIME_GRAINS.map((g) => ({ value: g, label: g })))
+const SORT_DIRECTIONS: SelectOption[] = [
+  { value: "desc", label: "High to low" },
+  { value: "asc", label: "Low to high" },
+]
 const DATE_FIELDS = ["added_at", "bought_at", "started_at", "finished_at"]
 
 function Time({ catalog, state, onChange }: BuilderProps) {
@@ -111,27 +99,12 @@ function Time({ catalog, state, onChange }: BuilderProps) {
       </div>
       <label className="block text-xs text-muted-foreground">
         Range applies to
-        <NativeSelect className={cn(SELECT, "mt-1")} aria-label="Date field" value={state.dateField} onChange={(e) => onChange((s) => ({ ...s, dateField: e.target.value }))}>
-          {catalog.dimensions
-            .filter((d) => DATE_FIELDS.includes(d.key))
-            .map((d) => (
-              <NativeSelectOption key={d.key} value={d.key}>
-                {d.label}
-              </NativeSelectOption>
-            ))}
-        </NativeSelect>
+        <Select className="mt-1" aria-label="Date field" value={state.dateField} options={opt(catalog.dimensions.filter((d) => DATE_FIELDS.includes(d.key)))} onValueChange={(dateField) => onChange((s) => ({ ...s, dateField }))} />
       </label>
       {temporal && (
         <label className="block text-xs text-muted-foreground">
           Group dates by
-          <NativeSelect className={cn(SELECT, "mt-1")} aria-label="Time grain" value={state.grain ?? ""} onChange={(e) => onChange((s) => ({ ...s, grain: (e.target.value || null) as ExplorerState["grain"] }))}>
-            <NativeSelectOption value="">Automatic</NativeSelectOption>
-            {TIME_GRAINS.map((g) => (
-              <NativeSelectOption key={g} value={g}>
-                {g}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select className="mt-1" aria-label="Time grain" value={state.grain ?? ""} options={GRAIN_OPTIONS} onValueChange={(grain) => onChange((s) => ({ ...s, grain: (grain || null) as ExplorerState["grain"] }))} />
         </label>
       )}
     </Section>
@@ -145,18 +118,8 @@ function SortLimit({ catalog, state, onChange }: BuilderProps) {
   return (
     <Section title="Sort and limit">
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <NativeSelect className={SELECT} aria-label="Sort by" value={state.sort?.by ?? ""} onChange={(e) => onChange((s) => ({ ...s, sort: e.target.value ? { by: e.target.value, dir: s.sort?.dir ?? "desc" } : null }))}>
-          <NativeSelectOption value="">Default order</NativeSelectOption>
-          {keys.map((k) => (
-            <NativeSelectOption key={k.key} value={k.key}>
-              {k.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect className="[&_select]:h-9 touch:[&_select]:h-11" aria-label="Sort direction" disabled={!state.sort} value={state.sort?.dir ?? "desc"} onChange={(e) => onChange((s) => (s.sort ? { ...s, sort: { ...s.sort, dir: e.target.value as "asc" | "desc" } } : s))}>
-          <NativeSelectOption value="desc">High to low</NativeSelectOption>
-          <NativeSelectOption value="asc">Low to high</NativeSelectOption>
-        </NativeSelect>
+        <Select aria-label="Sort by" value={state.sort?.by ?? ""} options={withEmpty("Default order", opt(keys))} onValueChange={(by) => onChange((s) => ({ ...s, sort: by ? { by, dir: s.sort?.dir ?? "desc" } : null }))} />
+        <Select aria-label="Sort direction" disabled={!state.sort} value={state.sort?.dir ?? "desc"} options={SORT_DIRECTIONS} onValueChange={(dir) => onChange((s) => (s.sort ? { ...s, sort: { ...s.sort, dir: dir as "asc" | "desc" } } : s))} />
       </div>
       <label className="block text-xs text-muted-foreground">
         Show at most
