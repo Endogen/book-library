@@ -4,6 +4,7 @@ import { createContext, useContext, useId, type ReactNode } from "react"
 import { Controller, useFormContext } from "react-hook-form"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import type { BookFormValues } from "./model"
@@ -134,22 +135,17 @@ interface SelectFieldProps {
 }
 
 export function SelectField({ name, label, options, empty, className }: SelectFieldProps) {
-  const { register } = useFormContext<BookFormValues>()
+  const { control } = useFormContext<BookFormValues>()
   const id = useId()
+  const error = useFieldError(name)
+  const choices = empty === undefined ? options : [{ value: "", label: empty }, ...options]
   return (
     <FieldShell name={name} label={label} htmlFor={id} className={className} errorId={`${id}-note`}>
-      <select
-        id={id}
-        className="h-9 w-full border border-input bg-paper-raised px-2.5 text-base shadow-[inset_0_1px_2px_rgb(var(--shadow-rgb)/0.07)] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 md:text-sm touch:h-12 dark:bg-sunken/60"
-        {...register(name)}
-      >
-        {empty !== undefined && <option value="">{empty}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => <Select id={id} value={field.value ?? ""} options={choices} invalid={!!error} aria-describedby={error ? `${id}-note` : undefined} triggerRef={field.ref} onBlur={field.onBlur} onValueChange={field.onChange} />}
+      />
     </FieldShell>
   )
 }
