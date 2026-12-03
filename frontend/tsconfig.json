@@ -41,11 +41,7 @@
     ".next-live/types/**/*.ts",
     ".next-live/dev/types/**/*.ts",
     ".next-views-small/types/**/*.ts",
-    ".next-views-small/dev/types/**/*.ts",
-    ".next-e2e-mine/types/**/*.ts",
-    ".next-e2e-mine/dev/types/**/*.ts",
-    ".next-e2e-mine-big/types/**/*.ts",
-    ".next-e2e-mine-big/dev/types/**/*.ts"
+    ".next-views-small/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
