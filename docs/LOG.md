@@ -186,6 +186,53 @@ Short entry per work unit: what, why, how proven. Newest last.
   headless Chromium) and were not measured on a GPU; with the OS reduced-motion setting the motion library prints a dev-only console notice
   (fix belongs in `Providers`: `<MotionConfig reducedMotion="user">`).
 
+### Owner-reported fixes: shelf boards, selection outline, sticky banner, vanishing covers
+- **What**: (1) **Shelf**: the cover and back boards of books are now visible. The shelf is a scene whose vanishing point is the middle
+  of the shelf (`shelf/faces.ts`, pure and unit tested): books left of it show their front cover board (the cover art, foreshortened),
+  books right of it their back board (foil frame, blurb lines, barcode label), books in the middle neither, and the pulled-out book still
+  swings out as a real box with both boards. Spines used to stand 2px apart, so a neighbour nearer the middle hid everything but the top
+  face, and the boards were mounted only for the hovered book; the packer now opens each gap to what the board shows there (2px in the
+  middle, up to `12px * scale` at the ends). A resting board is a flat strip painted into the spine's own layer, cut to the trapezoid its
+  edges have toward the vanishing point (`clip-path`), the cover squeezed into it; a real 3D face per book cost a compositor layer each.
+  (2) **Selection outline**: the ring and the check badge are now inside the transform of the thing they mark: in the library an element
+  with exactly the cover's box in the cover's plane inside `.cx-card` (frame drawn by its `::after`), on the shelf a child of `.cx-box`
+  in the spine's plane, so they lift, scale, tilt, lean and swing out with the book. A click that only toggles selection no longer
+  flattens the poster (that reset is for the preview morph). (3) **Featured banner** (library): sticky under the top bar at its measured
+  height (`--cx-header`, ResizeObserver), folds to a one-row 4rem bar (small cover, title, author, Open) once pinned, expands at the top;
+  the height it gives up becomes bottom margin so the posters below never move; IntersectionObserver on a sentinel, no scroll listener;
+  z-index 30 (top bar 40, menus and dialogs above). (4) **Covers vanishing in the smart rails**: the rails repeat a book (reading,
+  recent, unread, top rated, category) and every poster gave its cover `layoutId="cover-<id>"`; two mounted covers with one id make
+  motion cross-fade them into each other and leave the later ones at opacity 0 with the image loaded (art gone; badges and text stay).
+  Only the poster that is clicked to open the preview owns the id now (`BookCover` `layoutId={null}` = animatable, unshared). Also:
+  a cover that failed before hydration is detected, a failed thumbnail is retried twice with growing pauses, then the typographic
+  cover shows; the state is keyed by cover id.
+- **Why**: owner screenshots and notes: "front and back of some books is not visible", "border of the selection doesn't fit the book anymore
+  when I hover", the banner scrolled away, "sometimes when scrolling, the book covers don't show anymore".
+- **Interpretation of the shelf report**: real perspective seen from the middle of the shelf. The front board is the book's right-hand
+  face (spine-out, the cover is on the right), so the left half shows covers and the right half backs, widening with the distance.
+  Boards are visible between spines because the packer leaves room for them; a neighbour still hides the rest, as on a real shelf.
+- **Proof**: Vitest: `faces.test.ts` (17 cases: side by offset from the vanishing point, projected width `d*s/(P+s)`, view angle, gap
+  growth and cap, trapezoid edges) and a packer case. Playwright on desktop / iPad gen 7 / Pixel 7: `collection-3d.spec.ts` (face elements
+  exist with width > 3px per side, none in the middle, gaps, ring box within 1px of the spine/cover on every frame of a 500ms hover, badge
+  stays on its corner / above the spine, leaning book), `library-banner.spec.ts` (after a 1500px scroll the banner is <= 80px tall and
+  within 2px of the top bar; expands back; no overlap with the first row or bottom nav; Open works from the compact bar; grid and
+  rails), `library-covers.spec.ts` (every loaded cover visible and every on-screen cover loaded after fast scrolling at 4x CPU throttle in
+  rails, grid, shelf, list; a book in two rails shows both; retry then fallback; recovery after a 503). The cover test and the two-rails
+  case failed on the old code (8 loaded covers at opacity 0). Real backend, 64 demo books, 4x throttle: 14 of 58 posters hidden before,
+  0 of 58 after (grid 0 of 36); 120 concurrent thumbnail requests all answered 200, so the backend was not involved. Shelf frame time,
+  production build, 2,000 books, 240 frames at 70px, interleaved runs against the commit before these changes: 24.9ms average before, 25.4ms
+  after (+2%); before the strip change a real 3D face per book measured +30%, and the old `mix-blend-mode: multiply` on every top face
+  was dropped (no visible difference). Screenshots reviewed at 1440, 768 and 390, light and dark, including selected + hovered library
+  and shelf, and the banner at the top and scrolled.
+- **Test setup**: specs that need a full shelf or a long page (`collection-3d`, `library-banner`, `library-covers`) run against a second
+  app + mock pair that Playwright now starts beside the usual one (`E2E_WEB_PORT+1`, `E2E_MOCK_PORT+1`, `MOCK_BOOKS=64`;
+  `e2e/support/big-library.ts`): the server-rendered first page cannot be faked from the browser, so a page route left the page with the
+  12 fixture books. The other specs still use the 12-book mock.
+- **Open**: the strip is a 2D approximation of the board (edges exact toward the vanishing point, the art skewed along its centre line),
+  not a textured 3D plane; boards are visible only where the packer leaves a gap, so the shelf holds about 15% fewer books per row than
+  before. The shared-element morph starts from the poster that was clicked; a book duplicated in another rail is not morphed from.
+  Frame times are headless software rendering, not a GPU.
+
 ## Settings, import/export, bulk actions (frontend)
 
 ### Settings, Data (import/export/backup), bulk bar, first-run setup
