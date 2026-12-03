@@ -31,6 +31,12 @@ describe("ExportOutcome", () => {
     expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
   })
 
+  it("counts in the unit it is given, so a run measured in books reads \"123 of 800 books\"", () => {
+    render(<ExportOutcome run={{ status: "running", progress: { loaded: 123, total: 800 } }} onCancel={vi.fn()} onReset={vi.fn()} unit="book" />)
+    expect(screen.getByText("123 of 800 books")).toBeInTheDocument()
+    expect(screen.getByRole("progressbar", { name: /export progress/i })).toHaveAttribute("aria-valuenow", "15")
+  })
+
   it("offers a cancel while running", async () => {
     const { onCancel } = show({ status: "running", progress: null })
     await userEvent.setup().click(screen.getByRole("button", { name: /cancel/i }))

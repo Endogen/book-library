@@ -68,7 +68,7 @@ async function attachFiles(book: Book, files: QueuedFile[], opts: StepOptions): 
 
 /** Creates the book with the cover route that fits the cover kind, then attaches queued digital copies. */
 export async function createBookFromForm(qc: QueryClient, values: BookFormValues, cover: CoverState, files: QueuedFile[], opts: StepOptions = {}): Promise<CreateResult> {
-  const payload = { ...toPayload(values), ...(opts.metadataSource ? { metadata_source: opts.metadataSource } : {}) } as BookInput
+  const payload: BookInput = { ...toPayload(values), ...(opts.metadataSource ? { metadata_source: opts.metadataSource } : {}) }
   const book = await createWithCover(payload, cover, opts)
   const fileFailures = await attachFiles(book, files, opts)
   await refresh(qc, book)

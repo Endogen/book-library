@@ -42,12 +42,27 @@ export function applyTagEdit(current: readonly string[], edit: { add?: readonly 
 
 export type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown }
 
-/** Runs `fn` over `items` with at most `limit` in flight. Never rejects; results keep input order. */
-export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<Settled<R>[]> {
+export const abortError = () => new DOMException("The operation was cancelled.", "AbortError")
+
+/** Settles with an AbortError the moment `signal` fires, whatever `work` is still doing (its result is dropped). */
+export function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(abortError())
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortError())
+    signal.addEventListener("abort", onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort))
+  })
+}
+
+/**
+ * Runs `fn` over `items` with at most `limit` in flight. Results keep input order and a failing item never rejects the
+ * run. With a `signal`, nothing new is started once it aborts and the run rejects with an AbortError.
+ */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>, signal?: AbortSignal): Promise<Settled<R>[]> {
   const results: Settled<R>[] = new Array(items.length)
   let next = 0
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && !signal?.aborted) {
       const index = next++
       try {
         results[index] = { ok: true, value: await fn(items[index], index) }
@@ -57,6 +72,7 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  if (signal?.aborted) throw abortError()
   return results
 }
 

@@ -5,11 +5,18 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import type { TransferProgress } from "@/lib/api/transfer"
-import { formatBytes } from "@/lib/format"
+import { formatBytes, pluralize } from "@/lib/format"
 import { summariseManifest } from "../archive/archive-info"
 import type { ExportRun } from "./use-export-run"
 
-export function ExportProgressBlock({ progress, onCancel }: { progress: TransferProgress | null; onCancel: () => void }) {
+/** "2.0 KB of 4.0 KB", or "123 of 800 books" when the run counts something other than bytes. */
+function progressText(progress: TransferProgress | null, unit: string | undefined): string {
+  if (!progress) return "Preparing the archive…"
+  if (!unit) return `${formatBytes(progress.loaded)}${progress.total ? ` of ${formatBytes(progress.total)}` : ""}`
+  return progress.total === null ? pluralize(progress.loaded, unit) : `${progress.loaded} of ${pluralize(progress.total, unit)}`
+}
+
+export function ExportProgressBlock({ progress, onCancel, unit }: { progress: TransferProgress | null; onCancel: () => void; unit?: string }) {
   const percent = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null
   return (
     <div className="grid grid-cols-1 gap-2 border border-border bg-muted/40 p-4">
@@ -19,7 +26,7 @@ export function ExportProgressBlock({ progress, onCancel }: { progress: Transfer
       <Progress value={percent} aria-label="Export progress" className="gap-2" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="tabular-nums">
-          {progress ? `${formatBytes(progress.loaded)}${progress.total ? ` of ${formatBytes(progress.total)}` : ""}` : "Preparing the archive…"}
+          {progressText(progress, unit)}
         </span>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
@@ -59,9 +66,9 @@ export function ExportResultBlock({ run, onReset }: { run: Extract<ExportRun, { 
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
-/** Every state of an export run (or a backup, which is the same run under another name). */
-export function ExportOutcome({ run, onCancel, onReset, noun = "export" }: { run: ExportRun; onCancel: () => void; onReset: () => void; noun?: string }) {
-  if (run.status === "running") return <ExportProgressBlock progress={run.progress} onCancel={onCancel} />
+/** Every state of an export run (or a backup, which is the same run under another name). `unit` makes the progress count items instead of bytes. */
+export function ExportOutcome({ run, onCancel, onReset, noun = "export", unit }: { run: ExportRun; onCancel: () => void; onReset: () => void; noun?: string; unit?: string }) {
+  if (run.status === "running") return <ExportProgressBlock progress={run.progress} onCancel={onCancel} unit={unit} />
   if (run.status === "done") return <ExportResultBlock run={run} onReset={onReset} />
   if (run.status === "error")
     return (

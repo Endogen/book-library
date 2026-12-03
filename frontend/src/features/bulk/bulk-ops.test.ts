@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { CONFIRM_PHRASE, TYPED_CONFIRM_ABOVE, applyTagEdit, deletePolicy, mapLimit, parseTagInput, summariseOutcome } from "./bulk-ops"
+import { describe, expect, it, vi } from "vitest"
+import { CONFIRM_PHRASE, TYPED_CONFIRM_ABOVE, applyTagEdit, deletePolicy, mapLimit, parseTagInput, raceAbort, summariseOutcome } from "./bulk-ops"
 
 describe("parseTagInput", () => {
   it("splits on commas, trims, drops blanks and duplicates (case-insensitive, first spelling wins)", () => {
@@ -51,6 +51,49 @@ describe("mapLimit", () => {
       return s
     })
     expect(results.map((r) => r.ok)).toEqual([true, false, true])
+  })
+})
+
+describe("mapLimit with an abort signal", () => {
+  const aborted = { name: "AbortError" }
+
+  it("stops starting work once aborted and rejects with an AbortError", async () => {
+    const controller = new AbortController()
+    const started: number[] = []
+    const run = mapLimit([1, 2, 3, 4, 5, 6], 2, async (n) => {
+      started.push(n)
+      if (n === 2) controller.abort()
+      return n
+    }, controller.signal)
+    await expect(run).rejects.toMatchObject(aborted)
+    expect(started).toEqual([1, 2])
+  })
+
+  it("does not start anything when the signal is already aborted", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const fn = vi.fn(async (n: number) => n)
+    await expect(mapLimit([1, 2], 2, fn, controller.signal)).rejects.toMatchObject(aborted)
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it("behaves exactly as before when the signal is never aborted", async () => {
+    const results = await mapLimit([1, 2, 3], 2, async (n) => n + 1, new AbortController().signal)
+    expect(results.map((r) => (r.ok ? r.value : null))).toEqual([2, 3, 4])
+  })
+})
+
+describe("raceAbort", () => {
+  it("settles with the abort as soon as the signal fires, without waiting for the work", async () => {
+    const controller = new AbortController()
+    const never = new Promise<number>(() => undefined)
+    const raced = raceAbort(never, controller.signal)
+    controller.abort()
+    await expect(raced).rejects.toMatchObject({ name: "AbortError" })
+  })
+
+  it("passes the value through when nothing aborts", async () => {
+    await expect(raceAbort(Promise.resolve(7), new AbortController().signal)).resolves.toBe(7)
   })
 })
 
