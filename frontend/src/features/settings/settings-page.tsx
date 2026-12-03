@@ -43,7 +43,7 @@ function RailLayout({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab
           <TabsTrigger
             key={info.id}
             value={info.id}
-            className="h-11 flex-none justify-start gap-3 px-3 text-sm data-active:bg-accent data-active:text-foreground group-data-vertical/tabs:after:-right-[13px] group-data-vertical/tabs:after:w-[3px]"
+            className="h-11 flex-none justify-start gap-3 px-3 text-sm data-active:bg-accent data-active:text-foreground data-[orientation=vertical]:after:-right-[13px] data-[orientation=vertical]:after:w-[3px]"
           >
             <info.icon className="size-4 text-brass-text" aria-hidden="true" />
             {info.label}
