@@ -9,6 +9,51 @@ A website for one person's book collection. The front page shows the books direc
 - **Export / import** one `.codex` file (whole library or a selection), plus Goodreads CSV import
 - **REST API and MCP server** so AI agents can manage the collection (`docs/MCP.md`, `/llms.txt`, `/api/docs`)
 
+## A look around
+
+Every picture is the demo library that `scripts/run_dev.py` seeds (64 books), in the app's light "paper" and dark "reading room" themes.
+
+### Browse your way
+
+| | |
+|---|---|
+| ![Library view](docs/screenshots/library.png) | ![Shelf view](docs/screenshots/shelf.png) |
+| **Library**: a cover wall like a game library. Hover a book to lift it and read its details in the banner above. | **Shelf**: books standing on a shelf, sized by their real dimensions (3D spines, page-count thickness). |
+| ![List view](docs/screenshots/list.png) | ![Book preview](docs/screenshots/preview.png) |
+| **List**: a table you configure: pick, order and resize columns, sort, export to CSV. | **Preview**: click any book for a quick look without leaving the page, step to the next or previous book with the arrows. |
+
+Filters (reading status, rarity, tags, categories, rating, price, year ...) sit in a sidebar you can hide, and every view and filter lives in the URL, so any state is a shareable link.
+
+![Book page](docs/screenshots/book.png)
+
+A book has its own page: facts, your notes and condition, price history, related books, and a button to read the digital copy online.
+
+### Read online
+
+![Reader](docs/screenshots/reader.png)
+
+EPUB, PDF, TXT and Markdown copies open in a "real book" reader with chapters, search, bookmarks and typography settings. Reading progress is remembered.
+
+### Add books quickly
+
+![Add a book](docs/screenshots/add.png)
+
+Scan or type the barcode (the camera scanner also does several books in a row), photograph the cover (the title and author are read in your browser), or enter everything by hand. Metadata comes from Open Library, Google Books, Hardcover, DNB, ISBNdb and Amazon and can be compared side by side.
+
+### Understand your collection
+
+| | |
+|---|---|
+| ![Analytics dashboard](docs/screenshots/analytics.png) | ![Explorer](docs/screenshots/explorer.png) |
+| **Dashboards**: five built in (overview, reading, collecting and value, authors and series, library health); build and arrange your own. | **Explorer**: ask the library a question by picking measures and groupings; save the answer as a dashboard widget. |
+
+### Settings, and on your phone
+
+| | |
+|---|---|
+| ![Settings](docs/screenshots/settings.png) | <img src="docs/screenshots/mobile-shelf.png" alt="The shelf on a phone" width="260"> |
+| **Settings**: providers and API keys, library defaults, appearance, import and export, security, API tokens for agents. | **Mobile first**: every view works with a thumb, with a bottom navigation bar. |
+
 ## Run it locally (no Docker, no installed Postgres)
 
 Requirements: Node 20+ and [uv](https://docs.astral.sh/uv/).

@@ -457,18 +457,6 @@ def health() -> Spec:
                 _top("language", "books", 8, filter=_where("pages", "is_null")),
             ),
             _insights("health-insights", (0, 18, 12, 6), 5, ["health"]),
-            _widget(
-                "text",
-                "about",
-                "About the health score",
-                (0, 24, 12, 3),
-                None,
-                viz={
-                    "markdown": "Open **Health** in the Analytics menu for the full "
-                    "data-quality report: every check has a one-click list of "
-                    "the books to fix."
-                },
-            ),
         ],
     )
 

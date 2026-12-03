@@ -94,7 +94,7 @@ test.describe("shelf: cover and back boards", () => {
       for (let i = 1; i < books.length; i++) {
         const a = books[i - 1].getBoundingClientRect()
         const b = books[i].getBoundingClientRect()
-        if (b.left < a.left) continue // next shelf
+        if (b.left < a.left) break // the next shelf starts: measure the first one, which is always fully laid out
         out.push({ d: Math.abs((a.right + b.left) / 2 - centre), gap: b.left - a.right })
       }
       return out
@@ -328,4 +328,27 @@ test.describe("shelf: every resting book is drawn sanely", () => {
       expect(seen.size, "books looked at").toBe(64)
     })
   }
+})
+
+test.describe("library view: the badges travel with the cover", () => {
+  test.skip(({ isMobile, hasTouch }) => isMobile || hasTouch, "hover lift is a pointer effect")
+
+  test("the reading ribbon on the right lifts together with the cover, like the gem on the left", async ({ page }) => {
+    await openView(page, "library")
+    // Books that are neither read nor without a status carry a ribbon.
+    const poster = page.locator("[data-poster]:has(.cx-ribbon > *)").first()
+    await poster.scrollIntoViewIfNeeded()
+    const offset = () =>
+      poster.evaluate((el) => {
+        const front = el.querySelector(".cx-front")!.getBoundingClientRect()
+        const ribbon = el.querySelector(".cx-ribbon > *")!.getBoundingClientRect()
+        return { frontTop: front.top, ribbonTop: ribbon.top }
+      })
+    const before = await offset()
+    await poster.hover({ position: { x: 20, y: 60 } })
+    await page.waitForTimeout(900)
+    const after = await offset()
+    expect(before.frontTop - after.frontTop, "the cover lifts").toBeGreaterThan(2)
+    expect(before.frontTop - after.frontTop - (before.ribbonTop - after.ribbonTop), "the ribbon lifts by the same amount").toBeCloseTo(0, 0)
+  })
 })

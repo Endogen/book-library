@@ -116,9 +116,12 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
             <span className="cx-edge cx-edge-l" />
             <span className="cx-edge cx-edge-t" />
             <span className="cx-edge cx-edge-b" />
-            {/* selection ring and badge live in the card's own transform (the cover's plane): they lift, scale and tilt with it */}
+            {/* selection ring, gem and ribbon live in the card's own transform (the cover's plane): they lift, scale and tilt with it */}
             <span className="cx-ring" data-selection-ring="" />
             <span className="cx-mark">{selecting ? <SelectMark selected={selected} /> : <RarityGem rarity={book.rarity} />}</span>
+            <span className="cx-ribbon">
+              <StatusRibbon status={book.read_status} />
+            </span>
           </span>
         </span>
         <span className="mt-2.5 block min-w-0">
@@ -126,9 +129,6 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
           {width >= 118 && book.authors.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{authorLine(book)}</span>}
         </span>
       </button>
-      <span className="pointer-events-none absolute top-0 right-3 z-10 drop-shadow-[0_2px_2px_rgb(0_0_0/0.35)]">
-        <StatusRibbon status={book.read_status} />
-      </span>
     </li>
   )
 }

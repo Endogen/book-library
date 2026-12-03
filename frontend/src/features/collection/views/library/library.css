@@ -195,7 +195,8 @@
  * has the cover's transform on every frame of the hover animation. The visible frame is its ::after, 3px outside.
  */
 .cx-ring,
-.cx-mark {
+.cx-mark,
+.cx-ribbon {
   position: absolute;
   pointer-events: none;
   transform: translateZ(calc(var(--t) / 2));
@@ -220,6 +221,12 @@
 .cx-mark {
   top: 6px;
   left: 6px;
+}
+/* the reading-state ribbon hangs from the top edge, in the cover's plane, so it lifts with the cover like the gem */
+.cx-ribbon {
+  top: 0;
+  right: 0.75rem;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
 }
 
 @media (prefers-reduced-motion: reduce) {

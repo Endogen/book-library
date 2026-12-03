@@ -86,9 +86,10 @@ def test_seed_layouts_fit_the_grid_and_do_not_overlap() -> None:
                 assert apart, f"{spec['name']}: {id_a} overlaps {id_b}"
 
 
-def test_seeds_use_every_widget_type() -> None:
+def test_seeds_use_every_widget_type_but_free_text() -> None:
+    # Free-text notes are for owners to add; no built-in dashboard needs one.
     types = {w["type"] for spec in seeds.builtin_dashboards() for w in spec["widgets"]}
-    assert types == set(WIDGET_RULES)
+    assert types == set(WIDGET_RULES) - {"text"}
 
 
 async def test_seeded_widgets_survive_validation_and_round_trip(

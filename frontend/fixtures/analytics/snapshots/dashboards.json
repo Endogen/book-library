@@ -2418,21 +2418,6 @@
      "limit": 5
     },
     "type": "insight"
-   },
-   {
-    "id": "about",
-    "title": "About the health score",
-    "description": null,
-    "layout": {
-     "x": 0,
-     "y": 24,
-     "w": 12,
-     "h": 3
-    },
-    "viz": {
-     "markdown": "Open **Health** in the Analytics menu for the full data-quality report: every check has a one-click list of the books to fix."
-    },
-    "type": "text"
    }
   ],
   "id": "00000000-0000-4000-8000-000000000005",

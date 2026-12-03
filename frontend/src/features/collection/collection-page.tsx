@@ -5,13 +5,12 @@ import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useEffect, useMemo, useRef } from "react"
 import { EmptyState } from "@/components/codex/EmptyState"
-import { PageHeader, PageShell } from "@/components/codex/PageShell"
+import { PageShell } from "@/components/codex/PageShell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { BookPreview, PreviewModal } from "@/features/book/book-preview"
 import { useAuth, useBooks } from "@/lib/api/hooks"
 import type { BookPage, BookSummary } from "@/lib/api/schemas"
 import { countActive, emptyFilters, serializeFilters, type BookFilters } from "@/lib/filters/codec"
-import { pluralize } from "@/lib/format"
 import { useMotionPreset } from "@/lib/motion"
 import { BulkBar } from "./bulk-bar"
 import { CollectionToolbar } from "./collection-toolbar"
@@ -131,11 +130,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
 
   return (
     <PageShell width="wide">
-      <PageHeader
-        eyebrow="Codex"
-        title="The collection"
-        description={loading ? "Counting volumes…" : `${pluralize(query.total, "volume")} on the shelves.`}
-      />
+      <h1 className="sr-only">The collection</h1>
       <WithSidebar open={sidebar.open} filters={filters} onChange={setFilters} onHide={() => sidebar.setOpen(false)}>
         <section aria-label="Books" className="min-w-0">
           <CollectionToolbar

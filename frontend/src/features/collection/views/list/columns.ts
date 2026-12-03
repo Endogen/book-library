@@ -43,7 +43,7 @@ export const COLUMN_SPECS: Record<string, ColumnSpec> = {
   summary: text(320, { min: 160, detail: true }),
   categories: text(200),
   tags: text(220),
-  rarity: text(130, { sort: "rarity", descFirst: true }),
+  rarity: text(130, { min: 130, sort: "rarity", descFirst: true }),
   has_file: text(130),
   rating: text(130, { min: 96, sort: "rating", descFirst: true }),
   read_status: text(150),
