@@ -2,8 +2,10 @@
 
 import { Check, CircleAlert, CircleSlash, Loader2, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useLengthUnit } from "@/hooks/use-length-unit"
+import { formatDimensions } from "@/lib/dimensions"
 import { cn } from "@/lib/utils"
-import { COMPARE_FIELDS, differingFields, fieldOptions, providerLabel, wholesaleProvider, type CompareField, type FieldOption } from "./candidates"
+import { COMPARE_FIELDS, comparisonKey, differingFields, fieldOptions, providerLabel, wholesaleProvider, type CompareField, type FieldOption } from "./candidates"
 import type { CandidateSession } from "./use-candidate-session"
 import type { BarcodeLookup } from "@/lib/api/schemas/lookup"
 
@@ -13,6 +15,11 @@ function ProviderBadge({ name }: { name: string }) {
   return <span className="small-caps border border-brass/50 bg-brass/10 px-1.5 py-px text-[0.625rem] tracking-wider text-brass-text">{name}</span>
 }
 
+function SizeText({ value }: { value: Parameters<typeof formatDimensions>[0] }) {
+  const [unit] = useLengthUnit()
+  return <span className="numeric">{formatDimensions(value, unit)}</span>
+}
+
 function OptionBody({ field, option }: { field: CompareField; option: FieldOption }) {
   const { value } = option
   if (field === "cover_url" && typeof value === "string") {
@@ -20,6 +27,7 @@ function OptionBody({ field, option }: { field: CompareField; option: FieldOptio
     return <img src={value} alt="" loading="lazy" className="h-24 w-16 bg-muted object-cover shadow-paper" />
   }
   if (Array.isArray(value)) return <span>{value.join(", ")}</span>
+  if (typeof value === "object") return <SizeText value={value} />
   return <span className={cn(field === "summary" && "line-clamp-3")}>{String(value)}</span>
 }
 
@@ -47,7 +55,7 @@ function FieldRow({ field, label, options, chosen, differs, names, onPick }: Fie
           const badges = option.providers.map((p) => <ProviderBadge key={p} name={providerLabel(p, names)} />)
           if (single)
             return (
-              <div key={String(option.value)} className="flex flex-wrap items-start justify-between gap-2 px-1 text-sm">
+              <div key={comparisonKey(field, option.value)} className="flex flex-wrap items-start justify-between gap-2 px-1 text-sm">
                 <div className="min-w-0 flex-1">
                   <OptionBody field={field} option={option} />
                 </div>
@@ -56,7 +64,7 @@ function FieldRow({ field, label, options, chosen, differs, names, onPick }: Fie
             )
           return (
             <button
-              key={String(option.value)}
+              key={comparisonKey(field, option.value)}
               type="button"
               role="radio"
               aria-checked={selected}

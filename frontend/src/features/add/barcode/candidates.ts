@@ -1,5 +1,6 @@
 import type { BookCandidate } from "@/lib/api/schemas/lookup"
 import { EMPTY_VALUES, type BookFormValues } from "@/features/book-form/model"
+import type { Book } from "@/lib/api/schemas/book"
 
 /** The candidate fields the owner can compare and cherry-pick, in display order. */
 export const COMPARE_FIELDS = [
@@ -11,6 +12,7 @@ export const COMPARE_FIELDS = [
   { key: "page_count", label: "Pages" },
   { key: "language", label: "Language" },
   { key: "binding", label: "Binding" },
+  { key: "dimensions", label: "Size" },
   { key: "edition", label: "Edition" },
   { key: "series_name", label: "Series" },
   { key: "series_index", label: "Volume" },
@@ -29,16 +31,24 @@ export interface ProviderCandidate {
 /** provider key chosen for each field. */
 export type Choice = Partial<Record<CompareField, string>>
 
+type Dimensions = NonNullable<Book["dimensions"]>
+/** A compared value: text, a number, a list, or (for `dimensions`) the three measurements in millimetres. */
+export type FieldValue = string | number | string[] | Dimensions
+
 export interface FieldOption {
   /** The raw value as the providers returned it (first of the group). */
-  value: string | number | string[]
+  value: FieldValue
   /** Providers that agree on this value. */
   providers: string[]
 }
 
-function rawValue(candidate: BookCandidate, field: CompareField): string | number | string[] | null {
-  const value = candidate[field] as string | number | string[] | null | undefined
+const SIZE_KEYS = ["height_mm", "width_mm", "thickness_mm"] as const
+const isDimensions = (v: unknown): v is Dimensions => typeof v === "object" && v !== null && !Array.isArray(v)
+
+function rawValue(candidate: BookCandidate, field: CompareField): FieldValue | null {
+  const value = candidate[field] as FieldValue | null | undefined
   if (value === null || value === undefined) return null
+  if (isDimensions(value)) return SIZE_KEYS.some((k) => value[k] !== null) ? value : null
   if (typeof value === "string") return value.trim() === "" ? null : value.trim()
   if (Array.isArray(value)) return value.length === 0 ? null : value
   return value
@@ -51,7 +61,8 @@ function personKey(name: string): string {
 }
 
 /** Normalised string used to decide whether two providers disagree. */
-export function comparisonKey(field: CompareField, value: string | number | string[]): string {
+export function comparisonKey(field: CompareField, value: FieldValue): string {
+  if (isDimensions(value)) return SIZE_KEYS.map((k) => value[k] ?? "").join("|")
   if (field === "authors" && Array.isArray(value)) return value.map(personKey).sort().join("|")
   if (Array.isArray(value)) return value.map((v) => v.toLowerCase().trim()).sort().join("|")
   if (field === "cover_url") return String(value)
@@ -132,7 +143,7 @@ export function wholesaleProvider(entries: ProviderCandidate[], choice: Choice):
   return null
 }
 
-export type Resolved = Partial<Record<CompareField, string | number | string[]>>
+export type Resolved = Partial<Record<CompareField, FieldValue>>
 
 export function resolveChoice(entries: ProviderCandidate[], choice: Choice): Resolved {
   const out: Resolved = {}
@@ -144,26 +155,31 @@ export function resolveChoice(entries: ProviderCandidate[], choice: Choice): Res
   return out
 }
 
-const str = (v: string | number | string[] | undefined): string => (v === undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v))
+/** A compared value as plain text ("" for a missing one or the size, which has its own display). */
+export const displayText = (v: FieldValue | undefined): string => (v === undefined || isDimensions(v) ? "" : Array.isArray(v) ? v.join(", ") : String(v))
+const mm = (v: FieldValue | undefined, key: (typeof SIZE_KEYS)[number]): string => (isDimensions(v) && v[key] !== null ? String(v[key]) : "")
 
 /** Resolved candidate fields as form values (cover is handled separately by the review step). */
 export function toFormValues(resolved: Resolved, barcode: string | null): Partial<BookFormValues> {
   const values: Partial<BookFormValues> = {
-    title: str(resolved.title),
-    subtitle: str(resolved.subtitle),
+    title: displayText(resolved.title),
+    subtitle: displayText(resolved.subtitle),
     authors: Array.isArray(resolved.authors) ? resolved.authors : [],
     barcode: barcode ?? "",
-    publisher: str(resolved.publisher),
-    published_date: str(resolved.published_date),
-    page_count: str(resolved.page_count),
-    language: str(resolved.language).toLowerCase().slice(0, 2),
-    edition: str(resolved.edition),
-    series_name: str(resolved.series_name),
-    series_index: str(resolved.series_index),
-    summary: str(resolved.summary),
+    publisher: displayText(resolved.publisher),
+    published_date: displayText(resolved.published_date),
+    page_count: displayText(resolved.page_count),
+    language: displayText(resolved.language).toLowerCase().slice(0, 2),
+    edition: displayText(resolved.edition),
+    series_name: displayText(resolved.series_name),
+    series_index: displayText(resolved.series_index),
+    summary: displayText(resolved.summary),
     categories: Array.isArray(resolved.categories) ? resolved.categories : [],
+    height_mm: mm(resolved.dimensions, "height_mm"),
+    width_mm: mm(resolved.dimensions, "width_mm"),
+    thickness_mm: mm(resolved.dimensions, "thickness_mm"),
   }
-  const binding = str(resolved.binding)
+  const binding = displayText(resolved.binding)
   if (binding) values.binding = binding as BookFormValues["binding"]
   return { ...EMPTY_VALUES, ...values }
 }

@@ -15,10 +15,14 @@ export function provenanceOf(choice: Choice, names: Record<string, string>): Par
   for (const { key } of COMPARE_FIELDS) {
     if (key === "cover_url") continue
     const provider = choice[key]
-    if (provider) out[key] = providerLabel(provider, names)
+    const fields = key === "dimensions" ? SIZE_FIELDS : [key]
+    if (provider) for (const field of fields) out[field] = providerLabel(provider, names)
   }
   return out
 }
+
+/** The size is compared as one value but fills three inputs. */
+const SIZE_FIELDS: (keyof BookFormValues)[] = ["height_mm", "width_mm", "thickness_mm"]
 
 interface ReviewStepProps {
   code: string

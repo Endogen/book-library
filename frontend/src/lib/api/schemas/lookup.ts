@@ -56,6 +56,7 @@ export const bookCandidateSchema = bookSchema
     edition: true,
     binding: true,
     categories: true,
+    dimensions: true,
     live_price: true,
     live_currency: true,
   })

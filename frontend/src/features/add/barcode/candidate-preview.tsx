@@ -4,9 +4,7 @@ import { useState } from "react"
 import { GeneratedCover } from "@/components/codex/GeneratedCover"
 import { PaperCard } from "@/components/codex/PaperCard"
 import { cn } from "@/lib/utils"
-import { providerLabel, type Choice, type Resolved } from "./candidates"
-
-const text = (v: string | number | string[] | undefined) => (Array.isArray(v) ? v.join(", ") : v === undefined ? "" : String(v))
+import { displayText as text, providerLabel, type Choice, type Resolved } from "./candidates"
 
 interface PreviewProps {
   resolved: Resolved

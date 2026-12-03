@@ -23,6 +23,9 @@ const OL = cand("openlibrary", { publisher: "Bloomsbury Publishing", published_d
 const GB = cand("googlebooks", { publisher: "Bloomsbury", published_date: "2020-09-15", page_count: 272, summary: "A much longer summary", categories: ["Fiction"], cover_url: "https://c/gb.jpg" })
 const DNB = cand("dnb", { authors: ["Clarke, Susanna"], publisher: "Bloomsbury Berlin", page_count: 336, language: "de" })
 const ENTRIES = [OL, GB, DNB]
+const SIZE = { height_mm: 198.1, width_mm: 129.5, thickness_mm: 30.5 }
+const ISBNDB = cand("isbndb", { dimensions: SIZE })
+const DNB_SIZE = cand("dnb", { dimensions: { height_mm: 220, width_mm: null, thickness_mm: null } })
 
 describe("field options", () => {
   it("groups providers that agree and ignores empty values", () => {
@@ -54,6 +57,31 @@ describe("initialChoice", () => {
     expect(choice.summary).toBe("googlebooks")
     expect(choice.publisher).toBe("dnb")
     expect(choice.edition).toBeUndefined()
+  })
+})
+
+describe("dimensions", () => {
+  it("offers each provider's measurements as one option and skips empty ones", () => {
+    const empty = cand("openlibrary", { dimensions: { height_mm: null, width_mm: null, thickness_mm: null } })
+    expect(fieldOptions("dimensions", [empty, OL, GB])).toEqual([])
+    expect(fieldOptions("dimensions", [ISBNDB, cand("googlebooks", { dimensions: { ...SIZE } }), DNB_SIZE])).toEqual([
+      { value: SIZE, providers: ["isbndb", "googlebooks"] },
+      { value: DNB_SIZE.candidate.dimensions, providers: ["dnb"] },
+    ])
+  })
+
+  it("counts differing sizes as a disagreement and lets the merged candidate decide the start", () => {
+    expect(differingFields([ISBNDB, DNB_SIZE])).toContain("dimensions")
+    const merged = bookCandidateSchema.parse({ title: "Piranesi", provider: "isbndb", dimensions: SIZE, field_sources: { dimensions: "isbndb" } })
+    expect(initialChoice([DNB_SIZE, ISBNDB], "dnb", merged).dimensions).toBe("isbndb")
+  })
+
+  it("carries the chosen size into the form as millimetres, ready for the unit-aware inputs", () => {
+    const resolved = resolveChoice([ISBNDB], initialChoice([ISBNDB], "isbndb"))
+    expect(toFormValues(resolved, null)).toMatchObject({ height_mm: "198.1", width_mm: "129.5", thickness_mm: "30.5" })
+    const partial = resolveChoice([DNB_SIZE], initialChoice([DNB_SIZE], "dnb"))
+    expect(toFormValues(partial, null)).toMatchObject({ height_mm: "220", width_mm: "", thickness_mm: "" })
+    expect(toFormValues(resolveChoice([OL], initialChoice([OL], "openlibrary")), null)).toMatchObject({ height_mm: "", width_mm: "", thickness_mm: "" })
   })
 })
 
