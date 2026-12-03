@@ -1,7 +1,8 @@
 """Cron entry point: ``python -m booklib.refresh_prices [--book-id UUID ...]``.
 
 Asks the enabled price providers for every book with a barcode (or just the given books), records
-price history and updates live blocks. Exit status 1 when any book failed, 0 otherwise.
+price history and updates live blocks. Exit status 1 when any book failed or only some of the
+providers answered (``partial``), 0 otherwise.
 """
 
 import argparse
@@ -43,7 +44,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _report(summary: RefreshSummary) -> str:
     text = (
-        f"books={summary.books} updated={summary.updated} "
+        f"books={summary.books} updated={summary.updated} partial={summary.partial} "
         f"no_data={summary.no_data} failed={summary.failed}"
     )
     return f"{text} note={summary.note}" if summary.note else text
@@ -68,7 +69,7 @@ def main(
     logging.basicConfig(level=logging.INFO)
     summary = asyncio.run(_run(settings or Settings(), http or ProviderHttp(), args.book_id))
     print(_report(summary))
-    return 1 if summary.failed else 0
+    return 1 if summary.has_failures else 0
 
 
 if __name__ == "__main__":

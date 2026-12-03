@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
+from booklib.api.caching import cache_per_viewer, cache_static, no_store
 from booklib.api.deps import AuthDep, SessionDep, ViewerDep
 from booklib.schemas.analytics import (
     AnalyticsQuery,
@@ -18,30 +19,26 @@ from booklib.schemas.analytics import (
     QueryResult,
 )
 from booklib.services.analytics import describe, drilldown, goals, health, insights, privacy
-from booklib.services.analytics.cache import ResultCache
+from booklib.services.analytics.cache import ResultCache, cache_of
 from booklib.services.viewer import OWNER
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
 def get_cache(request: Request) -> ResultCache:
-    """One result cache per application instance (created on first use)."""
-    state = request.app.state
-    if getattr(state, "analytics_cache", None) is None:
-        state.analytics_cache = ResultCache()
-    return state.analytics_cache
+    return cache_of(request.app.state)
 
 
 CacheDep = Annotated[ResultCache, Depends(get_cache)]
 
 
-@router.get("/catalog", response_model=CatalogResponse)
+@router.get("/catalog", response_model=CatalogResponse, dependencies=[Depends(cache_static)])
 async def catalog() -> CatalogResponse:
     """The semantic layer: every measure, dimension, filter field, operator and limit."""
     return describe.build_catalog()
 
 
-@router.post("/query", response_model=QueryResult)
+@router.post("/query", response_model=QueryResult, dependencies=[Depends(no_store)])
 async def run_query(
     body: AnalyticsQuery, session: SessionDep, cache: CacheDep, viewer: ViewerDep
 ) -> QueryResult:
@@ -53,7 +50,7 @@ async def run_query(
     return await cache.run(session, body)
 
 
-@router.post("/books", response_model=BooksPage)
+@router.post("/books", response_model=BooksPage, dependencies=[Depends(no_store)])
 async def drill_down(body: BooksQuery, session: SessionDep, viewer: ViewerDep) -> BooksPage:
     """Drill-down: the books matching a filter (same language as /analytics/query).
 
@@ -61,7 +58,7 @@ async def drill_down(body: BooksQuery, session: SessionDep, viewer: ViewerDep) -
     return await drilldown.list_books(session, body, viewer)
 
 
-@router.get("/insights", response_model=InsightsResponse)
+@router.get("/insights", response_model=InsightsResponse, dependencies=[Depends(cache_per_viewer)])
 async def get_insights(
     session: SessionDep, viewer: ViewerDep, limit: Annotated[int, Query(ge=1, le=50)] = 12
 ) -> InsightsResponse:
@@ -72,7 +69,7 @@ async def get_insights(
     return await insights.generate(session, viewer, limit)
 
 
-@router.get("/health", response_model=HealthReport)
+@router.get("/health", response_model=HealthReport, dependencies=[Depends(cache_per_viewer)])
 async def get_health(session: SessionDep, viewer: ViewerDep) -> HealthReport:
     """Data-quality report: counts, severity, drill-down filter and examples per check.
 
@@ -80,7 +77,7 @@ async def get_health(session: SessionDep, viewer: ViewerDep) -> HealthReport:
     return await health.report(session, viewer)
 
 
-@router.get("/goals", response_model=GoalsResponse)
+@router.get("/goals", response_model=GoalsResponse, dependencies=[Depends(cache_per_viewer)])
 async def get_goals(
     session: SessionDep,
     viewer: ViewerDep,

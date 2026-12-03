@@ -39,7 +39,7 @@ def _measure(measure: Measure) -> MeasureInfo:
         unit=measure.unit,
         format=measure.format,
         additive=measure.additive,
-        polarity=measure.polarity,  # type: ignore[arg-type]
+        polarity=measure.polarity,
         requires=list(measure.requires),
         owner_only=measure.owner_only,
     )
@@ -63,7 +63,7 @@ def _dimension(dimension: Dimension) -> DimensionInfo:
         key=dimension.key,
         label=dimension.label,
         description=dimension.description,
-        type=dimension.type,  # type: ignore[arg-type]
+        type=dimension.type,
         value_kind=dimension.kind,
         filter_ops=_ops(dimension),
         values=list(dimension.values) if dimension.values else None,

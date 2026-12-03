@@ -15,15 +15,10 @@ from typing import Any
 from booklib.models.enums import Availability
 from booklib.providers import sigv4
 from booklib.providers.abstract import HttpProvider
-from booklib.providers.base import (
-    BookCandidate,
-    Capability,
-    ConfigField,
-    PriceQuote,
-    ProviderConfig,
-)
+from booklib.providers.base import Capability, ConfigField, PriceQuote, ProviderConfig
 from booklib.providers.http import ProviderError
 from booklib.providers.normalise import make_candidate, money
+from booklib.schemas.candidate import BookCandidate
 from booklib.services import isbn
 
 SERVICE = "ProductAdvertisingAPI"

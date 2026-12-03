@@ -30,6 +30,9 @@ TIME_GRAINS: tuple[str, ...] = get_args(TimeGrain)
 DatePreset = Literal["last_30d", "last_90d", "last_12m", "ytd", "all"]
 DATE_PRESETS: tuple[str, ...] = get_args(DatePreset)
 CompareMode = Literal["previous_period", "previous_year"]
+Polarity = Literal["up", "down", "neutral"]
+DimensionType = Literal["categorical", "numeric", "temporal", "multi_value"]
+GoalStatus = Literal["done", "ahead", "on_track", "behind", "missed", "upcoming"]
 COMPARE_MODES: tuple[str, ...] = get_args(CompareMode)
 MAX_ROWS = 1000
 MAX_MEASURES = 20
@@ -231,7 +234,7 @@ class MeasureInfo(BaseModel):
     unit: str
     format: str
     additive: bool
-    polarity: Literal["up", "down", "neutral"]
+    polarity: Polarity
     requires: list[str] = []
     owner_only: bool = Field(
         default=False, description="Built from the owner's private data; visitors get 403"
@@ -242,7 +245,7 @@ class DimensionInfo(BaseModel):
     key: str
     label: str
     description: str
-    type: Literal["categorical", "numeric", "temporal", "multi_value"]
+    type: DimensionType
     value_kind: str
     filter_ops: list[str]
     values: list[str] | None = None
@@ -340,7 +343,7 @@ class GoalProgress(BaseModel):
     pct: float
     expected_by_now: float
     projected: float | None
-    status: Literal["done", "ahead", "on_track", "behind", "missed", "upcoming"]
+    status: GoalStatus
     on_track: bool
 
 

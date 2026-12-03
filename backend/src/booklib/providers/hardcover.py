@@ -8,9 +8,10 @@ import json
 from typing import Any
 
 from booklib.providers.abstract import HttpProvider
-from booklib.providers.base import BookCandidate, Capability, ConfigField, ProviderConfig
+from booklib.providers.base import Capability, ConfigField, ProviderConfig
 from booklib.providers.http import ProviderError
 from booklib.providers.normalise import make_candidate
+from booklib.schemas.candidate import BookCandidate
 
 URL = "https://api.hardcover.app/v1/graphql"
 SITE = "https://hardcover.app/books"

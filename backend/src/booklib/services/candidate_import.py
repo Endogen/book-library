@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import AppError, ConflictError, ValidationFailed
 from booklib.models import Book
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import BookCreate, BookUpdate
+from booklib.schemas.candidate import BookCandidate
 from booklib.services import books, images
 from booklib.services.remote_fetch import RemoteFetcher
 

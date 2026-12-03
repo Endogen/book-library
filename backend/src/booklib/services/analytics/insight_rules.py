@@ -9,7 +9,14 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 
-from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck, Insight
+from booklib.schemas.analytics import (
+    FilterGroup,
+    FilterOp,
+    FilterRule,
+    HealthCheck,
+    Insight,
+    InsightSeverity,
+)
 from booklib.services.analytics.temporal import Window
 
 MONTH_ABBR = [calendar.month_abbr[i] for i in range(1, 13)]
@@ -58,8 +65,8 @@ def where(*rules: FilterRule) -> FilterGroup:
     return FilterGroup(op="and", children=list(rules))
 
 
-def rule(field: str, op: str, value: Any = None) -> FilterRule:
-    return FilterRule(field=field, op=op, value=value)  # type: ignore[arg-type]
+def rule(field: str, op: FilterOp, value: Any = None) -> FilterRule:
+    return FilterRule(field=field, op=op, value=value)
 
 
 def make(
@@ -70,7 +77,7 @@ def make(
     priority: int,
     *,
     value: float | int | str | None = None,
-    severity: str = "info",
+    severity: InsightSeverity = "info",
     filter: FilterGroup | None = None,
     spark: list[float] | None = None,
 ) -> Insight:
@@ -80,7 +87,7 @@ def make(
         title=title,
         text=text,
         value=value,
-        severity=severity,  # type: ignore[arg-type]
+        severity=severity,
         priority=max(0, min(100, int(priority))),
         filter=filter,
         spark=spark,

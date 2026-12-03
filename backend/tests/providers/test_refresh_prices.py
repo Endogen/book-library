@@ -39,7 +39,13 @@ async def test_refresh_all_prices_every_book_with_a_barcode(
     summary = await live_prices.refresh_all(
         app.state.session_factory, app.state.provider_registry, 8.0
     )
-    assert (summary.books, summary.updated, summary.no_data, summary.failed) == (2, 2, 0, 0)
+    assert (summary.books, summary.updated, summary.partial, summary.no_data, summary.failed) == (
+        2,
+        2,
+        0,
+        0,
+        0,
+    )
     assert len(await history(auth, books["a"])) == 1
     assert len(await history(auth, books["b"])) == 1
     assert await history(auth, books["none"]) == []
@@ -74,7 +80,61 @@ async def test_refresh_all_counts_failures_and_misses_without_stopping(
     summary = await live_prices.refresh_all(
         app.state.session_factory, app.state.provider_registry, 8.0
     )
-    assert (summary.books, summary.updated, summary.no_data, summary.failed) == (2, 0, 1, 1)
+    assert (summary.books, summary.updated, summary.partial, summary.no_data, summary.failed) == (
+        2,
+        0,
+        0,
+        1,
+        1,
+    )
+
+
+AMAZON = "https://webservices.amazon.de/paapi5/getitems"
+AMAZON_CONFIG = {
+    "access_key": "AK",
+    "secret_key": "SK",
+    "partner_tag": "codex-21",
+    "marketplace": "www.amazon.de",
+}
+
+
+async def enable_broken_amazon(http: httpx.AsyncClient, web: FakeWeb) -> None:
+    web.on(AMAZON, method="POST", file="amazon_access_denied.json", status=403)
+    config = {"enabled": True, "config": AMAZON_CONFIG}
+    await http.put("/api/v1/providers/amazon", json=config)
+
+
+async def test_a_book_priced_by_some_providers_while_others_failed_is_partial_not_updated(
+    auth: httpx.AsyncClient, web: FakeWeb, app: FastAPI
+) -> None:
+    web.on(GB, file="googlebooks_for_sale_9780140449136.json")
+    await enable_broken_amazon(auth, web)
+    books = await library(auth)
+    summary = await live_prices.refresh_all(
+        app.state.session_factory, app.state.provider_registry, 8.0
+    )
+    assert (summary.books, summary.updated, summary.partial) == (2, 0, 2)
+    assert (summary.no_data, summary.failed) == (0, 0)
+    assert len(await history(auth, books["a"])) == 1  # the quote that did arrive is kept
+
+
+async def test_cli_exit_status_and_summary_say_when_only_some_providers_failed(
+    auth: httpx.AsyncClient,
+    web: FakeWeb,
+    pg_url: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    web.on(GB, file="googlebooks_for_sale_9780140449136.json")
+    await enable_broken_amazon(auth, web)
+    books = await library(auth)
+    settings: Settings = make_settings(pg_url)
+
+    def run() -> int:
+        fake = ProviderHttp(transport=web.transport, sleep=web.sleep, min_interval_scale=0)
+        return main(["--book-id", books["a"]["id"]], settings=settings, http=fake)
+
+    assert await asyncio.to_thread(run) == 1  # a provider is broken: cron must notice
+    assert "books=1 updated=0 partial=1 no_data=0 failed=0" in capsys.readouterr().out
 
 
 async def test_refresh_all_without_price_providers_is_a_noop_with_a_note(
@@ -116,7 +176,7 @@ async def test_cli_main_parses_book_ids_and_sets_the_exit_status(
         return main(argv, settings=settings, http=fake)
 
     assert await asyncio.to_thread(run) == 1  # a failed book makes cron notice
-    assert "books=1 updated=0 no_data=0 failed=1" in capsys.readouterr().out
+    assert "books=1 updated=0 partial=0 no_data=0 failed=1" in capsys.readouterr().out
     assert len(failing.calls) == 3  # only the selected book was asked (1 try + 2 retries)
 
     web.on(GB, file="googlebooks_for_sale_9780140449136.json")

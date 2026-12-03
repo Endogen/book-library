@@ -8,10 +8,11 @@ import re
 
 from booklib.models.enums import Binding
 from booklib.providers.abstract import HttpProvider
-from booklib.providers.base import BookCandidate, Capability, ProviderConfig
+from booklib.providers.base import Capability, ProviderConfig
 from booklib.providers.dimensions import parse_dimensions
 from booklib.providers.marc import MarcRecord, parse_sru_records
 from booklib.providers.normalise import barcode_of, binding_of, make_candidate
+from booklib.schemas.candidate import BookCandidate
 
 URL = "https://services.dnb.de/sru/dnb"
 _PRICE = re.compile(r"\b(EUR|CHF|USD|GBP)\s*(\d+[.,]\d{2})")

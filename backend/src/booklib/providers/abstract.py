@@ -3,7 +3,6 @@
 from typing import Any, ClassVar
 
 from booklib.providers.base import (
-    BookCandidate,
     Capability,
     ConfigField,
     PriceQuote,
@@ -11,6 +10,7 @@ from booklib.providers.base import (
     secret_values,
 )
 from booklib.providers.http import ProviderHttp
+from booklib.schemas.candidate import BookCandidate
 
 
 class HttpProvider:

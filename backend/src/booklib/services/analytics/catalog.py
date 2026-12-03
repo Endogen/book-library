@@ -27,6 +27,7 @@ from sqlalchemy.orm import aliased
 
 from booklib.models import Book, BookFile
 from booklib.models.enums import Binding, Condition, Rarity, ReadStatus
+from booklib.schemas.analytics import DimensionType, Polarity
 from booklib.services import book_filters, book_search
 from booklib.services.analytics import groupings as g
 from booklib.services.analytics.groupings import Grouping, Source
@@ -58,7 +59,7 @@ class Measure:
     format: str  # integer | decimal | currency | percent | rating | days
     build: Callable[[], ColumnElement]  # aggregate expression over the (filtered) books
     additive: bool = True  # True: empty groups are 0; False: empty groups are NULL
-    polarity: str = "up"  # is an increase good ("up"), bad ("down") or neutral
+    polarity: Polarity = "up"  # is an increase good ("up"), bad ("down") or neutral
     requires: tuple[str, ...] = ()
     owner_only: bool = False  # built from the owner's private data: visitors get 403
 
@@ -369,7 +370,7 @@ class Field:
 class Dimension(Field):
     """A field that can also be grouped by."""
 
-    type: str  # categorical | numeric | temporal | multi_value
+    type: DimensionType
     grouping: Grouping
 
     @property

@@ -6,9 +6,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from booklib.providers.base import BookCandidate, Capability
+from booklib.providers.base import Capability
 from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
+from booklib.schemas.candidate import BookCandidate
 from tests.helpers import create_book
 from tests.providers.support import ISBN, FakeWeb, response
 

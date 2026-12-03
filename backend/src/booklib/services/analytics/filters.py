@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, Numeric, and_, any_, func, literal, not_, or_
 
-from booklib.schemas.analytics import FilterGroup, FilterNode, FilterRule
+from booklib.schemas.analytics import FilterGroup, FilterNode, FilterOp, FilterRule
 from booklib.schemas.book_filters import BookFilters
 from booklib.services.analytics.catalog import FIELDS, Field
 from booklib.services.analytics.issues import QueryIssue, unknown_key
@@ -152,7 +152,7 @@ def compile_group(group: FilterGroup | None) -> list[ColumnElement]:
 _ALL_OF = ("author", "tag", "category")  # repeated values must ALL match
 _ANY_OF = ("rarity", "condition", "read_status", "binding", "language")
 _FLAGS = ("has_file", "signed", "first_edition")
-_BOUNDS: dict[str, tuple[str, str]] = {
+_BOUNDS: dict[str, tuple[str, FilterOp]] = {
     "rating_min": ("rating", "gte"),
     "pages_min": ("pages", "gte"),
     "pages_max": ("pages", "lte"),

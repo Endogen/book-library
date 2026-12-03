@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
 from booklib.api.deps import ProviderRegistryDep, SessionDep, SessionFactoryDep, SettingsDep
-from booklib.api.transfer import _download as archive_response
+from booklib.api.http import archive_response
 from booklib.mcp import export_links
 
 router = APIRouter(tags=["transfer"])

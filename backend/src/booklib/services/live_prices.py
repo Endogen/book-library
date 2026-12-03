@@ -52,11 +52,20 @@ class Collected:
 
 @dataclass
 class RefreshSummary:
+    """One outcome per book: ``updated`` (answered, no provider failed), ``partial`` (answered,
+    but some provider failed: a broken provider must not hide behind the ones that worked),
+    ``no_data`` (nobody knew the book), ``failed`` (no answer and a failure, or an exception)."""
+
     books: int = 0
     updated: int = 0
+    partial: int = 0
     no_data: int = 0
     failed: int = 0
     note: str | None = None
+
+    @property
+    def has_failures(self) -> bool:
+        return bool(self.failed or self.partial)
 
 
 async def price_states(session: AsyncSession, registry: ProviderRegistry) -> list[ProviderState]:
@@ -152,7 +161,9 @@ async def _barcoded_book_ids(
 
 
 def _tally(summary: RefreshSummary, result: LiveRefresh) -> None:
-    if result.answered:
+    if result.answered and result.failed:
+        summary.partial += 1
+    elif result.answered:
         summary.updated += 1
     elif result.failed:
         summary.failed += 1

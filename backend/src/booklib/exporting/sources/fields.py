@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from itertools import product
 
+from booklib.currencies import iso_currency
 from booklib.models.enums import Binding, Condition, ReadStatus
 from booklib.providers.dimensions import parse_dimensions, parse_length
 from booklib.services import isbn
@@ -28,7 +29,11 @@ _DATE_FORMATS = (
     "%d %B %Y",
     "%d %b %Y",
 )
-_CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "chf": "CHF"}
+_CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY"}
+_CURRENCY_WORD = re.compile(r"(?<![A-Za-z])([A-Za-z]{3})(?![A-Za-z])")
+# "4.5", "9/10", "80 %": a number, optionally on its own scale (/max or percent)
+_RATING_CELL = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:/\s*(\d+(?:[.,]\d+)?)|(%))?")
+_RATING_MAX = Decimal(5)
 
 _STATUS_WORDS = {
     ReadStatus.read: {"read", "finished", "completed", "done", "gelesen"},
@@ -168,16 +173,34 @@ def parse_size_cell(value: str | None) -> Parsed:
     return found.model_dump(exclude_none=True), None
 
 
+def _rating_and_scale(text: str) -> tuple[Decimal | None, Decimal, str | None]:
+    """``(number, scale, warning)``: "9/10" is 9 of 10, "80%" 80 of 100, a bare number of 5."""
+    match = _RATING_CELL.fullmatch(text)
+    if match is None and ("/" in text or "%" in text):
+        return None, _RATING_MAX, f"ignored unreadable rating {text!r}"
+    if match is None:
+        number, warning = parse_decimal(text, "rating")
+        return (number if isinstance(number, Decimal) else None), _RATING_MAX, warning
+    scale = Decimal(100) if match[3] else _RATING_MAX
+    if match[2]:
+        scale = Decimal(match[2].replace(",", "."))
+    return Decimal(match[1].replace(",", ".")), scale, None
+
+
 def parse_rating(value: str | None) -> Parsed:
-    """0 means 'not rated' (Goodreads convention); the scale is 0-5 with one decimal."""
-    number, warning = parse_decimal(value, "rating")
-    if not isinstance(number, Decimal):
-        return None, warning
-    if number == 0:
+    """0 means 'not rated' (Goodreads convention); stored on the 0-5 scale with one decimal.
+    Other scales ("9/10", "4/5", "80%") are converted, not read digit by digit."""
+    text = clean(value)
+    if text is None:
         return None, None
-    if not 0 < number <= 5:
-        return None, f"ignored rating {value!r}: must be between 0 and 5"
-    return number.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), None
+    number, scale, warning = _rating_and_scale(text)
+    if number is None:
+        return None, warning
+    if number == 0 and scale > 0:
+        return None, None
+    if not 0 < number <= scale:
+        return None, f"ignored rating {text!r}: must be between 0 and {scale.normalize():f}"
+    return (number * _RATING_MAX / scale).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), None
 
 
 def parse_status(value: str | None) -> Parsed:
@@ -209,12 +232,12 @@ def parse_condition(value: str | None) -> Parsed:
 
 
 def currency_of(value: str | None) -> str | None:
-    lowered = (value or "").lower()
+    """A currency symbol, or a three-letter word that is a real ISO 4217 code (not "and")."""
+    text = value or ""
     for symbol, code in _CURRENCY_SYMBOLS.items():
-        if symbol in lowered:
+        if symbol in text:
             return code
-    match = re.search(r"\b([A-Za-z]{3})\b", value or "")
-    return match.group(1).upper() if match else None
+    return next((c for word in _CURRENCY_WORD.findall(text) if (c := iso_currency(word))), None)
 
 
 def strip_markup(value: str | None) -> str | None:

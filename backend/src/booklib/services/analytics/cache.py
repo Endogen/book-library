@@ -7,6 +7,7 @@ is added, changed or removed: ``(max(updated_at), count(books), count(files), co
 import hashlib
 from collections import OrderedDict
 from datetime import date
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,3 +58,11 @@ class ResultCache:
         result = await engine.run_query(session, query, today=today)
         self._remember(key, result)
         return result
+
+
+def cache_of(state: Any) -> ResultCache:
+    """The one result cache of an application: REST and MCP both ask here (``state`` is
+    ``app.state``; the cache is created on first use)."""
+    if getattr(state, "analytics_cache", None) is None:
+        state.analytics_cache = ResultCache()
+    return state.analytics_cache

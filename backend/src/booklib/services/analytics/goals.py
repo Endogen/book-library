@@ -12,6 +12,7 @@ from booklib.schemas.analytics import (
     GoalProgress,
     GoalsInput,
     GoalsResponse,
+    GoalStatus,
 )
 from booklib.services import app_settings
 from booklib.services.analytics import engine
@@ -34,7 +35,9 @@ def elapsed_fraction(today: date, year: int) -> float:
     return today.timetuple().tm_yday / days
 
 
-def _pace_status(done: float, target: float, fraction: float, *, lower_is_better: bool) -> str:
+def _pace_status(
+    done: float, target: float, fraction: float, *, lower_is_better: bool
+) -> GoalStatus:
     """Compare ``done`` with the linear pace; a budget is on pace when it is *not* overspent."""
     expected = target * fraction
     margin = max(1.0 if not lower_is_better else 0.0, TOLERANCE * target)
@@ -45,7 +48,7 @@ def _pace_status(done: float, target: float, fraction: float, *, lower_is_better
     return "on_track"
 
 
-def _status(done: float, target: float, fraction: float, *, lower_is_better: bool) -> str:
+def _status(done: float, target: float, fraction: float, *, lower_is_better: bool) -> GoalStatus:
     if lower_is_better and done > target:
         return "missed"
     if fraction == 0:
@@ -74,7 +77,7 @@ def project_progress(
         pct=round(100 * done / target, 1),
         expected_by_now=round(target * fraction, 1),
         projected=projected,
-        status=status,  # type: ignore[arg-type]
+        status=status,
         on_track=status in ("done", "ahead", "on_track"),
     )
 

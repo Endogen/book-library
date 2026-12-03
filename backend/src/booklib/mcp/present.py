@@ -3,8 +3,8 @@
 from typing import Any
 
 from booklib.mcp.reply import compact, compact_json
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import BookOut, BookSummary
+from booklib.schemas.candidate import BookCandidate
 
 BRIEF_FIELDS = {
     "id",

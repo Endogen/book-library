@@ -12,7 +12,14 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.models import Book
-from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck, HealthReport
+from booklib.schemas.analytics import (
+    FilterGroup,
+    FilterOp,
+    FilterRule,
+    HealthCheck,
+    HealthReport,
+    HealthSeverity,
+)
 from booklib.services.analytics import filters, privacy
 from booklib.services.analytics.kinds import MAX_LIST_VALUES
 from booklib.services.viewer import Viewer
@@ -23,8 +30,8 @@ FUZZY_RATIO = 0.9
 MAX_FUZZY_NAMES = 1500
 
 
-def _rule(field: str, op: str, value: Any = None) -> FilterRule:
-    return FilterRule(field=field, op=op, value=value)  # type: ignore[arg-type]
+def _rule(field: str, op: FilterOp, value: Any = None) -> FilterRule:
+    return FilterRule(field=field, op=op, value=value)
 
 
 @dataclass(frozen=True)
@@ -35,7 +42,7 @@ class MissingCheck:
     label: str
     description: str
     phrase: str  # completes "N books ..." in the insights feed
-    severity: str
+    severity: HealthSeverity
     weight: int  # 0 = not part of the completeness score
     rules: tuple[FilterRule, ...]
 
@@ -45,7 +52,13 @@ class MissingCheck:
 
 
 def _missing(
-    key: str, label: str, description: str, phrase: str, severity: str, weight: int, *rules
+    key: str,
+    label: str,
+    description: str,
+    phrase: str,
+    severity: HealthSeverity,
+    weight: int,
+    *rules,
 ):
     return MissingCheck(key, label, description, phrase, severity, weight, tuple(rules))
 
@@ -322,7 +335,7 @@ async def _missing_check(session: AsyncSession, check: MissingCheck, count: int)
         label=check.label,
         description=check.description,
         count=count,
-        severity=check.severity,  # type: ignore[arg-type]
+        severity=check.severity,
         filter=check.group,
         examples=examples,
     )
@@ -336,7 +349,7 @@ def _special(
     key: str,
     label: str,
     description: str,
-    severity: str,
+    severity: HealthSeverity,
     ids: Sequence[str],
     examples: Sequence[str],
 ) -> HealthCheck:
@@ -345,7 +358,7 @@ def _special(
         label=label,
         description=description,
         count=len(ids),
-        severity=severity,  # type: ignore[arg-type]
+        severity=severity,
         filter=_ids_filter(ids) if ids else None,
         examples=list(examples)[:EXAMPLES],
     )

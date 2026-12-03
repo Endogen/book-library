@@ -9,10 +9,11 @@ import re
 from typing import Any
 
 from booklib.providers.abstract import HttpProvider
-from booklib.providers.base import BookCandidate, Capability, ProviderConfig
+from booklib.providers.base import Capability, ProviderConfig
 from booklib.providers.dimensions import parse_dimensions
 from booklib.providers.http import ProviderError
 from booklib.providers.normalise import make_candidate
+from booklib.schemas.candidate import BookCandidate
 
 BASE = "https://openlibrary.org"
 _FOOTER = re.compile(r"\n\s*-{3,}\s*(?:\n|$)")  # descriptions end with '---' + link lists

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from booklib.providers.base import BookCandidate
+from booklib.schemas.candidate import BookCandidate
 
 # Each entry is a group of fields that must come from the same provider.
 FIELD_GROUPS: tuple[tuple[str, ...], ...] = (

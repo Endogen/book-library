@@ -1,10 +1,18 @@
 """HTTP helpers shared by binary endpoints: conditional requests, uploads, disposition."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from typing import IO
 from urllib.parse import quote
 
 from fastapi import UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.errors import PayloadTooLarge
+from booklib.exporting.export import ExportOptions, download_name
+from booklib.providers.registry import ProviderRegistry
+from booklib.services import transfer
 
 _CHUNK = 1024 * 1024
 
@@ -36,3 +44,29 @@ def content_disposition(filename: str, *, attachment: bool) -> str:
     disposition = "attachment" if attachment else "inline"
     ascii_name = filename.encode("ascii", "replace").decode().replace('"', "'").replace("?", "_")
     return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
+async def _stream_and_close(source: IO[bytes]) -> AsyncIterator[bytes]:
+    try:
+        while chunk := await asyncio.to_thread(source.read, _CHUNK):
+            yield chunk
+    finally:
+        source.close()
+
+
+async def archive_response(
+    factory: async_sessionmaker[AsyncSession], registry: ProviderRegistry, options: ExportOptions
+) -> StreamingResponse:
+    """The ``.codex`` archive of ``options`` as a download (shared by the owner's export routes
+    and the signed MCP link)."""
+    source = await transfer.export_archive(factory, registry, options)
+    size = source.seek(0, 2)
+    source.seek(0)
+    headers = {
+        "Content-Disposition": content_disposition(download_name(), attachment=True),
+        "Content-Length": str(size),
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(
+        _stream_and_close(source), media_type="application/zip", headers=headers
+    )

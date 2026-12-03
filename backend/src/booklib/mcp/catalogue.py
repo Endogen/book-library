@@ -13,8 +13,8 @@ from typing import Any, Literal
 from booklib.errors import AppError, ConflictError
 from booklib.mcp import present
 from booklib.mcp.runtime import McpRuntime
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import BookUpdate
+from booklib.schemas.candidate import BookCandidate
 from booklib.schemas.lookup import BarcodeLookup
 from booklib.services import books, candidate_import, isbn, lookup
 from booklib.services.analytics.health import title_key

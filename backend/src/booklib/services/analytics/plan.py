@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.schemas.analytics import MAX_ROWS, AnalyticsQuery, BucketOverride
 from booklib.services.analytics import buckets, filters, temporal
+from booklib.services.analytics.buckets import LabelStyle
 from booklib.services.analytics.catalog import DIMENSIONS, MEASURES, Dimension, Measure
 from booklib.services.analytics.groupings import Bucketed, DimPlan
 from booklib.services.analytics.temporal import Window
@@ -43,11 +44,11 @@ class Plan:
     schemes: dict[str, buckets.BucketScheme] = field(default_factory=dict)
 
 
-def _scheme_from_override(override: BucketOverride, style: str) -> buckets.BucketScheme:
+def _scheme_from_override(override: BucketOverride, style: LabelStyle) -> buckets.BucketScheme:
     if override.edges is not None:
         return buckets.scheme_for_edges(override.edges)
     assert override.size is not None
-    return buckets.scheme_for_step(override.size, style)  # type: ignore[arg-type]
+    return buckets.scheme_for_step(override.size, style)
 
 
 async def _auto_scheme(

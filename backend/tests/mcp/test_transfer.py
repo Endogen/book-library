@@ -43,6 +43,8 @@ async def test_export_hands_out_a_signed_link_that_downloads_the_archive(
     response = await download(app, result["download"]["path"])
     assert response.status_code == 200
     assert ".codex" in response.headers["content-disposition"]
+    assert response.headers["cache-control"] == "no-store"
+    assert int(response.headers["content-length"]) == len(response.content)
     assert len(titles_in(response.content)) == len(library)
 
 

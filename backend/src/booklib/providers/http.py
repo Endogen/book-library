@@ -198,6 +198,14 @@ class ProviderHttp:
         return self._backoff * 2 ** (attempt - 1)
 
     async def _send_once(self, request: httpx.Request) -> tuple[RawResponse, float | None]:
+        try:
+            return await self._exchange(request)
+        except httpx.TooManyRedirects as error:
+            raise ProviderError("The provider redirected too many times") from error
+        except httpx.DecodingError as error:  # not retried: a retry gets the same bytes
+            raise ProviderError("The provider's response could not be decoded") from error
+
+    async def _exchange(self, request: httpx.Request) -> tuple[RawResponse, float | None]:
         response = await self._client.send(_copy(request), stream=True)
         try:
             body = await self._read_limited(response)

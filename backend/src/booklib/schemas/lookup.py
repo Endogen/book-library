@@ -4,8 +4,8 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from booklib.models.enums import Availability
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import BookUpdate
+from booklib.schemas.candidate import BookCandidate
 from booklib.schemas.types import OutMoney
 
 

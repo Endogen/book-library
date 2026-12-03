@@ -5,8 +5,8 @@ import copy
 
 import httpx
 
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import Dimensions
+from booklib.schemas.candidate import BookCandidate
 from booklib.services.candidate_merge import merge_candidates
 from tests.providers.support import ISBN, FakeWeb, fixture_json
 from tests.providers.test_dnb import CODE as DNB_CODE

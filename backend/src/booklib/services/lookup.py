@@ -19,15 +19,10 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import NotFoundError, ValidationFailed
-from booklib.providers.base import (
-    BookCandidate,
-    Capability,
-    Provider,
-    ProviderConfig,
-    secret_values,
-)
+from booklib.providers.base import Capability, Provider, ProviderConfig, secret_values
 from booklib.providers.http import ProviderError, redact
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.candidate import BookCandidate
 from booklib.schemas.lookup import BarcodeLookup, ProviderResult, TextGroup, TextLookup
 from booklib.services import books, isbn, match_score
 from booklib.services.candidate_merge import merge_candidates

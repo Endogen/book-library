@@ -3,6 +3,7 @@
 import pytest
 from fastapi import FastAPI
 
+from tests.conftest import client_for
 from tests.mcp.support import call, connect, payload, text_of
 
 
@@ -155,3 +156,13 @@ async def test_goals_without_targets_say_none_are_set(app: FastAPI, token: str) 
         other_year = payload(await call(client, "get_goals", year=2020))
     assert "none set" in goals["summary"]
     assert other_year["year"] == 2020
+
+
+async def test_mcp_and_rest_share_one_result_cache(app: FastAPI, token: str, library: dict) -> None:
+    body = {"measures": ["books"], "dimensions": ["read_status"], "limit": 100}
+    async with client_for(app) as http:
+        first = (await http.post("/api/v1/analytics/query", json=body)).json()
+    assert first["meta"]["cached"] is False
+    async with connect(app, token) as client:
+        again = payload(await call(client, "analytics_query", **body))
+    assert again["meta"]["cached"] is True

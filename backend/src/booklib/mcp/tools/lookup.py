@@ -14,8 +14,8 @@ from booklib.mcp.providers_view import provider_views
 from booklib.mcp.registry import tool
 from booklib.mcp.reply import ActionableError, reply
 from booklib.mcp.runtime import McpRuntime
-from booklib.providers.base import BookCandidate
 from booklib.schemas.book import BookUpdate
+from booklib.schemas.candidate import BookCandidate
 from booklib.services import live_prices, lookup
 
 BATCH_LIMIT = 50

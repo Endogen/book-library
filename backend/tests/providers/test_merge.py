@@ -1,6 +1,6 @@
 """merge_candidates: best-of-all candidate with per-field provenance (pure function)."""
 
-from booklib.providers.base import BookCandidate
+from booklib.schemas.candidate import BookCandidate
 from booklib.services.candidate_merge import merge_candidates
 
 

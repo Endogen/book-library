@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from booklib.models.enums import Binding
-from booklib.providers.base import BookCandidate
+from booklib.schemas.candidate import BookCandidate
 from booklib.services import isbn
 
 MAX_CATEGORIES = 8

@@ -6,13 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from starlette.requests import Request
 
-from booklib.api.analytics import get_cache
 from booklib.config import Settings
 from booklib.mcp.caller import ANONYMOUS, Caller
 from booklib.providers.registry import ProviderRegistry
-from booklib.services.analytics.cache import ResultCache
+from booklib.services.analytics.cache import ResultCache, cache_of
 from booklib.services.auth import AuthState
 from booklib.services.remote_fetch import RemoteFetcher
 
@@ -56,4 +54,4 @@ class McpRuntime:
 
     def analytics_cache(self) -> ResultCache:
         """The cache the REST analytics routes use (one per application)."""
-        return get_cache(Request({"type": "http", "app": self.app}))
+        return cache_of(self.app.state)

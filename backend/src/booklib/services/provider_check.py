@@ -3,8 +3,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import NotFoundError
-from booklib.providers.base import BookCandidate, Provider, ProviderConfig
+from booklib.providers.base import Provider, ProviderConfig
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.candidate import BookCandidate
 from booklib.schemas.lookup import ProviderTestResult
 from booklib.services.lookup import attempt
 from booklib.services.providers import load_states

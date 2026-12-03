@@ -6,16 +6,11 @@ from typing import Any
 
 from booklib.models.enums import Availability
 from booklib.providers.abstract import HttpProvider
-from booklib.providers.base import (
-    BookCandidate,
-    Capability,
-    ConfigField,
-    PriceQuote,
-    ProviderConfig,
-)
+from booklib.providers.base import Capability, ConfigField, PriceQuote, ProviderConfig
 from booklib.providers.dimensions import build_dimensions
 from booklib.providers.normalise import make_candidate, money
 from booklib.schemas.book import Dimensions
+from booklib.schemas.candidate import BookCandidate
 
 URL = "https://www.googleapis.com/books/v1/volumes"
 _SIZE_KEYS = ("height", "width", "thickness")
