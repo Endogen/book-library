@@ -62,6 +62,21 @@ test.describe("edit and delete", () => {
     expect(problems).toEqual([])
   })
 
+  test("edits the size in centimetres or inches and sends millimetres", async ({ page, mock }) => {
+    mock.session.authed = true
+    await openAdd(page, "/books/b01/edit")
+    await page.locator('[data-section="dimensions"]').getByRole("button", { name: /Dimensions/ }).click()
+    await page.getByRole("radio", { name: "cm" }).click()
+    const height = page.getByRole("textbox", { name: /^Height/ })
+    await expect(height).toHaveValue("21")
+    await height.fill("22,5")
+    await page.getByRole("radio", { name: "in" }).click()
+    await expect(height).toHaveValue("8.86")
+    const patch = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/books/b01"))
+    await tap(page.getByRole("button", { name: "Save changes" }))
+    expect((await patch).postDataJSON()).toEqual({ dimensions: { height_mm: 225, width_mm: 135, thickness_mm: 38 } })
+  })
+
   test("warns before leaving with unsaved changes", async ({ page, mock }) => {
     mock.session.authed = true
     await openAdd(page, "/books/b01/edit")

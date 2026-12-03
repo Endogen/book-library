@@ -41,14 +41,6 @@ const STATUS_OPTIONS = [
   { value: "abandoned", label: "Abandoned" },
 ]
 
-/** Typical shelf sizes in mm, to drive the spine rendering without a tape measure. */
-export const DIMENSION_PRESETS = [
-  { id: "paperback", label: "Paperback", height_mm: "198", width_mm: "129", thickness_mm: "25" },
-  { id: "hardcover", label: "Hardcover", height_mm: "235", width_mm: "156", thickness_mm: "35" },
-  { id: "pocket", label: "Pocket", height_mm: "178", width_mm: "110", thickness_mm: "20" },
-  { id: "large", label: "Large format", height_mm: "280", width_mm: "215", thickness_mm: "30" },
-] as const
-
 function ChipsField({ name, label, source, placeholder, hint }: { name: "authors" | "tags" | "categories"; label: string; source: "authors" | "tags" | "categories"; placeholder: string; hint?: string }) {
   const { control } = useFormContext<BookFormValues>()
   const { data } = useFacets()
@@ -179,37 +171,5 @@ export function LiveSection({ book }: { book?: Book }) {
         <dd>{book.live_checked_at ? new Date(book.live_checked_at).toLocaleDateString() : "Never"}</dd>
       </div>
     </dl>
-  )
-}
-
-export function DimensionsSection() {
-  const { setValue } = useFormContext<BookFormValues>()
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">The shelf view draws each spine from these measurements. Pick a preset or measure your copy.</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Size presets">
-        {DIMENSION_PRESETS.map((p) => (
-          <Button
-            key={p.id}
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              for (const k of ["height_mm", "width_mm", "thickness_mm"] as const) setValue(k, p[k], { shouldDirty: true, shouldValidate: true })
-            }}
-          >
-            {p.label}
-            <span className="numeric text-xs text-muted-foreground">
-              {p.height_mm} x {p.width_mm} x {p.thickness_mm}
-            </span>
-          </Button>
-        ))}
-      </div>
-      <FieldGroup columns={3}>
-        <TextField name="height_mm" label="Height (mm)" inputMode="decimal" />
-        <TextField name="width_mm" label="Width (mm)" inputMode="decimal" />
-        <TextField name="thickness_mm" label="Thickness (mm)" inputMode="decimal" />
-      </FieldGroup>
-    </div>
   )
 }

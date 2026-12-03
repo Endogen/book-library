@@ -37,10 +37,13 @@ interface ShellProps {
   className?: string
   children: ReactNode
   errorId: string
+  /** A message of the field's own (shown instead of the schema's), e.g. one that speaks the unit being typed. */
+  message?: string
 }
 
-export function FieldShell({ name, label, htmlFor, hint, required, className, children, errorId }: ShellProps) {
-  const error = useFieldError(name)
+export function FieldShell({ name, label, htmlFor, hint, required, className, children, errorId, message }: ShellProps) {
+  const schemaError = useFieldError(name)
+  const error = schemaError && message ? message : schemaError
   return (
     <div className={cn("min-w-0 space-y-1.5", className)} data-field={name}>
       <Label htmlFor={htmlFor} className="text-[0.8125rem] font-medium">

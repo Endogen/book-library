@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ApiError } from "@/lib/api/errors"
 import { BINDINGS, CONDITIONS, RARITIES, READ_STATUSES, type Binding, type Condition, type Rarity, type ReadStatus } from "@/lib/api/schemas/common"
 import type { Book, BookInput, BookPatch } from "@/lib/api/schemas/book"
+import { MAX_MM, MIN_MM } from "@/lib/dimensions"
 import { checkBarcode } from "@/lib/isbn"
 
 /** What the form edits. Text inputs hold strings; the payload helpers turn them into API values. */
@@ -99,7 +100,7 @@ const numberText = (min: number, max: number, label: string, integer = false) =>
     return Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n))
   }, `${label} must be ${integer ? "a whole number" : "a number"} between ${min} and ${max}`)
 
-const millimetres = optional(numberText(0.1, 10000, "Size"))
+const millimetres = optional(numberText(MIN_MM, MAX_MM, "Size"))
 
 export const bookFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(500, "Keep the title under 500 characters"),
