@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback"
+import { isTypingTarget } from "@/lib/typing-target"
 import { cn } from "@/lib/utils"
 
 const DEBOUNCE_MS = 250
@@ -16,11 +17,6 @@ export function searchHref(pathname: string, current: URLSearchParams, q: string
   else next.delete("q")
   const qs = next.toString()
   return qs ? `/?${qs}` : "/"
-}
-
-function isTypingTarget(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false
-  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)
 }
 
 /** Header search: debounced, URL is the source of truth (`?q=`), always lands on the collection. */
