@@ -233,6 +233,24 @@ Short entry per work unit: what, why, how proven. Newest last.
   before. The shared-element morph starts from the poster that was clicked; a book duplicated in another rail is not morphed from.
   Frame times are headless software rendering, not a GPU.
 
+### Shelf follow-up: resting boards that were wrong (owner: "missing backs", "3D books not correct when not hovered")
+- **What**: root causes, found on the demo library (all 64 books, every grouping, 1440 and 390, light and dark): (1) the resting board strip reused the class `cx-board`, which the shelf plank
+  already owns (`inset-inline: 0; bottom: 0; z-index: 1`), so a back strip (`right: 100%`) was over-constrained by `left: 0` and drawn over the leftmost pixels of the spine instead of beside it: the
+  backs were "missing" on every book right of the middle (the hover state uses the real 3D face, hence "always correct"); the strip is now `cx-strip`. (2) next to the middle of the shelf the strip had
+  a 2-3 px minimum width while its edges run to the vanishing point, so a book 20-60 px from the middle got a sliver climbing up to 70 px above its spine (the spikes over the neighbours); a strip is now
+  never wider than the board really projects (`distance * s / (P + s)`) and is absent where that is under 2 px. (3) the top face and the board used the full cover width as depth, so a 305 mm
+  picture book or any book near the shelf ends swung a slab of page edge 60-80 px toward the middle; resting books are now drawn at most `REST_DEPTH_MAX` = 120 px deep (top face, board, and the gaps the
+  packer opens), the pulled-out book still turns to its full depth (the top face grows to it with a 0.2 s transition). (4) the bookend stood 30 px away from the leaning book (placed for the book's
+  full height, not for where the 150 px plate meets the lean line) and a leaning book kept the upright shadow it throws on the wall (a dark rectangle beside it). Back strips under 6 px show only
+  the foil frame (blurb lines and barcode at 3 px just shimmered).
+- **Proof**: `faces.test.ts` (width never above the projected width, rise bounded, depth cap); `collection-3d.spec.ts` "every resting book is drawn sanely": all 64 books, shelved by none / author /
+  category / series / status, walking the virtualised shelves and checking every mounted book on desktop, iPad and Pixel 7: side by half of the shelf, strip beside (not over) the spine, no strip
+  taller than 1.06 x its spine or rising more than 6% above it, front board for every book 75 px left of the middle and back board for every book 75 px right of it, top face height and reach, bookend
+  within 6 px of the leaning book; it fails on the old class collision ("back strip overlaps the spine" for every right-half book). Screenshots reviewed on the real backend data (1440 dark none,
+  1440 light author, 390 dark category, 390 light status, leaning book at 1440 light and dark, before and after crops).
+- **Not re-measured**: the shelf frame time (the change removes work: shallower top faces, thinner back strips); boards within 20-75 px of the middle are still absent or a 2-3 px line (that is what the
+  geometry gives there).
+
 ## Settings, import/export, bulk actions (frontend)
 
 ### Settings, Data (import/export/backup), bulk bar, first-run setup
@@ -412,17 +430,3 @@ Short entry per work unit: what, why, how proven. Newest last.
   241.3 x 160 x 32.5 mm over HTTP, read it back, exported it, imported the `.codex` into the second database and got the same numbers; a negative height is a 422. Screenshots reviewed:
   shelf at 1440 light/dark and 390, edit form (Dimensions open, inches), detail page.
 - **Not verified**: real provider responses (parsers are tested on recorded-shaped strings only); real touch hardware.
-
-### One themed Select instead of the browser's dropdown
-- **What**: the owner saw the OS/browser list (light-blue highlight) on the analytics "Compare: as designed" picker. Every `<select>` in the app (15 call sites, some rendered several times: analytics Compare, query builder, rule builder and Save to dashboard;
-  the book form's Binding, Rarity, Condition and Reading status; Settings currency and locale; the CSV import's file format) is now `ui/select.tsx`, the base-ui Select restyled to the "..." menu language: hairline popover
-  hanging below the trigger (never over it), same item typography and open/close motion (so reduced motion works through the global rule), brass check on the current item, rows and triggers 44px under `touch:`, popover at least as wide
-  as the trigger and 20rem tall before it scrolls. `<Select options value onValueChange>` keeps `<select>` semantics (string value, the empty string is a value, groups, disabled options, `invalid`, `name` for plain form posts);
-  the book form uses it through a react-hook-form `Controller`. `ui/native-select.tsx` is deleted: one component, no second one. `isTypingTarget` moved to `lib/typing-target.ts` (also used by the header search) and now treats a Select's
-  trigger and open list as typing targets, so the 1/2/3 view keys and "/" never fire while you type-ahead in a list.
-- **Why**: a native list cannot be themed (colours, motion, check mark) and looked foreign next to every other menu; one shared component keeps it from drifting again.
-- **Deviation**: native pickers that are not selects stay: `<input type="date">` (range picker, "Bought on") and the `<datalist>` value suggestions in the rule builder are drawn by the browser; replacing them means a date picker and a combobox, a separate unit.
-- **Proof**: `ui/select.test.tsx` (role/name, check on the selected option only, picks incl. the empty value, disabled options, Arrow/Home/End/Enter/Esc/typeahead, groups, placeholder, disabled/invalid/hidden input),
-  `typing-target.test.ts`, `library-form.test.ts`, the import panel test through `src/test/select.ts`; `e2e/selects.spec.ts` on desktop/tablet/mobile (Compare picker listbox, theme, keyboard, URL; Esc inside the Save dialog closes only the list and
-  returns focus; edit-form PATCH; settings dirty state; no scroll jump, gutter change, width change or layout shift when opening and closing; light/dark; reduced motion; 44px on touch). Screenshots reviewed: Compare picker, edit form, Settings, light and dark, 1280 and 390.
-- **Not verified**: real iOS Safari/Android pickers (emulated touch only); screen readers.
