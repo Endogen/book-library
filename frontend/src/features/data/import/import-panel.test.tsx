@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 import { installFakeXhr } from "@/test/fake-xhr"
 import { renderWithProviders } from "@/test/render"
+import { chooseOption } from "@/test/select"
 import { ImportPanel } from "./import-panel"
 
 const dryRun = (extra: object = {}) => ({
@@ -115,7 +116,7 @@ describe("ImportPanel (csv)", () => {
     renderWithProviders(<ImportPanel kind="csv" />)
     expect(screen.getByRole("link", { name: /download the csv template/i })).toHaveAttribute("href", "/api/v1/import/csv/template")
     await user.upload(screen.getByLabelText(/choose a csv file to import/i), new File(["Title\nDune"], "books.csv", { type: "text/csv" }))
-    await user.selectOptions(screen.getByLabelText(/file format/i), "goodreads")
+    await chooseOption(user, /file format/i, "Goodreads export")
     await user.click(screen.getByRole("button", { name: /preview the import/i }))
     expect(xhr.last().url).toMatch(/\/import\/csv$/)
     expect(xhr.last().field("source")).toBe("goodreads")

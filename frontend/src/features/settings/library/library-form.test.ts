@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { settingsSchema } from "@/lib/api/schemas"
-import { draftFromSettings, moveColumn, settingsPatch, toggleColumn } from "./library-form"
+import { currencyOptions, draftFromSettings, localeOptions, moveColumn, settingsPatch, toggleColumn } from "./library-form"
 
 const saved = settingsSchema.parse({ ui: { columns: ["cover", "title", "authors"], default_view: "shelf" }, currency: "EUR", locale: "en" })
 
@@ -49,5 +49,17 @@ describe("moveColumn", () => {
   it("is a no-op at the edges", () => {
     expect(moveColumn(["a", "b"], "a", -1)).toEqual(["a", "b"])
     expect(moveColumn(["a", "b"], "b", 1)).toEqual(["a", "b"])
+  })
+})
+
+describe("select options", () => {
+  it("lists the currencies, plus a saved one that is not on the short list, first", () => {
+    expect(currencyOptions("EUR")[0]).toEqual({ value: "EUR", label: "EUR" })
+    expect(currencyOptions("ZAR").map((o) => o.value).slice(0, 2)).toEqual(["ZAR", "EUR"])
+  })
+
+  it("labels locales by language name and keeps an unknown saved locale selectable", () => {
+    expect(localeOptions("de").find((o) => o.value === "de")?.label).toBe("Deutsch")
+    expect(localeOptions("sv")[0]).toEqual({ value: "sv", label: "sv" })
   })
 })

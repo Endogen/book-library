@@ -1,3 +1,4 @@
+import type { SelectOption } from "@/components/ui/select"
 import type { AppSettings, AppSettingsUpdate } from "@/lib/api/schemas"
 import { normaliseColumns } from "@/lib/book-columns"
 import { moveItem } from "../providers/provider-rules"
@@ -53,3 +54,11 @@ export const LOCALES = [
 export function withCurrent<T extends string>(options: readonly T[], current: string): string[] {
   return options.includes(current as T) ? [...options] : [current, ...options]
 }
+
+export const currencyOptions = (current: string): SelectOption[] => withCurrent(CURRENCIES, current).map((value) => ({ value, label: value }))
+
+export const localeOptions = (current: string): SelectOption[] =>
+  withCurrent(
+    LOCALES.map((l) => l.value),
+    current,
+  ).map((value) => ({ value, label: LOCALES.find((l) => l.value === value)?.label ?? value }))

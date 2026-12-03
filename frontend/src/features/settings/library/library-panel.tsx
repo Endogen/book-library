@@ -13,7 +13,7 @@ import type { AppSettings } from "@/lib/api/schemas"
 import { BOOK_COLUMNS, columnByKey, type BookColumn } from "@/lib/book-columns"
 import { FieldGroup, FieldSelect, SaveBar } from "../ui"
 import { DefaultViewField } from "./default-view"
-import { CURRENCIES, LOCALES, draftFromSettings, moveColumn, settingsPatch, toggleColumn, withCurrent, type LibraryDraft } from "./library-form"
+import { currencyOptions, draftFromSettings, localeOptions, moveColumn, settingsPatch, toggleColumn, type LibraryDraft } from "./library-form"
 
 function ColumnRow({ columnKey, index, count, onMove, onRemove }: { columnKey: string; index: number; count: number; onMove: (d: -1 | 1) => void; onRemove: () => void }) {
   const column = columnByKey(columnKey)
@@ -105,26 +105,11 @@ function Editor({ saved }: { saved: AppSettings }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor={currencyId}>Currency</Label>
-            <FieldSelect id={currencyId} value={draft.currency} onChange={(e) => set("currency", e.target.value)}>
-              {withCurrent(CURRENCIES, draft.currency).map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </FieldSelect>
+            <FieldSelect id={currencyId} value={draft.currency} options={currencyOptions(draft.currency)} onValueChange={(v) => set("currency", v)} />
           </div>
           <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor={localeId}>Locale</Label>
-            <FieldSelect id={localeId} value={draft.locale} onChange={(e) => set("locale", e.target.value)}>
-              {withCurrent(
-                LOCALES.map((l) => l.value),
-                draft.locale,
-              ).map((value) => (
-                <option key={value} value={value}>
-                  {LOCALES.find((l) => l.value === value)?.label ?? value}
-                </option>
-              ))}
-            </FieldSelect>
+            <FieldSelect id={localeId} value={draft.locale} options={localeOptions(draft.locale)} onValueChange={(v) => set("locale", v)} />
           </div>
         </div>
       </FieldGroup>

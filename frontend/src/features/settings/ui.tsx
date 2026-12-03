@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { NativeSelect } from "@/components/ui/native-select"
+import { Select } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
@@ -43,14 +43,9 @@ export function SaveBar({ dirty, pending, onSave, onReset, label = "Save changes
   )
 }
 
-/** Native select sized for touch. */
-export function FieldSelect({ className, ...props }: React.ComponentProps<typeof NativeSelect>) {
-  return (
-    <NativeSelect
-      className={cn("w-full max-w-xs [&_select]:h-9 [&_select]:bg-paper-raised [&_select]:text-base md:[&_select]:text-sm touch:[&_select]:h-11", className)}
-      {...props}
-    />
-  )
+/** The app's themed Select, capped to a readable width in settings forms. */
+export function FieldSelect({ className, ...props }: React.ComponentProps<typeof Select>) {
+  return <Select className={cn("max-w-xs", className)} {...props} />
 }
 
 export interface Choice<T extends string> {

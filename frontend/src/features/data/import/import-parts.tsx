@@ -77,13 +77,7 @@ export function ImportOptionsForm({ kind, options, disabled, onChange }: Options
           <label htmlFor="csv-source" className="text-sm font-medium">
             File format
           </label>
-          <FieldSelect id="csv-source" value={options.source} disabled={disabled} onChange={(e) => onChange({ source: e.target.value as CsvSource })}>
-            {SOURCES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </FieldSelect>
+          <FieldSelect id="csv-source" value={options.source} options={SOURCES} disabled={disabled} onValueChange={(source) => onChange({ source: source as CsvSource })} />
         </div>
       )}
     </div>
