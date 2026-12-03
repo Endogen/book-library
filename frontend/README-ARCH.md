@@ -27,9 +27,10 @@ src/app/                      routes only: thin files that compose features/. la
   books/[id]/{,read,edit}/    full pages (hard navigation / refresh)
 src/features/<feature>/       everything a feature owns: components, hooks, tests. collection/, book/, auth/, add/ ...
 src/components/codex/         shared design-system primitives (BookCover, PaperCard, ChartCard ...), exported from index.ts
-src/components/shell/         app chrome: top bar, bottom nav + FAB, global search, command palette, theme toggle, nav.ts
+src/components/shell/         app chrome, generic: top bar (feature UI arrives as slots), bottom nav + FAB, global search, command palette dialog, theme toggle, nav.ts
 src/components/ui/            shadcn primitives (base-ui), restyled. Keep upstream shape; do not add app logic here
-src/components/providers/     Query, theme, tooltip, auth UI, command palette, toaster (one <Providers/>)
+src/components/providers/     QueryProvider (the TanStack client); the app-wide <Providers/> composition lives in src/app/providers.tsx
+src/features/<feature>/index.ts  the feature's public surface: everything outside the feature imports from here (see ARCHITECTURE.md, "Frontend module boundaries")
 src/lib/api/                  client.ts (fetch + ApiError), schemas/ (zod, one file per resource), resources.ts (fetchers), hooks.ts, analytics.ts, keys.ts (qk)
 src/lib/filters/              codec.ts (BookFilters <-> URL <-> /books query) and group.ts (FilterGroup <-> BookFilters <-> URL)
 src/lib/                      motion.ts, chart-tokens.ts, book-visuals.ts, format.ts, utils.ts

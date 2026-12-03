@@ -41,6 +41,12 @@ Browser talks only to Next.js origin. `next.config` rewrites `/api/:path*` and `
 7. Keep a short `docs/LOG.md` entry per work unit: what, why, how proven.
 8. Choosing a value from a list is `components/ui/select.tsx`, never a native `<select>` (the browser draws its own list); one component per job.
 
+**Frontend module boundaries** (enforced by `frontend/eslint.config.mjs`, `src/eslint-boundaries.test.ts` and `src/architecture.test.ts`). Layers, outermost first: `src/app` (routes and the composition root: `layout.tsx`, `providers.tsx`, `command-palette-body.tsx`) → `src/features/<name>` → `src/components`, `src/hooks`, `src/lib`.
+- A feature is used only through its public surface, `@/features/<name>` (its `index.ts`); deep imports (`@/features/<name>/internal/path`) are for the feature itself. Two deliberate extra entry points exist: `@/features/<name>/server` for server-only code a client barrel must not carry (`book`: `generateMetadata`; `collection`: the server render of `/`), and a feature's `*.css` imported by its route layout. A new one means editing the exception list in `eslint.config.mjs`.
+- `components/`, `hooks/` and `lib/` never import a feature or `src/app`. The shell stays generic and gets feature UI as props or slots composed in `src/app` (the top bar's `authMenu` and view-switcher slots, the palette's `Body`). UI two features share lives in `components/` (`codex/FormBlocks.tsx`), shared pure logic in `lib/` (`readable-kinds.ts`).
+- Features form a DAG (no import cycles). `architecture.test.ts` resolves the real import graph, relative paths and `import()` included, which the lint rule cannot see.
+- Barrels cost no bundle size because `package.json` declares `"sideEffects": ["**/*.css"]` and the bundler drops unused re-exports (measured: every route's client chunks equal the pre-barrel build, without it the shell grew from 784 KB to 1.5 MB). So no source module may rely on running at import time; the architecture test checks both.
+
 ## 3. Domain model (PostgreSQL)
 All ids are UUIDv4 (`uuid`). Timestamps `timestamptz`. Money `numeric(12,2)` + ISO currency code.
 
