@@ -892,16 +892,35 @@ def _rarity(rng: random.Random, index: int) -> str:
     return _weighted(rng, _RARITIES)
 
 
-def _dimensions(rng: random.Random, binding: str, pages: int) -> dict[str, float] | None:
+# Hand-picked shapes so the shelf shows variety: pocket books, a coffee-table folio, a tall hardcover.
+_FORMATS_MM = {5: (140, 95), 38: (150, 100), 30: (148, 105), 46: (305, 240), 29: (282, 212)}
+# Physical copies whose size was never measured: the shelf falls back to its estimate for these.
+_UNMEASURED = frozenset({1, 10, 19, 31, 44, 50, 57})
+_MAX_SPINE_MM = 85.0
+
+
+def _spine_mm(pages: int, hard: bool) -> float:
+    """Boards plus paper: a paperback block is ~0.058 mm a page, a hardcover ~0.062 mm plus thick boards."""
+    thickness = 7 + pages * 0.062 if hard else 3 + pages * 0.058
+    return min(max(thickness, 9.0), _MAX_SPINE_MM)
+
+
+def _dimensions(
+    rng: random.Random, index: int, binding: str, pages: int
+) -> dict[str, float] | None:
     if binding in ("ebook", "audiobook"):
         return None
     hard = binding == "hardcover"
-    height = rng.uniform(205, 240) if hard else rng.uniform(172, 205)
-    thickness = max(9.0, pages / (10.5 if hard else 12.5) + (6 if hard else 2))
+    # Both draws happen for every physical copy so the rest of the seed stays reproducible.
+    height = rng.uniform(205, 240) + 6 if hard else rng.uniform(172, 205)
+    width = height * rng.uniform(0.64, 0.7)
+    if index in _UNMEASURED:
+        return None
+    height, width = _FORMATS_MM.get(index, (height, width))
     return {
         "height_mm": round(height, 1),
-        "width_mm": round(height * rng.uniform(0.64, 0.7), 1),
-        "thickness_mm": round(min(thickness, 70.0), 1),
+        "width_mm": round(width, 1),
+        "thickness_mm": round(_spine_mm(pages, hard), 1),
     }
 
 
@@ -943,7 +962,7 @@ def _collector(
         "location": f"Shelf {rng.choice('ABCD')}{rng.randint(1, 5)}"
         if binding != "ebook"
         else None,
-        "dimensions": _dimensions(rng, binding, row[3]),
+        "dimensions": _dimensions(rng, index, binding, row[3]),
         "lent_to": "Anna" if index % 23 == 7 else None,
         "notes": "Dog-eared favourite." if rng.random() < 0.08 else None,
         **_reading(rng, status, bought, row[3], today),

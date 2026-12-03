@@ -41,6 +41,34 @@ async def test_seed_creates_varied_library_with_covers(
     assert first.headers["content-type"] == "image/jpeg"
 
 
+async def test_seed_gives_most_physical_books_believable_sizes_and_leaves_a_few_unmeasured(
+    seeded: int, anonymous: httpx.AsyncClient
+) -> None:
+    items = (await anonymous.get(f"{API}/books", params={"limit": 200})).json()["items"]
+    physical = [i for i in items if i["binding"] in ("paperback", "hardcover")]
+    unmeasured = [i for i in physical if not i["dimensions"]]
+    assert 6 <= len(unmeasured) <= 10  # the shelf's estimate path stays exercised
+    assert all(not i["dimensions"] for i in items if i["binding"] in ("ebook", "audiobook"))
+
+    def heights(binding: str) -> list[float]:
+        return sorted(
+            i["dimensions"]["height_mm"] for i in physical
+            if i["binding"] == binding and i["dimensions"]
+        )  # fmt: skip
+
+    paperbacks, hardcovers = heights("paperback"), heights("hardcover")
+    assert 170 <= paperbacks[len(paperbacks) // 2] <= 205
+    assert 215 <= hardcovers[len(hardcovers) // 2] <= 250
+    assert paperbacks[0] < 160  # a pocket book
+    assert hardcovers[-1] >= 270  # an oversized volume
+    spines = [i["dimensions"]["thickness_mm"] for i in physical if i["dimensions"]]
+    assert max(spines) > 60 and min(spines) < 15  # tomes and slim volumes
+    for item in physical:
+        dims = item["dimensions"]
+        if dims:
+            assert dims["width_mm"] < dims["height_mm"] * 0.8  # books are taller than wide
+
+
 async def test_seed_attaches_five_valid_digital_copies(
     seeded: int, anonymous: httpx.AsyncClient
 ) -> None:
