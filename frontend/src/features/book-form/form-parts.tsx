@@ -6,10 +6,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button"
 import { useAuthUi } from "@/features/auth"
 import type { Draft } from "./draft"
-import type { Failure } from "./use-form-flow"
+import type { Failure, SectionId } from "./types"
 import { withBase } from "@/lib/base-path"
-
-export type SectionId = "general" | "collector" | "live" | "cover" | "files" | "dimensions"
 
 export const SECTION_TITLES: Record<SectionId, { title: string; hint: string }> = {
   general: { title: "General", hint: "Title, authors, ISBN, publisher" },

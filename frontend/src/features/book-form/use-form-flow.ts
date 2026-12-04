@@ -5,15 +5,7 @@ import type { UseFormReturn } from "react-hook-form"
 import { isApiError } from "@/lib/api/errors"
 import { clearDraft, loadDraft, saveDraft, type Draft } from "./draft"
 import { SECTION_OF, fieldErrorsFromApi, type BookFormValues } from "./model"
-import type { SectionId } from "./form-parts"
-
-export interface Failure {
-  message: string
-  /** The session ended: offer to sign in again instead of "try again". */
-  unauthorized: boolean
-  /** The book that already has this barcode (409), so the banner can link to it. */
-  existingId?: string
-}
+import type { Failure, SectionId } from "./types"
 
 const NEEDS_ATTENTION: Failure = { message: "Some fields need attention. The problems are marked below.", unauthorized: false }
 

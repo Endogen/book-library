@@ -86,29 +86,43 @@ const unitOf = (file: string): string | null => {
   return top === "features" || top === "components" ? `${top}/${name}` : null
 }
 
-/** A cycle among features and among components/* folders (as a path of units that closes on its first), or null. */
-export function findUnitCycle(edges: readonly ImportEdge[]): string[] | null {
-  const next = new Map<string, Set<string>>()
-  for (const e of edges) {
-    const a = unitOf(e.from)
-    const b = unitOf(e.to)
-    if (a && b && a !== b) next.set(a, (next.get(a) ?? new Set()).add(b))
-  }
+/** The first cycle in a directed graph (as a path that closes on its first node), or null. */
+function findCycle(next: ReadonlyMap<string, ReadonlySet<string>>): string[] | null {
   const state = new Map<string, "open" | "done">()
-  const visit = (unit: string, path: string[]): string[] | null => {
-    if (state.get(unit) === "open") return [...path.slice(path.indexOf(unit)), unit]
-    if (state.get(unit) === "done") return null
-    state.set(unit, "open")
-    for (const to of next.get(unit) ?? []) {
-      const cycle = visit(to, [...path, unit])
+  const visit = (node: string, path: string[]): string[] | null => {
+    if (state.get(node) === "open") return [...path.slice(path.indexOf(node)), node]
+    if (state.get(node) === "done") return null
+    state.set(node, "open")
+    for (const to of next.get(node) ?? []) {
+      const cycle = visit(to, [...path, node])
       if (cycle) return cycle
     }
-    state.set(unit, "done")
+    state.set(node, "done")
     return null
   }
-  for (const unit of next.keys()) {
-    const cycle = visit(unit, [])
+  for (const node of next.keys()) {
+    const cycle = visit(node, [])
     if (cycle) return cycle
   }
   return null
+}
+
+function adjacency(edges: readonly ImportEdge[], nodeOf: (file: string) => string | null): Map<string, Set<string>> {
+  const next = new Map<string, Set<string>>()
+  for (const e of edges) {
+    const a = nodeOf(e.from)
+    const b = nodeOf(e.to)
+    if (a && b && a !== b) next.set(a, (next.get(a) ?? new Set()).add(b))
+  }
+  return next
+}
+
+/** A cycle among features and among components/* folders (as a path of units that closes on its first), or null. */
+export function findUnitCycle(edges: readonly ImportEdge[]): string[] | null {
+  return findCycle(adjacency(edges, unitOf))
+}
+
+/** A cycle among files (imports, re-exports, `import()` and type-only imports alike), as a path of files that closes on its first, or null. */
+export function findFileCycle(edges: readonly ImportEdge[]): string[] | null {
+  return findCycle(adjacency(edges, (file) => file))
 }

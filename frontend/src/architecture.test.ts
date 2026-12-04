@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { buildImportGraph, deepFeatureImports, findUnitCycle, upwardImports, type ImportEdge } from "@/test/import-graph"
+import { buildImportGraph, deepFeatureImports, findFileCycle, findUnitCycle, upwardImports, type ImportEdge } from "@/test/import-graph"
 
 const edge = (from: string, to: string): ImportEdge => ({ from, to, spec: to })
 const show = (edges: readonly ImportEdge[]) => edges.map((e) => `${e.from} -> ${e.to}`)
@@ -20,6 +20,10 @@ describe("module boundaries", () => {
 
   it("features and components/* folders form no import cycle", () => {
     expect(findUnitCycle(graph)).toBeNull()
+  })
+
+  it("no source file imports itself through a chain of imports (type-only imports included)", () => {
+    expect(findFileCycle(graph)).toBeNull()
   })
 
   // Barrels stay cheap because the bundler drops the re-exports nobody uses. That needs "sideEffects" in package.json, and it only
@@ -57,5 +61,11 @@ describe("the boundary checks themselves", () => {
     const cycle = [edge("features/settings/a.tsx", "features/data/index.ts"), edge("features/data/b.tsx", "features/settings/index.ts")]
     expect(findUnitCycle(cycle)).toEqual(["features/settings", "features/data", "features/settings"])
     expect(findUnitCycle([edge("features/data/a.tsx", "features/data/b.tsx"), edge("features/data/b.tsx", "features/data/a.tsx")])).toBeNull()
+  })
+
+  it("finds a cycle between files, type-only imports and re-exports included, and reports the path", () => {
+    const loop = [edge("features/book-form/a.tsx", "features/book-form/b.ts"), edge("features/book-form/b.ts", "features/book-form/c.ts"), edge("features/book-form/c.ts", "features/book-form/a.tsx")]
+    expect(findFileCycle(loop)).toEqual(["features/book-form/a.tsx", "features/book-form/b.ts", "features/book-form/c.ts", "features/book-form/a.tsx"])
+    expect(findFileCycle([...loop.slice(0, 2), edge("features/book-form/c.ts", "lib/x.ts")])).toBeNull()
   })
 })
