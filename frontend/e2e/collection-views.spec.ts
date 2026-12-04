@@ -364,6 +364,27 @@ test.describe("selection in the list", () => {
     await expect(page.getByRole("region", { name: "Bulk actions" })).toBeHidden()
   })
 
+  test("the bulk bar is on screen as soon as selection starts, at the top of a long page and while scrolling", async ({ page, mock }) => {
+    void mock
+    // The mock library is short: a low window makes sure the page is longer than the screen on every device.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 500 })
+    await page.goto("/?view=library")
+    await hydrated(page)
+    await page.getByRole("button", { name: /^Select/ }).click()
+    const bar = page.getByRole("region", { name: "Bulk actions" })
+    await expect(bar).toBeVisible()
+    // Playwright counts an element as visible even when it is far below the fold: check that it lies inside the window.
+    const inWindow = () =>
+      bar.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect()
+        return top >= 0 && bottom <= window.innerHeight
+      })
+    await expect.poll(inWindow, { message: "bar inside the window at the top of the page" }).toBe(true)
+    await page.evaluate(() => window.scrollTo(0, 1500))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+    await expect.poll(inWindow, { message: "bar inside the window after scrolling" }).toBe(true)
+  })
+
   test("a signed-in owner tags the selected books in one go, then takes the tag off again", async ({ page, mock }) => {
     test.skip(isPhone(page), "phones select through the toolbar (covered in the library view)")
     mock.session.authed = true

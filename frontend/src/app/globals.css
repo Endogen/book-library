@@ -113,7 +113,9 @@
   /* motion tokens usable from CSS (mirrors src/lib/motion.ts) */
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
-  --animate-rise: rise 0.38s var(--ease-paper) both;
+  /* `backwards`, not `both`: a finished animation that still holds a transform makes the page wrapper the containing block of every
+     `position: fixed` child (bulk bar, book mini-header), which then sit at the page's bottom or top instead of the window's. */
+  --animate-rise: rise 0.38s var(--ease-paper) backwards;
 
   @keyframes shimmer {
     0% {

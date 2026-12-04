@@ -36,6 +36,11 @@ npm run serve:demo        # http://localhost:4173/book-library/  (served the way
 npm run test:demo         # Playwright against the export (desktop + phone)
 ```
 
+A demo build overwrites `frontend/.next`, the server build. Next.js keeps a static export's build files in `.next` and only writes
+the export to the custom folder (`getBuildDistDir` in `next/dist/build/utils.js`). So after `build:demo`, run `npm run build`
+again before `next start`. The demo build also skips Turbopack's on-disk build cache (`next.config.ts`), because a demo built
+from that shared cache once shipped stale CSS.
+
 `.github/workflows/pages.yml` builds the export on every push to `main` that touches `frontend/`, runs the demo tests
 against it, and deploys it. One-time setup in the repository: **Settings -> Pages -> Build and deployment -> Source:
 GitHub Actions**. Then put the link in **About -> Website** (the gear next to "About" on the repository page).

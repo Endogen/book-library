@@ -75,6 +75,9 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // The dev badge floats over the mobile bottom nav and swallows clicks in e2e runs.
   ...(process.env.E2E ? { devIndicators: false as const } : {}),
+  // The static export reuses the server build's on-disk Turbopack cache, and a demo build then shipped stale CSS from it
+  // (seen 2026-12-04: an edited `globals.css` value stayed old in `.next-demo` only). The demo builds rarely: build it cold.
+  experimental: { turbopackFileSystemCacheForBuild: !DEMO },
   // PPR cannot be enabled in a static export; the export is fully static anyway.
   cacheComponents: !DEMO,
   partialPrefetching: !DEMO,

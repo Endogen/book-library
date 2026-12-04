@@ -177,9 +177,12 @@ async function poseAtRest(page: Page, book: Locator) {
   await restingBox(book.locator('.cx-front, [data-face="spine"]').first(), 0.01)
 }
 
+/** The bulk bar floats over the bottom of the window while selecting; a forced click must not land on it, so bring the book to the middle. */
+const scrollToMiddle = (target: Locator) => target.evaluate((el) => el.scrollIntoView({ block: "center" }))
+
 async function selectBook(page: Page, target: Locator) {
   await page.getByRole("button", { name: /^Select/ }).click()
-  await target.scrollIntoViewIfNeeded()
+  await scrollToMiddle(target)
   await target.click({ force: true })
   await expect(target).toHaveAttribute("aria-pressed", "true")
   await page.mouse.move(2, 2)
@@ -248,7 +251,7 @@ test.describe("selection outline follows the book", () => {
     }).toPass({ timeout: 30_000 })
     const id = (await lean.getAttribute("data-id"))!
     const book = page.locator(`[data-shelf-book][data-id="${id}"]`)
-    await book.scrollIntoViewIfNeeded()
+    await scrollToMiddle(book)
     await book.click({ force: true })
     await expect(book).toHaveAttribute("aria-pressed", "true")
     await page.mouse.move(2, 2)

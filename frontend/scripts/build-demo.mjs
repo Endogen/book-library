@@ -27,3 +27,5 @@ cpSync(`${cwd}demo/sw.js`, `${cwd}${OUT}/demo-sw.js`)
 cpSync(`${cwd}fixtures/files`, `${cwd}${OUT}/demo-files`, { recursive: true })
 writeFileSync(`${cwd}${OUT}/.nojekyll`, "")
 console.log(`\nDemo built in ${OUT}/ (base path "${basePath || "/"}"). Try it: npm run serve:demo`)
+// Next keeps an export's build files in `.next` (only the export goes to OUT), so the server build there is gone now.
+console.log("Note: this replaced the server build in .next; run `npm run build` again before `next start`.")
