@@ -33,12 +33,14 @@ export async function coverPng(page: Page, title: string, author: string, taglin
       ctx.fillRect(0, 0, 900, 1350)
       ctx.fillStyle = "#f4ecd8"
       ctx.textAlign = "center"
-      ctx.font = "bold 40px Georgia, serif"
-      ctx.fillText(tagline, 450, 200)
-      ctx.font = "bold 150px Georgia, serif"
-      ctx.fillText(title, 450, 640)
-      ctx.font = "64px Georgia, serif"
-      ctx.fillText(author, 450, 1180)
+      // Linux CI has no Georgia; its serif fallback is wider and thinner, so every line is bold and squeezed to fit (maxWidth).
+      const serif = "Georgia, 'DejaVu Serif', 'Liberation Serif', serif"
+      ctx.font = `bold 64px ${serif}`
+      ctx.fillText(tagline, 450, 200, 800)
+      ctx.font = `bold 150px ${serif}`
+      ctx.fillText(title, 450, 640, 820)
+      ctx.font = `bold 88px ${serif}`
+      ctx.fillText(author, 450, 1180, 820)
       const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b as Blob), "image/png"))
       const bytes = new Uint8Array(await blob.arrayBuffer())
       let binary = ""
