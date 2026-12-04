@@ -7,6 +7,7 @@ import { useLengthUnit } from "@/hooks/use-length-unit"
 import { formatDimensions } from "@/lib/dimensions"
 import { humanize } from "@/lib/filters/codec"
 import { cn } from "@/lib/utils"
+import { chipWidth, fitChips, moreWidth } from "./chip-fit"
 import { COLUMN_SPECS, formatDate, formatDelta, plainValue, price, valueDelta, type ListRow } from "./columns"
 import type { ListDensity } from "./column-config"
 
@@ -17,6 +18,8 @@ export interface CellEnv {
   loading: boolean
   /** Opens (or selects) the row's book; the title is the row's primary button. */
   activate: (event: MouseEvent) => void
+  /** Content width of the table cell in px. Absent on the phone cards, where nothing is cut and chips wrap. */
+  width?: number
 }
 
 /** Cover thumbnail width per density; row heights in `layout.ts` leave room for the 2:3 height. */
@@ -27,16 +30,21 @@ const DASH = <span className="text-muted-foreground/60">—</span>
 
 const orDash = (value: ReactNode): ReactNode => (value === null || value === undefined || value === "" ? DASH : value)
 
-function Chips({ items, tone }: { items: readonly string[]; tone: "tag" | "category" }) {
+/**
+ * Tags or categories. In the table, as many chips as the column's width holds, then "+N" for the rest (`chip-fit.ts`);
+ * the last chip shown truncates rather than being cut off if the measurement is a pixel short. On the cards, all of them.
+ */
+function Chips({ items, tone, width }: { items: readonly string[]; tone: "tag" | "category"; width: number | undefined }) {
   if (items.length === 0) return DASH
-  const shown = items.slice(0, 3)
+  const shown = width === undefined ? items : items.slice(0, fitChips(items.map(chipWidth), width, moreWidth))
   return (
-    <span className="flex min-w-0 items-center gap-1 overflow-hidden" title={items.join(", ")}>
-      {shown.map((item) => (
+    <span className={cn("flex min-w-0 items-center gap-1", width === undefined ? "flex-wrap" : "overflow-hidden")} title={items.join(", ")}>
+      {shown.map((item, i) => (
         <span
           key={item}
           className={cn(
-            "max-w-[9rem] shrink-0 truncate border px-1.5 py-px text-[0.6875rem] leading-4",
+            "max-w-[9rem] truncate border px-1.5 py-px text-[0.6875rem] leading-4",
+            i === shown.length - 1 ? "min-w-0" : "shrink-0",
             tone === "tag" ? "border-rule-strong bg-muted text-foreground" : "border-transparent bg-accent text-accent-foreground",
           )}
         >
@@ -160,8 +168,8 @@ const RENDERERS: Record<string, Renderer> = {
   edition: text((r) => r.edition),
   dimensions: (r) => <SizeCell dimensions={r.dimensions} />,
   summary: clamp((r) => r.summary),
-  categories: (r) => <Chips items={r.categories} tone="category" />,
-  tags: (r) => <Chips items={r.tags} tone="tag" />,
+  categories: (r, e) => <Chips items={r.categories} tone="category" width={e.width} />,
+  tags: (r, e) => <Chips items={r.tags} tone="tag" width={e.width} />,
   rarity: (r) => (r.rarity ? <RarityBadge rarity={r.rarity} /> : DASH),
   has_file: (r) => <Flag on={r.has_file} />,
   rating: (r) => (r.rating === null ? DASH : <RatingStars value={r.rating} size={13} />),

@@ -7,6 +7,10 @@ import { renderCell, type CellEnv } from "./cells"
 import { specFor, type ListRow } from "./columns"
 import { SELECT_WIDTH } from "./layout"
 
+/** Horizontal padding of a cell (`px-3`, `px-2` for fixed-width columns), for the content width the cells lay out in. */
+const PAD = 12
+const PAD_FIXED = 8
+
 export const pinClass = (last: boolean) => cn("sticky z-[2] bg-inherit", last && "group-data-[scrolled=true]/table:shadow-[6px_0_8px_-6px_rgb(0_0_0/0.3)]")
 
 export interface RowCell {
@@ -100,7 +104,9 @@ function TableRowView({ book, detail, index, offset, height, cells, pinned, sele
             style={{ width: cell.width, flex: `0 0 ${cell.width}px`, ...(i < pinned.length ? { left: pinned[i] } : null) }}
             className={cn("flex items-center text-sm", spec.fixed ? "px-2" : "px-3", i < pinned.length && pinClass(i === pinned.length - 1))}
           >
-            <div className={cn("min-w-0 max-w-full truncate", spec.right && "ml-auto text-right")}>{renderCell(cell.id, row, { ...env, loading: !detail, activate })}</div>
+            <div className={cn("min-w-0 max-w-full truncate", spec.right && "ml-auto text-right")}>
+              {renderCell(cell.id, row, { ...env, loading: !detail, activate, width: cell.width - 2 * (spec.fixed ? PAD_FIXED : PAD) })}
+            </div>
           </div>
         )
       })}

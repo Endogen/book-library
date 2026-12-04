@@ -86,8 +86,10 @@ jobs:
           (cd frontend && npm ci)
       - name: Start the backend (embedded Postgres, migrations, demo library, stub price providers)
         working-directory: backend
+        # The venv's python, not `uv run`: a uv process left running holds uv's cache lock, and setup-uv's
+        # post-job cache prune then waits 300s for it and fails the job after every test has passed.
         run: |
-          nohup uv run python ../scripts/ci_backend.py --port "$BACKEND_PORT" --pgdata "$RUNNER_TEMP/codex-pg" \
+          nohup .venv/bin/python ../scripts/ci_backend.py --port "$BACKEND_PORT" --pgdata "$RUNNER_TEMP/codex-pg" \
             > "$RUNNER_TEMP/backend.log" 2>&1 &
           for _ in $(seq 1 120); do
             curl -sf "http://127.0.0.1:$BACKEND_PORT/api/v1/health" && exit 0

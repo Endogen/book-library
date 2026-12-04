@@ -401,8 +401,10 @@ test.describe("selection in the list", () => {
     await expect(page.getByText("Tagged 2 books.")).toBeVisible()
     await expect(bar).toBeHidden()
 
-    for (const i of [0, 1]) await expect(rows.nth(i)).toContainText("to-lend")
-    await expect(rows.nth(2)).not.toContainText("to-lend")
+    // a new tag goes last, so a narrow column may show it as "+N"; the cell's tooltip lists every tag
+    const lent = (i: number) => rows.nth(i).locator('[title*="to-lend"]')
+    for (const i of [0, 1]) await expect(lent(i)).toHaveCount(1)
+    await expect(lent(2)).toHaveCount(0)
 
     await rows.nth(0).getByRole("checkbox").click()
     await rows.nth(1).getByRole("checkbox").click()
@@ -410,7 +412,7 @@ test.describe("selection in the list", () => {
     await dialog.getByLabel("Tags").fill("to-lend")
     await dialog.getByRole("button", { name: "Remove tags" }).click()
     await expect(page.getByText("Untagged 2 books.")).toBeVisible()
-    for (const i of [0, 1]) await expect(rows.nth(i)).not.toContainText("to-lend")
+    for (const i of [0, 1]) await expect(lent(i)).toHaveCount(0)
   })
 
   test("a visitor with an owner-only filter in the link still sees the list, without price columns, price sort or the digital-copy filter", async ({ page, mock }) => {
