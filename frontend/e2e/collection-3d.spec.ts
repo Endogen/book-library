@@ -387,3 +387,15 @@ test.describe("library view: the badges travel with the cover", () => {
     expect(before.frontTop - after.frontTop - (before.ribbonTop - after.ribbonTop), "the ribbon lifts by the same amount").toBeCloseTo(0, 0)
   })
 })
+
+test.describe("shelf: loading the last page", () => {
+  test("the toolbar losing its 'showing 60' line moves the shelf without any console error (no render loop)", async ({ page, problems }) => {
+    await page.goto("/?view=shelf")
+    await hydrated(page)
+    await expect(page.locator("[data-shelf-book]").first()).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.getByText(/· showing \d+/)).toHaveCount(0) // the last page is in and the toolbar is one line shorter
+    await nextFrames(page, 150) // a render loop would still be spinning (and logging React's depth warning) here
+    expect(problems).toEqual([])
+  })
+})

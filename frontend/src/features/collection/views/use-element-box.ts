@@ -26,7 +26,12 @@ export function useElementBox() {
 
   useEffect(() => {
     if (!el) return
-    const measure = () => setBox((cur) => (same(cur, read(el)) ? cur : read(el)))
+    const measure = () => {
+      // Read once, outside the updater: React may re-run an updater against an older state, and one that
+      // allocated a fresh box each time would hand every such render a new identity.
+      const next = read(el)
+      setBox((cur) => (same(cur, next) ? cur : next))
+    }
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     // Content inserted above the element (a banner, a wrapped toolbar) moves it without resizing it.

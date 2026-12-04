@@ -35,7 +35,10 @@ export function ShelfView({ books, onOpen, selection, loading }: CollectionViewP
   const { active, handlers, trackPointer } = useShelfInteraction(onOpen, selection)
 
   const groups = useMemo(() => groupBooks(books, group), [books, group])
-  const rows = useMemo(() => (box ? packShelves(groups, { width: box.width, scale: scaleForWidth(box.width) }) : []), [groups, box])
+  // Packing depends on the width alone. Keying on the box object would re-pack (and re-measure below) whenever the
+  // container merely moves down the page, e.g. when the toolbar above it loses a line.
+  const width = box?.width ?? null
+  const rows = useMemo(() => (width === null ? [] : packShelves(groups, { width, scale: scaleForWidth(width) })), [groups, width])
   const centers = useMemo(() => rows.map((r) => r.items.map((i) => i.x + i.width / 2)), [rows])
 
   const virtualizer = useWindowVirtualizer({
@@ -45,7 +48,7 @@ export function ShelfView({ books, onOpen, selection, loading }: CollectionViewP
     overscan: 1,
     scrollMargin: box?.top ?? 0,
   })
-  // Row heights change with the container width: re-measure.
+  // Row heights change when the rows are packed again: re-measure.
   useEffect(() => virtualizer.measure(), [rows, virtualizer])
 
   const onKeyDown = useCallback(
