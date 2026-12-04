@@ -55,6 +55,16 @@ describe("analytics engine (mock, real wire contract)", () => {
     expect(r.columns[0].grain).toBe("month")
   })
 
+  it("gives whole-number drill values to every decade row, observed or gap-filled (as the backend does)", () => {
+    const r = runQuery(books, { measures: ["books"], dimensions: ["published_decade"] })
+    const values = r.drill.flatMap((g, i) => {
+      const rule = g.children[0]
+      return r.rows[i].published_decade !== "Unknown" && "value" in rule ? [rule.value] : []
+    })
+    expect(values.length).toBeGreaterThan(1)
+    expect(values.every((v) => Number.isInteger(v))).toBe(true)
+  })
+
   it("evaluates nested AND/OR filters", () => {
     const rare = filterBooks(books, { op: "and", children: [{ field: "rarity", op: "in", value: ["rare", "very_rare", "legendary"] }] })
     const either = filterBooks(books, {

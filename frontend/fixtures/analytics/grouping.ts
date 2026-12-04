@@ -44,7 +44,7 @@ const CELLS: Record<Grouping, (ctx: DimCtx, value: Raw) => Cell> = {
   enum: ({ def }, value) => eq(def, value, (def.values as string[]).indexOf(String(value)) >= 0 ? (def.values as string[]).indexOf(String(value)) : (def.values as string[]).length),
   bool: ({ def }, value) => eq(def, value, value ? 1 : 0, value ? "Yes" : "No"),
   part: ({ def }, value) => eq(def, value, Number(value), (def.values as string[])[Number(value) - 1]),
-  series: ({ def }, value) => eq(def, def.series?.decimal ? String(value) : value, Number(value), `${value}${def.series?.suffix ?? ""}`),
+  series: ({ def }, value) => eq(def, value, Number(value), `${value}${def.series?.suffix ?? ""}`),
   temporal: ({ def, grain }, value) => {
     const start = periodStart(String(value), grain)
     return { label: start, order: start, drill: [cond(def.key, "between", [start, periodEnd(start, grain)])] }
@@ -82,8 +82,7 @@ function seriesDomain(ctx: DimCtx, observed: Cell[]): Cell[] | null {
   const step = ctx.def.series?.step ?? 1
   const [first, last] = [Math.min(...values), Math.max(...values)]
   const count = Math.floor((last - first) / step) + 1
-  // Invented cells carry plain integers in their drill filter, observed ones the NUMERIC string (the backend does both).
-  return count > MAX_SERIES_DOMAIN ? null : Array.from({ length: count }, (_, i) => ({ ...cellOf(ctx, first + i * step), drill: [cond(ctx.def.key, "eq", first + i * step)] }))
+  return count > MAX_SERIES_DOMAIN ? null : Array.from({ length: count }, (_, i) => cellOf(ctx, first + i * step))
 }
 
 const DOMAINS: Partial<Record<Grouping, (ctx: DimCtx, observed: Cell[]) => Cell[] | null>> = {

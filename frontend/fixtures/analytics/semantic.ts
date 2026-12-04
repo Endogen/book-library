@@ -29,8 +29,8 @@ export interface DimensionDef {
   values?: string[]
   /** bucket: `step` is fixed when given, else sized from the data (never below `minimumStep`). */
   bucket?: { style: LabelStyle; step?: number; minimumStep: number }
-  /** series: whole numbers on a grid. `decimal`: the backend computes the value as a NUMERIC, which its JSON writes as a string (so do the drill filters). */
-  series?: { step: number; suffix: string; decimal?: boolean }
+  /** series: whole numbers on a grid (publication year, decade). */
+  series?: { step: number; suffix: string }
 }
 
 const one = (v: Raw): Raw[] => [v]
@@ -63,7 +63,7 @@ export const DIMENSION_DEFS: DimensionDef[] = [
   bucketOf("pages", (b) => one(b.page_count), { style: "inclusive", minimumStep: 10 }),
   bucketOf("price", (b) => one(price(b)), { style: "range", minimumStep: 1 }),
   seriesOf("published_year", (b) => one(yearOf(b)), { step: 1, suffix: "" }),
-  seriesOf("published_decade", (b) => one(yearOf(b) === null ? null : Math.floor((yearOf(b) as number) / 10) * 10), { step: 10, suffix: "s", decimal: true }),
+  seriesOf("published_decade", (b) => one(yearOf(b) === null ? null : Math.floor((yearOf(b) as number) / 10) * 10), { step: 10, suffix: "s" }),
   whenOf("added_at", (b) => b.created_at),
   whenOf("bought_at", (b) => b.buy_date),
   whenOf("started_at", (b) => b.started_date),

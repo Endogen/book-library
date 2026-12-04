@@ -13,6 +13,7 @@ from sqlalchemy import (
     BigInteger,
     ColumnElement,
     Date,
+    Integer,
     Numeric,
     Text,
     and_,
@@ -496,7 +497,7 @@ def _added_on() -> ColumnElement:
 
 
 def _decade() -> ColumnElement:
-    return cast(func.floor(cast(Book.published_year, Numeric) / 10) * 10, Numeric)
+    return cast(func.floor(cast(Book.published_year, Numeric) / 10) * 10, Integer)
 
 
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

@@ -124,3 +124,23 @@ async def test_an_ancient_outlier_does_not_zero_fill_two_thousand_years(
         "1990s": 1,
         "Unknown": 1,
     }  # only observed decades: the span is too wide to fill sensibly
+
+
+async def test_decade_drill_values_are_whole_numbers_for_observed_and_filled_rows(
+    auth: httpx.AsyncClient, library: dict[str, dict[str, Any]]
+) -> None:
+    for title, date in {"A1": "1983", "A2": "2005", "A4": "1985"}.items():
+        response = await auth.patch(
+            f"/api/v1/books/{library[title]['id']}", json={"published_date": date}
+        )
+        assert response.status_code == 200
+    decades = await query(auth, measures=["books"], dimensions=["published_decade"])
+    known = [
+        d
+        for r, d in zip(decades["rows"], decades["drill"], strict=True)
+        if r["published_decade"] != "Unknown"
+    ]
+    assert [r["published_decade"] for r in decades["rows"]][:3] == ["1980s", "1990s", "2000s"]
+    values = [d["children"][0]["value"] for d in known]
+    assert values == [1980, 1990, 2000]  # 1990 is gap-filled, 1980 and 2000 were observed
+    assert all(type(v) is int for v in values)
