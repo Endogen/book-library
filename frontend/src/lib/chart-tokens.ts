@@ -11,8 +11,6 @@ export const DIVERGING_STEPS = 7
 /** Colour of the n-th series. Wraps after 8; group the tail into "Other" before that. */
 export const categorical = (index: number): string => `var(--chart-${(((index % CATEGORICAL_COUNT) + CATEGORICAL_COUNT) % CATEGORICAL_COUNT) + 1})`
 
-export const categoricalPalette = (n: number): string[] => Array.from({ length: n }, (_, i) => categorical(i))
-
 const clamp01 = (t: number) => (Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0)
 const stepOf = (t: number, steps: number) => Math.min(steps, Math.floor(clamp01(t) * steps) + 1)
 
@@ -29,16 +27,3 @@ export function normalise(value: number, min: number, max: number): number {
 
 /** Sequential colour of `value` in `[min, max]`. */
 export const sequentialFor = (value: number, min: number, max: number): string => sequential(normalise(value, min, max))
-
-/** Diverging colour of `value`, symmetric around `midpoint` (default 0) so equal magnitudes get equal intensity. */
-export function divergingFor(value: number, extent: number, midpoint = 0): string {
-  const span = Math.abs(extent)
-  return span === 0 ? diverging(0.5) : diverging(0.5 + (value - midpoint) / (2 * span))
-}
-
-export const CHART_VARS = {
-  grid: "var(--chart-grid)",
-  axis: "var(--chart-axis)",
-  positive: "var(--chart-positive)",
-  negative: "var(--chart-negative)",
-} as const

@@ -1,8 +1,7 @@
 /**
  * Reusable bridge between the collection's flat `BookFilters` and the analytics `FilterGroup`
  * tree, plus the URL form of a group (`?f=<json>`). Together with `codec.ts` this is the ONE filter
- * vocabulary: a chart mark's drill-down filter can open the collection (`drilldownHref`), and the
- * collection's active filters can scope any analytics query (`bookFiltersToGroup`).
+ * vocabulary: a chart mark's drill-down filter can open the collection (`drilldownHref`).
  */
 import {
   emptyGroup,
@@ -35,17 +34,17 @@ export function flattenConditions(group: FilterGroup): FilterCondition[] {
 
 export const countConditions = (group: FilterGroup): number => flattenConditions(group).length
 
-/** Combines groups with AND, dropping empty ones. */
+/** The children of an AND group with nested AND groups spliced in (`a AND (b AND c)` is `a AND b AND c`). */
+function andChildren(group: FilterGroup): FilterNode[] {
+  return group.children.flatMap((n) => (isGroup(n) && n.op === "and" ? andChildren(n) : [n]))
+}
+
+/** Combines groups with AND, dropping empty ones; AND groups are flattened into one, OR groups stay nested. */
 export function andGroups(...groups: (FilterGroup | null | undefined)[]): FilterGroup {
   const parts = groups.filter((g): g is FilterGroup => !!g && g.children.length > 0)
   if (parts.length === 1) return parts[0]
-  return { op: "and", children: parts }
+  return { op: "and", children: parts.flatMap((g) => (g.op === "and" ? andChildren(g) : [g])) }
 }
-
-export const addCondition = (group: FilterGroup, condition: FilterCondition): FilterGroup => ({
-  ...group,
-  children: [...group.children, condition],
-})
 
 /** Removes the node at `path` (child indexes from the root). */
 export function removeNode(group: FilterGroup, path: readonly number[]): FilterGroup {
@@ -91,26 +90,10 @@ const RANGES: Record<NumberField, readonly [string, "gte" | "lte"]> = {
   price_max: ["price", "lte"],
 }
 
-const cond = (field: string, op: FilterCondition["op"], value?: unknown): FilterCondition => ({ field, op, value })
 const numberKeys = Object.keys(RANGES) as NumberField[]
 
-function multiConditions(filters: BookFilters): FilterCondition[] {
-  const all = ALL_OF.flatMap((key) => filters[key].map((v) => cond(key, "eq", v)))
-  const any = ANY_OF.filter((key) => filters[key].length > 0).map((key) => cond(key, "in", filters[key]))
-  return [...all, ...any]
-}
-
-function scalarConditions(filters: BookFilters): FilterCondition[] {
-  const flags = FLAG_FIELDS.filter((k) => filters[k]).map((k) => cond(k, "eq", true))
-  const numbers = numberKeys.filter((k) => filters[k] !== undefined).map((k) => cond(RANGES[k][0], RANGES[k][1], filters[k]))
-  return [...flags, ...numbers]
-}
-
-/** The collection's active filters as an analytics filter (sort is irrelevant and dropped). */
-export function bookFiltersToGroup(filters: BookFilters): FilterGroup {
-  const text = filters.q?.trim() ? [cond("title", "contains", filters.q.trim())] : []
-  return { op: "and", children: [...text, ...multiConditions(filters), ...scalarConditions(filters)] }
-}
+/** The analytics `q` field is the collection's search (`/books?q=`, full text + typos); it only takes `contains`. */
+const SEARCH_FIELD = "q"
 
 const toStrings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [String(value)])
 
@@ -138,20 +121,20 @@ function applyRange(filters: BookFilters, c: FilterCondition): boolean {
 }
 
 function applyCondition(filters: BookFilters, c: FilterCondition): boolean {
-  if (c.field === "title" && c.op === "contains") return filters.q === undefined && ((filters.q = String(c.value)), true)
+  if (c.field === SEARCH_FIELD) return c.op === "contains" && filters.q === undefined && ((filters.q = String(c.value)), true)
   if ((FLAG_FIELDS as readonly string[]).includes(c.field)) return c.op === "eq" && c.value === true && ((filters[c.field as FlagField] = true), true)
   return applyMulti(filters, c) || applyRange(filters, c)
 }
 
 /**
- * Inverse of `bookFiltersToGroup`. Returns null when the group is not a flat AND of conditions the
- * collection understands (OR groups, other operators, unknown fields), so callers can hide the
- * "open in collection" link instead of showing a wrong list.
+ * The collection's filters for an analytics filter. Returns null when the group is not an AND of conditions
+ * (nested AND groups are fine) the collection understands (OR groups, other operators, unknown fields), so
+ * callers can hide the "open in collection" link instead of showing a wrong list.
  */
 export function groupToBookFilters(group: FilterGroup): BookFilters | null {
   if (group.op !== "and") return null
   const filters = emptyFilters()
-  for (const node of group.children) {
+  for (const node of andChildren(group)) {
     if (isGroup(node) || !applyCondition(filters, node)) return null
   }
   return parseFilters(serializeFilters(filters)) // sanitises enum values, dedupes

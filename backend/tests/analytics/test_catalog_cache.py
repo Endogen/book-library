@@ -8,7 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from booklib.services.analytics import engine
+from booklib.schemas.analytics import AnalyticsQuery, QueryResult
+from booklib.services.analytics import cache, engine
 from tests.analytics.support import query, small_library
 from tests.helpers import PDF_BYTES, create_book
 
@@ -158,6 +159,54 @@ async def test_cache_invalidates_when_data_changes(auth: httpx.AsyncClient, chan
     assert after["meta"]["cached"] is False
     assert after["totals"] != before["totals"]
     assert (await query(auth, **files_query))["meta"]["cached"] is True
+
+
+async def test_moving_a_file_to_another_book_invalidates_the_cache(auth: httpx.AsyncClient) -> None:
+    books = await small_library(auth)
+    pdf = {"file": ("a.pdf", PDF_BYTES, "application/pdf")}
+    url = "/api/v1/books/{}/files"
+    first = (await auth.post(url.format(books["A2"]["id"]), files=pdf)).json()
+    by_book = {"measures": ["files"], "dimensions": ["has_file"], "sort": [{"by": "has_file"}]}
+    await query(auth, **by_book)
+    assert (await query(auth, **by_book))["meta"]["cached"] is True
+    assert (await auth.delete(f"/api/v1/files/{first['id']}")).status_code == 204
+    second = await auth.post(url.format(books["A3"]["id"]), files=pdf)  # same counts as before
+    assert second.status_code == 201
+    assert (await query(auth, **by_book))["meta"]["cached"] is False
+
+
+def tagged(tag: str) -> QueryResult:
+    """A distinguishable stand-in result: the cache never looks inside, so one field is enough."""
+    partial: dict[str, Any] = {"rows": [{"tag": tag}]}
+    return QueryResult.model_construct(**partial)
+
+
+async def test_a_slow_result_is_not_stored_under_a_newer_data_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = cache.ResultCache()
+    versions = iter([("v1",), ("v2",), ("v2",)])
+
+    async def data_version(session: AsyncSession) -> tuple[str, ...]:
+        return next(versions)
+
+    new, old = tagged("new"), tagged("old")
+    started: list[bool] = []
+
+    async def run_query(
+        session: AsyncSession, query: AnalyticsQuery, *, today: object
+    ) -> QueryResult:
+        if started:
+            return new
+        started.append(True)  # a write lands and a second request runs while this one is slow
+        assert await store.run(session, query) == new
+        return old
+
+    monkeypatch.setattr(cache, "data_version", data_version)
+    monkeypatch.setattr(cache.engine, "run_query", run_query)
+    books = AnalyticsQuery(measures=["books"])
+    assert await store.run(AsyncSession(), books) == old  # never touched: both calls are faked
+    assert list(store._entries.values()) == [new]
 
 
 async def test_relative_date_presets_are_part_of_the_cache_key(auth: httpx.AsyncClient) -> None:

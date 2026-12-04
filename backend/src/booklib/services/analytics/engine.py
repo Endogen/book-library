@@ -1,11 +1,12 @@
 """The analytics query engine: validate, plan, compile, run, shape (+ totals, comparison)."""
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,7 +52,7 @@ class Raw:
     sql_ms: float
 
 
-async def execute_timed(session: AsyncSession, statement: Any) -> tuple[list[Any], float]:
+async def execute_timed(session: AsyncSession, statement: Any) -> tuple[Sequence[Row[Any]], float]:
     started = time.perf_counter()
     try:
         rows = (await session.execute(statement)).all()

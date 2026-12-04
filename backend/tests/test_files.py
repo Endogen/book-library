@@ -285,6 +285,15 @@ async def test_download_flag_and_unicode_filename(
     assert attachment.headers["content-disposition"].startswith("attachment;")
 
 
+@pytest.mark.parametrize("name", ["..", ".", "...", "dir/..", "  "])
+async def test_a_name_of_only_dots_or_blanks_is_stored_as_file(
+    auth: httpx.AsyncClient, book: dict[str, Any], name: str
+) -> None:
+    response = await upload(auth, book["id"], name, PDF_BYTES)
+    assert response.status_code == 201, response.text
+    assert response.json()["filename"] == "file"
+
+
 async def test_large_file_streams_in_chunks_and_ranges_cross_chunk_boundaries(
     auth: httpx.AsyncClient, book: dict[str, Any]
 ) -> None:

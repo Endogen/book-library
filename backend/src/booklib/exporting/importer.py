@@ -209,7 +209,9 @@ def _new_files(refs: list[fmt.FileRecord], known: set[str]) -> list[fmt.FileReco
     return fresh
 
 
-async def _children_to_add(session: AsyncSession, book_id: uuid.UUID, record: fmt.BookRecord):
+async def _children_to_add(
+    session: AsyncSession, book_id: uuid.UUID, record: fmt.BookRecord
+) -> Children:
     """What of the record's price history / files the (existing) book does not have yet."""
     points = _new_points(record.price_history, await _known_points(session, book_id))
     return Children(points, _new_files(record.files, await _known_hashes(session, book_id)))
@@ -257,7 +259,9 @@ async def _load_file(run: Run, line: int, ref: fmt.FileRecord) -> bytes | None:
         return None
 
 
-async def _store_file(run: Run, line: int, book_id: uuid.UUID, ref: fmt.FileRecord, taken: set):
+async def _store_file(
+    run: Run, line: int, book_id: uuid.UUID, ref: fmt.FileRecord, taken: set[uuid.UUID]
+) -> int:
     """Insert one digital copy right away so only one file's bytes are in memory at a time."""
     data = await _load_file(run, line, ref)
     if data is None:

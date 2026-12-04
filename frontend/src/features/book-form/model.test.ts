@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { FIXTURE_BOOKS } from "../../../fixtures/books"
 import { ApiError } from "@/lib/api/errors"
-import { EMPTY_VALUES, bookFormSchema, diffPayload, fieldErrorsFromApi, toPayload, valuesFromBook, type BookFormValues } from "./model"
+import { EMPTY_VALUES, bookFormSchema, diffPayload, fieldErrorsFromApi, isCalendarDate, toPayload, valuesFromBook, type BookFormValues } from "./model"
 
 const valid = (over: Partial<BookFormValues> = {}): BookFormValues => ({ ...EMPTY_VALUES, title: "Dune", ...over })
 const issues = (values: BookFormValues) => {
@@ -29,6 +29,20 @@ describe("bookFormSchema", () => {
   })
   it("accepts decimal commas and partial dates", () => {
     expect(issues(valid({ buy_price: "12,50", published_date: "1965-08", series_index: "1,5", page_count: "412" }))).toEqual({})
+  })
+  it("accepts an ISBN pasted with its label", () => {
+    expect(issues(valid({ barcode: "ISBN-13: 9780441172719" }))).toEqual({})
+    expect(toPayload(valid({ barcode: "ISBN-13: 9780441172719" })).barcode).toBe("9780441172719")
+  })
+  it("rejects days that do not exist instead of rolling them over", () => {
+    expect(issues(valid({ buy_date: "2024-02-30" })).buy_date).toMatch(/real date/)
+    expect(issues(valid({ read_date: "2023-02-29" })).read_date).toMatch(/real date/)
+    expect(issues(valid({ buy_date: "2024-02-29" }))).toEqual({})
+  })
+  it("isCalendarDate checks the shape and the day", () => {
+    expect(isCalendarDate("2024-03-18")).toBe(true)
+    expect(isCalendarDate("2024-04-31")).toBe(false)
+    expect(isCalendarDate("2024-3-18")).toBe(false)
   })
   it("rejects fractional page counts", () => {
     expect(issues(valid({ page_count: "12.5" })).page_count).toMatch(/whole number/)

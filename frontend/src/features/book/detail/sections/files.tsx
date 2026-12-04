@@ -15,8 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { useAuth } from "@/lib/api/hooks"
-import { qk } from "@/lib/api/keys"
+import { invalidateBooks, useAuth } from "@/lib/api/hooks"
 import { booksApi } from "@/lib/api/resources"
 import type { Book, BookFileMeta } from "@/lib/api/schemas"
 import { formatBytes } from "@/lib/format"
@@ -34,7 +33,7 @@ function DeleteFileButton({ file }: { file: BookFileMeta }) {
     mutationFn: () => booksApi.removeFile(file.id),
     onSuccess: async () => {
       setOpen(false)
-      await qc.invalidateQueries({ queryKey: qk.books.all })
+      await invalidateBooks(qc)
       toast.success("Digital copy removed", { description: file.filename })
     },
     onError: (e) => toast.error("Could not remove the file", { description: e instanceof Error ? e.message : undefined }),

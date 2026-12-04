@@ -11,7 +11,7 @@ from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
 from booklib.schemas.candidate import BookCandidate
 from tests.helpers import create_book
-from tests.providers.support import ISBN, FakeWeb, response
+from tests.providers.support import ISBN, FakeWeb, Route, response
 
 BARCODE = "/api/v1/lookup/barcode/"
 OL = "https://openlibrary.org"
@@ -20,11 +20,11 @@ SRU = "https://services.dnb.de/sru/dnb"
 TITLE = "Crime and punishment"
 
 
-def ol_hit(web: FakeWeb):
+def ol_hit(web: FakeWeb) -> Route:
     return web.on(f"{OL}/api/books", file="openlibrary_data_9780140449136.json")
 
 
-def gb_hit(web: FakeWeb):
+def gb_hit(web: FakeWeb) -> Route:
     return web.on(GB, file="googlebooks_isbn_9780140449136.json")
 
 
@@ -130,6 +130,7 @@ async def test_a_hanging_provider_times_out_without_blocking_the_rest(
 
         async def lookup_barcode(self, code: str, config: dict) -> BookCandidate | None:
             await asyncio.sleep(30)
+            return None
 
         async def search_text(self, title: str, author: str | None, config: dict) -> list:
             return []

@@ -1,13 +1,14 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, ClassVar
 
-from sqlalchemy import DateTime, Enum, Text
+from sqlalchemy import DateTime, Enum, Table, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
+    __table__: ClassVar[Table]  # each model maps one Table (typed for Core use: Model.__table__)
     type_annotation_map = {
         str: Text,
         datetime: DateTime(timezone=True),

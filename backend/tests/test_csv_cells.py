@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from booklib.exporting.sources.fields import currency_of, parse_rating
+from booklib.exporting.sources.fields import currency_of, parse_decimal, parse_rating
 
 
 @pytest.mark.parametrize(
@@ -67,3 +67,30 @@ def test_ratings_out_of_range_or_unreadable_are_ignored_with_a_warning(cell: str
 )
 def test_only_real_currencies_are_recognised(cell: str | None, code: str | None) -> None:
     assert currency_of(cell) == code
+
+
+@pytest.mark.parametrize(
+    ("cell", "number"),
+    [
+        ("$1,234", "1234"),
+        ("1,234", "1234"),
+        ("1,234.56", "1234.56"),
+        ("€ 1.234,50", "1234.50"),
+        ("12,50 €", "12.50"),
+        ("USD 9.99", "9.99"),
+        ("12.500", "12.50"),
+        ("2.5", "2.5"),
+        ("Vol. 3", "3"),
+        ("1 of 3", "1"),
+        ("#2", "2"),
+    ],
+)
+def test_decimal_cells_read_the_first_number_with_its_grouping(cell: str, number: str) -> None:
+    assert parse_decimal(cell, "price") == (Decimal(number), None)
+
+
+@pytest.mark.parametrize("cell", ["-3.00", "12.345", "1.234", "x", "1.2.3"])
+def test_decimal_cells_that_are_no_valid_amount_are_ignored_with_a_warning(cell: str) -> None:
+    value, warning = parse_decimal(cell, "price")
+    assert value is None
+    assert warning and cell in warning

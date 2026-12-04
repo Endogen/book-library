@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense } from "@/components/suspense"
 import { SettingsPage } from "@/features/settings"
 
 export const metadata = { title: "Settings" }

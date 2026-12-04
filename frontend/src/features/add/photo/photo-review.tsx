@@ -32,11 +32,12 @@ export function valuesFor(match: Match | null, title: string, author: string): B
   return { ...EMPTY_VALUES, ...toFormValues(resolved, match.candidate.barcode ?? null) }
 }
 
-function useCoverOptions(match: Match | null, photo: Photo | null, providerName: string): { initial: CoverState; choices: CoverChoice[] } {
-  // The cover objects (and their object URLs) are created once per match and photo; only the labels follow the provider names.
+export function useCoverOptions(match: Match | null, photo: Photo | null, providerName: string): { initial: CoverState; choices: CoverChoice[] } {
+  // The cover objects are created once per match and photo; only the labels follow the provider names. The photo's
+  // object URL is the flow's (it revokes it), so the cover borrows it instead of minting one nobody would free.
   const covers = useMemo(() => {
     const url = match?.candidate.cover_url ?? null
-    return { provider: url ? remoteCover(url, match?.candidate.provider) : null, own: photo ? fileCover(photo.file, photo.file.name) : null }
+    return { provider: url ? remoteCover(url, match?.candidate.provider) : null, own: photo ? fileCover(photo.file, photo.file.name, photo.url) : null }
   }, [match, photo])
   return useMemo(() => {
     const options: CoverChoice[] = []

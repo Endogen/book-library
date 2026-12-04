@@ -75,9 +75,12 @@ describe("addItem", () => {
 })
 
 describe("flow and order", () => {
-  it("lays items out left to right, filling the first free slot, in the given order", () => {
+  it("lays items out left to right in the given order: a later item never backfills a gap before an earlier one", () => {
     const out = flow([item("a", 0, 0, 8, 2), item("b", 0, 0, 6, 3), item("c", 0, 0, 4, 2)])
-    expect(pos(out)).toEqual({ a: [0, 0, 8, 2], b: [0, 2, 6, 3], c: [8, 0, 4, 2] })
+    expect(pos(out)).toEqual({ a: [0, 0, 8, 2], b: [0, 2, 6, 3], c: [6, 2, 4, 2] })
+    const reading = (items: GridItem[]) => [...items].sort((p, q) => p.y - q.y || p.x - q.x).map((i) => i.id)
+    expect(reading(flow([item("a", 0, 0, 8, 3), item("b", 0, 3, 6, 3), item("c", 8, 0, 4, 3)]))).toEqual(["a", "b", "c"])
+    expect(reading(flow([item("a", 0, 0, 8, 3), item("c", 8, 0, 4, 3), item("b", 0, 3, 6, 3)]))).toEqual(["a", "c", "b"])
   })
 
   it("swaps two neighbours in reading order", () => {

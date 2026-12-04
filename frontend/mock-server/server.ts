@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage } from "node:http"
 import { createMockApi, type MockResponse } from "../fixtures/mock-api.ts"
 import { generateBooks } from "../fixtures/generate.ts"
 import { readSampleFile } from "../fixtures/node-samples.ts"
+import { readUpload } from "../fixtures/transfer.ts"
 
 const port = Number(process.env.PORT ?? 8000)
 const latency = Number(process.env.MOCK_LATENCY_MS ?? 0)
@@ -26,8 +27,10 @@ const api = createMockApi({
 async function readBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk as Buffer)
+  const contentType = req.headers["content-type"] ?? ""
+  if (contentType.includes("multipart/form-data")) return readUpload(contentType, Buffer.concat(chunks))
   const raw = Buffer.concat(chunks).toString("utf8")
-  if (!raw || !(req.headers["content-type"] ?? "").includes("json")) return null
+  if (!raw || !contentType.includes("json")) return null
   try {
     return JSON.parse(raw)
   } catch {

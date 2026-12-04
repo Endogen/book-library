@@ -8,11 +8,11 @@ import uuid
 import zipfile
 from unittest.mock import patch
 
+import httpx
 from fastapi import FastAPI
 from itsdangerous import TimestampSigner, URLSafeTimedSerializer
 
-from booklib.mcp import export_links
-from booklib.services import tokens
+from booklib.services import export_links, tokens
 from tests.conftest import client_for
 from tests.mcp.conftest import new_token
 from tests.mcp.support import call, connect, payload, text_of
@@ -26,7 +26,7 @@ def titles_in(archive: bytes) -> list[str]:
     return sorted(json.loads(line)["title"] for line in lines)
 
 
-async def download(app: FastAPI, path: str):
+async def download(app: FastAPI, path: str) -> httpx.Response:
     async with client_for(app) as plain:  # no cookie, no bearer: the link is the credential
         return await plain.get(path)
 

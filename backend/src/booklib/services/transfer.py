@@ -63,6 +63,7 @@ async def import_archive(
             result.settings_imported = await settings_io.import_documents(
                 session, documents, registry, options.strategy, dry_run=options.dry_run
             )
+            result.errors.extend(documents.refused)
         return result
     finally:
         reader.close()

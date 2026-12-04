@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (ruff, pytest)
+    name: Backend (ruff, mypy, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -33,6 +33,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
+      - run: uv run mypy
       # Real embedded PostgreSQL (pgserver) through the test fixtures: no service container needed.
       - run: uv run pytest
 

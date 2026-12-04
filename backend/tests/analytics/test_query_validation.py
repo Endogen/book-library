@@ -129,14 +129,15 @@ async def test_bucket_overrides_only_for_bucketed_dimensions_in_the_query(
 async def test_structural_errors_use_the_standard_validation_envelope(
     client: httpx.AsyncClient,
 ) -> None:
-    for body in (
+    bodies: list[dict[str, Any]] = [
         {"measures": []},
         {"limit": 0},
         {"time_grain": "decade"},
         {"unexpected": 1},
         {"date_range": {"from": "2024-05-01", "to": "2024-04-01"}},
         {"dimensions": ["a", "b", "c", "d"]},
-    ):
+    ]
+    for body in bodies:
         response = await post(client, body)
         assert response.status_code == 422, body
         assert response.json()["error"]["code"] == "validation_error"

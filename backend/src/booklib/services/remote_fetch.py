@@ -2,7 +2,8 @@
 
 Every hop (including redirects) is validated: http(s) only, and *all* addresses the host
 resolves to must be globally routable (no loopback / private / link-local / reserved).
-The connection is pinned to the validated IP so a DNS rebind cannot swap it afterwards.
+The connection is pinned to a validated IP so a DNS rebind cannot swap it afterwards; the
+addresses are tried in resolver order (a dual-stack host still works without an IPv6 route).
 """
 
 import asyncio
@@ -26,7 +27,8 @@ async def system_resolver(host: str) -> list[str]:
         infos = await loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     except socket.gaierror as error:
         raise UpstreamError(f"Could not resolve host '{host}'", code="fetch_failed") from error
-    return sorted({info[4][0] for info in infos})
+    addresses = (info[4][0] for info in infos)
+    return list(dict.fromkeys(a for a in addresses if isinstance(a, str)))  # de-duplicated, ordered
 
 
 def _blocked(url: str) -> ValidationFailed:
@@ -34,6 +36,10 @@ def _blocked(url: str) -> ValidationFailed:
         f"URL '{url}' is not allowed: only public http(s) hosts can be fetched",
         code="url_not_allowed",
     )
+
+
+def _fetch_failed(url: str, error: httpx.HTTPError) -> UpstreamError:
+    return UpstreamError(f"Could not fetch '{url}': {error}", code="fetch_failed")
 
 
 def _is_public(address: str) -> bool:
@@ -52,7 +58,7 @@ class RemoteFetcher:
         self._transport = transport
         self._timeout = timeout_s
 
-    async def _validated_address(self, url: str) -> tuple[httpx.URL, str]:
+    async def _validated_addresses(self, url: str) -> tuple[httpx.URL, list[str]]:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise _blocked(url)
@@ -63,7 +69,7 @@ class RemoteFetcher:
             addresses = await self._resolver(host)
         if not addresses or not all(_is_public(address) for address in addresses):
             raise _blocked(url)
-        return httpx.URL(url), addresses[0]
+        return httpx.URL(url), addresses
 
     @staticmethod
     def _pinned_request(url: httpx.URL, address: str) -> httpx.Request:
@@ -93,27 +99,38 @@ class RemoteFetcher:
             transport=self._transport, timeout=self._timeout, follow_redirects=False
         ) as client:
             for _ in range(MAX_REDIRECTS + 1):
-                parsed, address = await self._validated_address(url)
-                request = self._pinned_request(parsed, address)
-                response = await self._send(client, request, url)
-                if response.is_redirect and "location" in response.headers:
+                parsed, addresses = await self._validated_addresses(url)
+                response = await self._send(client, parsed, addresses, url)
+                if response.has_redirect_location:
                     url = urljoin(url, response.headers["location"])
                     await response.aclose()
                     continue
                 try:
-                    if response.status_code >= 400:
-                        raise UpstreamError(
-                            f"Remote server answered HTTP {response.status_code}",
-                            code="fetch_failed",
-                        )
-                    return await self._read_limited(response, max_bytes)
+                    return await self._body(response, max_bytes, url)
                 finally:
                     await response.aclose()
         raise UpstreamError("Too many redirects", code="fetch_failed")
 
-    @staticmethod
-    async def _send(client: httpx.AsyncClient, request: httpx.Request, url: str) -> httpx.Response:
+    async def _send(
+        self, client: httpx.AsyncClient, url: httpx.URL, addresses: list[str], raw_url: str
+    ) -> httpx.Response:
+        """Try each validated address in turn; only a failed connection moves to the next one."""
+        for address in addresses[:-1]:
+            try:
+                return await client.send(self._pinned_request(url, address), stream=True)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                continue
         try:
-            return await client.send(request, stream=True)
+            return await client.send(self._pinned_request(url, addresses[-1]), stream=True)
         except httpx.HTTPError as error:
-            raise UpstreamError(f"Could not fetch '{url}': {error}", code="fetch_failed") from error
+            raise _fetch_failed(raw_url, error) from error
+
+    async def _body(self, response: httpx.Response, max_bytes: int, url: str) -> bytes:
+        if response.status_code >= 400:
+            raise UpstreamError(
+                f"Remote server answered HTTP {response.status_code}", code="fetch_failed"
+            )
+        try:
+            return await self._read_limited(response, max_bytes)
+        except httpx.HTTPError as error:  # the body broke off (timeout, protocol error...)
+            raise _fetch_failed(url, error) from error

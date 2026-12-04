@@ -2,30 +2,37 @@
 
 import { Download, Tag, Trash2, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useAuthUi } from "@/features/auth"
 import { BulkDeleteDialog, BulkTagDialog, useExportSelection } from "@/features/bulk"
 import { useAuth } from "@/lib/api/hooks"
 import type { BookSummary } from "@/lib/api/schemas"
+import type { BookFilters } from "@/lib/filters/codec"
 import { spring } from "@/lib/motion"
 import type { SelectionApi } from "./selection"
 
 interface BulkBarProps {
   selection: SelectionApi
-  /** Loaded books, to resolve selected ids to objects. */
+  /** Loaded books: export reuses their details instead of fetching them again. */
   books: BookSummary[]
+  /** The collection's filters: every selected book is in this result. */
+  filters: BookFilters
+  /** Selects the whole filtered result (`pending` while its ids are fetched). */
+  selectAll: { run: () => void; pending: boolean }
 }
 
-/** Floating action bar while books are selected: export, tag, delete (owner only). The work lives in `features/bulk`. */
-export function BulkBar({ selection, books }: BulkBarProps) {
+/**
+ * Floating action bar while books are selected: export, tag, delete (owner only). The selection may include books the
+ * collection has not loaded ("select all" picks the whole filtered result); the work lives in `features/bulk`.
+ */
+export function BulkBar({ selection, books, filters, selectAll }: BulkBarProps) {
   const { authenticated } = useAuth()
   const { openLogin } = useAuthUi()
   const exportSelection = useExportSelection()
   const [tagging, setTagging] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const ids = [...selection.selected]
-  const chosen = books.filter((b) => selection.selected.has(b.id))
+  const ids = useMemo(() => [...selection.selected], [selection.selected])
   const gate = (action: () => void) => () => (authenticated ? action() : openLogin())
 
   return (
@@ -43,13 +50,13 @@ export function BulkBar({ selection, books }: BulkBarProps) {
           >
             <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 border border-rule-strong bg-popover px-3 py-2 shadow-float">
               <p className="numeric mr-1 px-1 text-sm font-medium" aria-live="polite">
-                {selection.count} selected
+                {selection.count.toLocaleString()} selected
               </p>
-              <Button size="sm" variant="ghost" onClick={selection.selectAll}>
-                Select all
+              <Button size="sm" variant="ghost" onClick={selectAll.run} disabled={selectAll.pending} aria-busy={selectAll.pending}>
+                {selectAll.pending ? "Selecting…" : "Select all"}
               </Button>
-              <Button size="sm" variant="outline" disabled={selection.count === 0} onClick={gate(() => exportSelection(chosen))}>
-                <Download aria-hidden="true" /> Export
+              <Button size="sm" variant="outline" disabled={selection.count === 0 || exportSelection.pending} aria-busy={exportSelection.pending} onClick={gate(() => exportSelection.run({ ids, loaded: books, filters }))}>
+                <Download aria-hidden="true" /> {exportSelection.pending ? "Preparing…" : "Export"}
               </Button>
               <Button size="sm" variant="outline" disabled={selection.count === 0} onClick={gate(() => setTagging(true))}>
                 <Tag aria-hidden="true" /> Tag
@@ -64,7 +71,7 @@ export function BulkBar({ selection, books }: BulkBarProps) {
           </motion.div>
         )}
       </AnimatePresence>
-      <BulkTagDialog open={tagging} onOpenChange={setTagging} books={chosen} onDone={selection.clear} />
+      <BulkTagDialog open={tagging} onOpenChange={setTagging} ids={ids} onDone={selection.clear} />
       <BulkDeleteDialog open={confirming} onOpenChange={setConfirming} ids={ids} onDone={selection.clear} />
     </>
   )

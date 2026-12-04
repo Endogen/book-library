@@ -5,12 +5,13 @@ from datetime import date
 
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import LateralFromClause
 
 from booklib.schemas.analytics import MAX_ROWS, AnalyticsQuery, BucketOverride
 from booklib.services.analytics import buckets, filters, temporal
 from booklib.services.analytics.buckets import LabelStyle
 from booklib.services.analytics.catalog import DIMENSIONS, MEASURES, Dimension, Measure
-from booklib.services.analytics.groupings import Bucketed, DimPlan
+from booklib.services.analytics.groupings import Bucketed, DimPlan, FanOut, Grouping
 from booklib.services.analytics.temporal import Window
 
 DEFAULT_GRAIN = "month"
@@ -22,14 +23,14 @@ class DimSpec:
 
     dimension: Dimension
     plan: DimPlan
-    lateral: object | None = None  # FROM item of a fan-out dimension
+    lateral: LateralFromClause | None = None  # FROM item of a fan-out dimension
 
     @property
     def key(self) -> str:
         return self.dimension.key
 
     @property
-    def grouping(self):
+    def grouping(self) -> Grouping:
         return self.dimension.grouping
 
 
@@ -80,8 +81,9 @@ async def _scheme(
     return await _auto_scheme(session, grouping, conditions)
 
 
-def _lateral(dimension: Dimension, index: int):
-    array = dimension.grouping.array()  # type: ignore[attr-defined]
+def _lateral(dimension: Dimension, index: int) -> LateralFromClause:
+    assert isinstance(dimension.grouping, FanOut)
+    array = dimension.grouping.array()
     name = f"fan{index}"
     return func.unnest(array).table_valued("value").render_derived(name=name).lateral(name)
 

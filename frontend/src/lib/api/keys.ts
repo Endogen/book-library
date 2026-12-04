@@ -24,6 +24,8 @@ export const qk = {
     insights: (limit: number) => ["analytics", "insights", limit] as const,
     health: ["analytics", "health"] as const,
     goals: ["analytics", "goals"] as const,
+    /** Prefixes of everything computed from the books (query results, drill-down, insights, health, goals), not the catalog: stale after any book change. */
+    fromBooks: [["analytics", "query"], ["analytics", "books"], ["analytics", "insights"], ["analytics", "health"], ["analytics", "goals"]] as const,
   },
   dashboards: {
     all: ["dashboards"] as const,

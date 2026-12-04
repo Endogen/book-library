@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 Color = tuple[int, int, int]
 Palette = tuple[Color, Color, Color, Color]  # background, accent, secondary, ink
+Font = ImageFont.FreeTypeFont | ImageFont.ImageFont  # ImageFont when no TrueType font is found
 
 WIDTH, HEIGHT, SCALE = 600, 900, 2  # drawn at 2x then downsampled for anti-aliasing
 
@@ -40,7 +41,7 @@ _SANS = [
 ]
 
 
-def _font(candidates: list[str], size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def _font(candidates: list[str], size: int) -> Font:
     for path in candidates:
         if Path(path).exists():
             return ImageFont.truetype(path, size)
@@ -56,9 +57,7 @@ def _contrast_ink(background: Color) -> Color:
     return (250, 246, 236) if _luminance(background) < 0.5 else (27, 22, 18)
 
 
-def _wrap(
-    draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, width: int
-) -> list[str]:
+def _wrap(draw: ImageDraw.ImageDraw, text: str, font: Font, width: int) -> list[str]:
     lines: list[str] = []
     current = ""
     for word in text.split():
@@ -71,7 +70,9 @@ def _wrap(
     return [*lines, current] if current else lines
 
 
-def _fit_title(draw: ImageDraw.ImageDraw, title: str, width: int, height: int):
+def _fit_title(
+    draw: ImageDraw.ImageDraw, title: str, width: int, height: int
+) -> tuple[Font, list[str], int]:
     size = 112 * SCALE
     while size > 30 * SCALE:
         font = _font(_SERIF, size)
@@ -84,7 +85,9 @@ def _fit_title(draw: ImageDraw.ImageDraw, title: str, width: int, height: int):
     return font, _wrap(draw, title.upper(), font, width), 30 * SCALE
 
 
-def _draw_title(draw: ImageDraw.ImageDraw, title: str, box: tuple[int, int, int, int], ink: Color):
+def _draw_title(
+    draw: ImageDraw.ImageDraw, title: str, box: tuple[int, int, int, int], ink: Color
+) -> int:
     left, top, right, bottom = box
     font, lines, size = _fit_title(draw, title, right - left, bottom - top)
     y = top
@@ -94,7 +97,7 @@ def _draw_title(draw: ImageDraw.ImageDraw, title: str, box: tuple[int, int, int,
     return y
 
 
-def _tracked_width(draw: ImageDraw.ImageDraw, text: str, font, tracking: int) -> float:
+def _tracked_width(draw: ImageDraw.ImageDraw, text: str, font: Font, tracking: int) -> float:
     return sum(draw.textlength(char, font=font) + tracking for char in text)
 
 
@@ -106,7 +109,7 @@ def _draw_author(draw: ImageDraw.ImageDraw, authors: list[str], x: int, y: int, 
     while size > 14 * SCALE and _tracked_width(draw, text, font, 3 * SCALE) > available:
         size -= SCALE
         font = _font(_SANS, size)
-    cursor = x
+    cursor: float = x
     for char in text:  # manual tracking for a letter-spaced look
         draw.text((cursor, y), char, font=font, fill=ink)
         cursor += draw.textlength(char, font=font) + 3 * SCALE

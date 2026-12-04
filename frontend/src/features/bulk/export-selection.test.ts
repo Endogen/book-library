@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   EXPORT_HANDOFF_KEY,
   MAX_EXPORT_IDS,
@@ -69,6 +69,25 @@ describe("hand-off from the collection", () => {
   it("ignores a corrupted stash instead of throwing", () => {
     window.sessionStorage.setItem(EXPORT_HANDOFF_KEY, "{not json")
     expect(readHandoff()).toEqual([])
+  })
+
+  it("round-trips thousands of books in a compact form", () => {
+    const many = Array.from({ length: MAX_EXPORT_IDS }, (_, i) => item(`id-${i}`, { authors: [], has_file: i === 7, cover_image_id: i === 8 ? "cover" : null }))
+    expect(stashHandoff(many)).toBe(true)
+    const raw = window.sessionStorage.getItem(EXPORT_HANDOFF_KEY) ?? ""
+    expect(raw).not.toContain("cover_image_id\":null")
+    const back = readHandoff()
+    expect(back).toHaveLength(MAX_EXPORT_IDS)
+    expect(back[7]).toEqual(item("id-7", { authors: [], has_file: true }))
+    expect(back[8].cover_image_id).toBe("cover")
+  })
+
+  it("says so when the storage refuses the stash", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    expect(stashHandoff([item("a")])).toBe(false)
+    setItem.mockRestore()
   })
 
   it("ignores entries with the wrong shape", () => {

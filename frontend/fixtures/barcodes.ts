@@ -1,5 +1,5 @@
 /**
- * Test-only barcode renderer: EAN-13 / EAN-8 modules -> RGBA frames -> PNG / Y4M bytes.
+ * Test-only barcode renderer: EAN-13 / EAN-8 modules -> RGBA frames -> PNG bytes.
  * Used by unit tests, Playwright setup (fake camera video) and developers, so "camera input" never
  * needs binary assets in git. Node only (zlib); the browser never imports it.
  */
@@ -198,25 +198,4 @@ export function decodeGreyPng(png: Buffer): RawFrame {
     }
   }
   return { data, width, height }
-}
-
-/* ------------------------------------------------------------------ Y4M */
-
-/**
- * YUV4MPEG2 (4:2:0) video for Chromium's `--use-file-for-fake-video-capture`.
- * All frames share one (even) size; `holdFrames` repeats each so the scanner has time to lock on.
- */
-export function y4mFromFrames(frames: RawFrame[], opts: { fps?: number; holdFrames?: number } = {}): Buffer {
-  const fps = opts.fps ?? 10
-  const hold = opts.holdFrames ?? 20
-  const { width, height } = frames[0]
-  const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${width} H${height} F${fps}:1 Ip A1:1 C420jpeg\n`, "ascii")]
-  for (const frame of frames) {
-    const luma = Buffer.alloc(width * height)
-    for (let i = 0; i < width * height; i++) luma[i] = frame.data[i * 4]
-    const chroma = Buffer.alloc((width / 2) * (height / 2), 128)
-    const body = Buffer.concat([Buffer.from("FRAME\n", "ascii"), luma, chroma, chroma])
-    for (let n = 0; n < hold; n++) parts.push(body)
-  }
-  return Buffer.concat(parts)
 }

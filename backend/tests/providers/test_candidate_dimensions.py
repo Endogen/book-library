@@ -96,6 +96,7 @@ def candidate(provider: str, dimensions: Dimensions | None) -> BookCandidate:
 def test_merge_takes_the_sizes_from_the_first_provider_that_has_any() -> None:
     sized = Dimensions(height_mm=200, width_mm=130, thickness_mm=30)
     merged = merge_candidates([candidate("a", None), candidate("b", sized)], "a")
+    assert merged is not None
     assert merged.dimensions == sized
     assert merged.field_sources["dimensions"] == "b"
 
@@ -104,6 +105,7 @@ def test_merge_keeps_one_providers_three_axes_together() -> None:
     height_only = Dimensions(height_mm=220)
     full = Dimensions(height_mm=198, width_mm=129, thickness_mm=30)
     merged = merge_candidates([candidate("dnb", height_only), candidate("isbndb", full)], "dnb")
+    assert merged is not None
     assert merged.dimensions == height_only  # never a mix of two editions' measurements
 
 

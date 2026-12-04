@@ -53,7 +53,7 @@ class ExportOptions:
     include_images: bool = True
 
     @property
-    def scope(self) -> str:
+    def scope(self) -> fmt.Scope:
         return "all" if self.ids is None else "selection"
 
 
@@ -146,6 +146,9 @@ async def _file_rows(
 
 
 def _unique_path(book_id: uuid.UUID, filename: str, sha256: str, taken: set[str]) -> str:
+    """Built from the sanitised name, so a stored name the reader would refuse (``..``, a
+    slash...) cannot make the whole archive unreadable."""
+    filename = file_service.safe_filename(filename)
     path = fmt.file_entry_path(book_id, filename)
     if path in taken:  # same name, different content: disambiguate by hash
         name = PurePosixPath(filename)

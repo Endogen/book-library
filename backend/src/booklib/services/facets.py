@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, true
+from sqlalchemy import Select, SQLColumnExpression, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.models import Book
@@ -23,14 +23,14 @@ async def _array_facet(session: AsyncSession, column: Any, limit: int) -> list[F
         .limit(limit)
     )
     return [
-        FacetCount(value=row.value, count=row.count) for row in await session.execute(statement)
+        FacetCount(value=value, count=count) for value, count in await session.execute(statement)
     ]
 
 
 async def _scalar_facet(
-    session: AsyncSession, column: ColumnElement, limit: int
+    session: AsyncSession, column: SQLColumnExpression[Any], limit: int
 ) -> list[FacetCount]:
-    statement = (
+    statement: Select[Any, int] = (
         select(column.label("value"), func.count().label("count"))
         .where(column.is_not(None))
         .group_by(column)
@@ -38,7 +38,7 @@ async def _scalar_facet(
         .limit(limit)
     )
     return [
-        FacetCount(value=row.value, count=row.count) for row in await session.execute(statement)
+        FacetCount(value=value, count=count) for value, count in await session.execute(statement)
     ]
 
 

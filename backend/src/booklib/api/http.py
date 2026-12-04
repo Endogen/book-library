@@ -1,20 +1,14 @@
-"""HTTP helpers shared by binary endpoints: conditional requests, uploads, disposition."""
+"""HTTP helpers shared by binary endpoints: conditional requests, ranges, uploads, disposition."""
 
-import asyncio
-from collections.abc import AsyncIterator
-from typing import IO
+import re
 from urllib.parse import quote
 
 from fastapi import UploadFile
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from booklib.errors import PayloadTooLarge
-from booklib.exporting.export import ExportOptions, download_name
-from booklib.providers.registry import ProviderRegistry
-from booklib.services import transfer
+from booklib.errors import PayloadTooLarge, RangeNotSatisfiable
 
-_CHUNK = 1024 * 1024
+CHUNK = 1024 * 1024
+_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 def etag_matches(if_none_match: str | None, etag: str) -> bool:
@@ -29,7 +23,7 @@ async def read_upload(file: UploadFile, max_bytes: int) -> bytes:
     """Read an upload fully, refusing anything above ``max_bytes`` (BOOKLIB_MAX_UPLOAD_MB)."""
     chunks: list[bytes] = []
     total = 0
-    while chunk := await file.read(_CHUNK):
+    while chunk := await file.read(CHUNK):
         total += len(chunk)
         if total > max_bytes:
             raise PayloadTooLarge(
@@ -46,27 +40,34 @@ def content_disposition(filename: str, *, attachment: bool) -> str:
     return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
 
 
-async def _stream_and_close(source: IO[bytes]) -> AsyncIterator[bytes]:
-    try:
-        while chunk := await asyncio.to_thread(source.read, _CHUNK):
-            yield chunk
-    finally:
-        source.close()
+def parse_range(header: str | None, size: int) -> tuple[int, int] | None:
+    """RFC 9110 single ``Range: bytes=...``: inclusive ``(start, end)``, or None to serve the
+    whole representation.
+
+    Multiple ranges and malformed headers are ignored (full response, as the RFC allows);
+    a syntactically valid but unsatisfiable range raises ``RangeNotSatisfiable``.
+    """
+    match = _RANGE.match(header.strip()) if header else None
+    if match is None:
+        return None
+    first, last = match.groups()
+    if not first and not last:
+        return None
+    if not first:  # suffix: last N bytes
+        suffix = int(last)
+        if suffix == 0 or size == 0:
+            raise _unsatisfiable(size)
+        return max(0, size - suffix), size - 1
+    start = int(first)
+    end = min(int(last), size - 1) if last else size - 1
+    if start >= size or end < start:
+        raise _unsatisfiable(size)
+    return start, end
 
 
-async def archive_response(
-    factory: async_sessionmaker[AsyncSession], registry: ProviderRegistry, options: ExportOptions
-) -> StreamingResponse:
-    """The ``.codex`` archive of ``options`` as a download (shared by the owner's export routes
-    and the signed MCP link)."""
-    source = await transfer.export_archive(factory, registry, options)
-    size = source.seek(0, 2)
-    source.seek(0)
-    headers = {
-        "Content-Disposition": content_disposition(download_name(), attachment=True),
-        "Content-Length": str(size),
-        "Cache-Control": "no-store",
-    }
-    return StreamingResponse(
-        _stream_and_close(source), media_type="application/zip", headers=headers
+def _unsatisfiable(size: int) -> RangeNotSatisfiable:
+    return RangeNotSatisfiable(
+        "Requested range not satisfiable",
+        details={"size": size},
+        headers={"Content-Range": f"bytes */{size}"},
     )

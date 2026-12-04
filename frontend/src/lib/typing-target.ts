@@ -7,3 +7,14 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   if (target.closest(OWNS_KEYS)) return true
   return target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type)
 }
+
+/** Controls that move with the arrow keys themselves: every input (radios, ranges, checkboxes) and ARIA sliders. */
+const OWNS_ARROWS = "input, [role=slider]"
+
+/**
+ * True when the target handles arrow keys (and Space) on its own, so page-level arrow navigation must leave them
+ * alone: anything you type into, plus every input and slider.
+ */
+export function ownsArrowKeys(target: EventTarget | null): boolean {
+  return isTypingTarget(target) || (target instanceof Element && target.closest(OWNS_ARROWS) !== null)
+}

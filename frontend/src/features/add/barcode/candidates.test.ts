@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { bookCandidateSchema, type BookCandidate } from "@/lib/api/schemas/lookup"
 import {
-  availableFields,
   choiceReducer,
   comparisonKey,
   differingFields,
@@ -41,7 +40,6 @@ describe("field options", () => {
   })
   it("finds the fields where providers disagree", () => {
     expect(differingFields(ENTRIES)).toEqual(["publisher", "published_date", "page_count", "summary", "cover_url"])
-    expect(availableFields(ENTRIES)).toContain("language")
   })
 })
 

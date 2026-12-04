@@ -5,7 +5,8 @@ export type CoverState =
   | { kind: "none" }
   | { kind: "existing"; imageId: string }
   | { kind: "remote"; url: string; provider?: string }
-  | { kind: "file"; blob: Blob; previewUrl: string; name: string }
+  /** `borrowed`: the preview URL belongs to the caller (who revokes it), so `releaseCover` leaves it alone. */
+  | { kind: "file"; blob: Blob; previewUrl: string; name: string; borrowed?: boolean }
 
 export const NO_COVER: CoverState = { kind: "none" }
 
@@ -13,7 +14,9 @@ export const existingCover = (imageId: string | null | undefined): CoverState =>
 
 export const remoteCover = (url: string, provider?: string): CoverState => ({ kind: "remote", url, provider })
 
-export function fileCover(blob: Blob, name = "cover.jpg"): CoverState {
+/** A file cover. Pass `previewUrl` when the caller already holds an object URL for `blob` (and owns its lifetime). */
+export function fileCover(blob: Blob, name = "cover.jpg", previewUrl?: string): CoverState {
+  if (previewUrl) return { kind: "file", blob, previewUrl, name, borrowed: true }
   return { kind: "file", blob, previewUrl: URL.createObjectURL(blob), name }
 }
 
@@ -32,7 +35,7 @@ export function coverPreview(cover: CoverState, width = 480): string | null {
 
 /** Frees the object URL of a replaced file cover. */
 export function releaseCover(cover: CoverState): void {
-  if (cover.kind === "file") URL.revokeObjectURL(cover.previewUrl)
+  if (cover.kind === "file" && !cover.borrowed) URL.revokeObjectURL(cover.previewUrl)
 }
 
 export function sameCover(a: CoverState, b: CoverState): boolean {

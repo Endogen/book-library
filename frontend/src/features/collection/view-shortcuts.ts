@@ -15,12 +15,15 @@ export function viewForKey(e: KeyLike): ViewMode | null {
   return VIEWS.find((v) => VIEW_KEYS[v] === e.key) ?? null
 }
 
+/** Any modal surface: base-ui alert dialogs (the bulk-delete confirm) use role="alertdialog", not "dialog". */
+export const OPEN_DIALOG = "[role=dialog], [role=alertdialog]"
+
 /** Keys 1, 2 and 3 pick list, shelf and library, unless typing or a dialog is open. Call once, from the page. */
 export function useViewShortcuts(setView: (view: ViewMode) => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const view = viewForKey(e)
-      if (!view || e.defaultPrevented || e.repeat || isTypingTarget(e.target) || document.querySelector("[role=dialog]")) return
+      if (!view || e.defaultPrevented || e.repeat || isTypingTarget(e.target) || document.querySelector(OPEN_DIALOG)) return
       setView(view)
     }
     window.addEventListener("keydown", onKeyDown)

@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense } from "@/components/suspense"
 import { DEMO } from "@/demo/config"
 import { dashboardParams } from "@/demo/dataset"
 import { DashboardPage } from "@/features/analytics"

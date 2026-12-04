@@ -49,10 +49,10 @@ def _buckets(dimension: Dimension) -> dict[str, object] | None:
     grouping = dimension.grouping
     if not isinstance(grouping, Bucketed):
         return None
-    fixed = grouping.step is not None
+    step = grouping.step
     return {
-        "mode": "fixed" if fixed else "auto",
-        "step": float(grouping.step) if fixed else None,
+        "mode": "auto" if step is None else "fixed",
+        "step": None if step is None else float(step),
         "overridable": True,
         "override": "bucket_overrides: {<key>: {size: n} | {edges: [..]}}",
     }

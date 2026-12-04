@@ -6,7 +6,7 @@
   one provider's failure never affects the others;
 * ``provider=<key>`` queries exactly that provider.
 
-Active = enabled and configured (``services.providers.enabled_providers``). Secrets stay inside
+Active = enabled and configured (``services.providers.usable``). Secrets stay inside
 this module's calls to the providers and never reach a result.
 """
 
@@ -26,7 +26,12 @@ from booklib.schemas.candidate import BookCandidate
 from booklib.schemas.lookup import BarcodeLookup, ProviderResult, TextGroup, TextLookup
 from booklib.services import books, isbn, match_score
 from booklib.services.candidate_merge import merge_candidates
-from booklib.services.providers import ProviderState, default_provider_key, load_states
+from booklib.services.providers import (
+    ProviderState,
+    default_provider_key,
+    load_states,
+    usable,
+)
 
 logger = logging.getLogger("booklib.lookup")
 
@@ -98,8 +103,7 @@ async def select_states(
     states = await load_states(session, registry)
     if provider not in (None, ALL):
         return [_require_usable(states, provider, capability)], False
-    active = [s for s in states if s.active and capability in s.provider.capabilities]
-    return sorted(active, key=lambda s: not s.is_default), provider == ALL
+    return sorted(usable(states, capability), key=lambda s: not s.is_default), provider == ALL
 
 
 def _require_usable(

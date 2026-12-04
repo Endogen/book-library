@@ -4,17 +4,19 @@
 authenticate, the MCP tools / resources / prompts, every REST route, the analytics query language
 and the error format. REST and MCP sections are generated from the live application, so the file
 cannot drift from the code. It contains no data and is public.
+
+The MCP tool list is handed in by ``create_app`` (``install(app, tools)``) as plain
+``(name, summary)`` pairs, so the REST layer never imports the MCP package.
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import PlainTextResponse
 
 from booklib.api import openapi_overlay
-from booklib.mcp.registry import TOOLS
-from booklib.mcp.server import load_tools
 
 router = APIRouter()
 MAX_LINE = 120
@@ -92,13 +94,9 @@ def _clip(text: str) -> str:
     return text if len(text) <= MAX_LINE else text[: MAX_LINE - 3].rstrip() + "..."
 
 
-def tool_lines() -> list[str]:
-    """One line per MCP tool: its name and the first line of its description."""
-    load_tools()
-    return [
-        f"- `{spec.name}`: {_clip((spec.description or spec.title).strip().splitlines()[0])}"
-        for spec in TOOLS.values()
-    ]
+def tool_lines(tools: Iterable[tuple[str, str]]) -> list[str]:
+    """One line per MCP tool: its name and its one-line summary."""
+    return [f"- `{name}`: {_clip(summary)}" for name, summary in tools]
 
 
 def rest_lines(spec: dict[str, Any]) -> list[str]:
@@ -113,13 +111,13 @@ def rest_lines(spec: dict[str, Any]) -> list[str]:
     return [line for tag in tags for line in (f"### {tag}", *groups[tag])]
 
 
-def build_llms_txt(spec: dict[str, Any], base_url: str) -> str:
+def build_llms_txt(spec: dict[str, Any], base_url: str, tools: Iterable[tuple[str, str]]) -> str:
     sections = [
         INTRO,
         f"Base URL: {base_url}\nInteractive REST docs: {base_url}/api/docs\n"
         f"OpenAPI schema: {base_url}/api/openapi.json\nMCP guide: docs/MCP.md in the repository\n",
         AUTH.replace("{base}", base_url),
-        "## MCP tools\n\n" + "\n".join(tool_lines()) + "\n",
+        "## MCP tools\n\n" + "\n".join(tool_lines(tools)) + "\n",
         RESOURCES,
         QUERY_LANGUAGE,
         "## REST API (all under /api/v1)\n\n" + "\n".join(rest_lines(spec)) + "\n",
@@ -137,15 +135,19 @@ def build_llms_txt(spec: dict[str, Any], base_url: str) -> str:
 async def llms_txt(request: Request) -> PlainTextResponse:
     spec = request.app.openapi()
     base = (request.app.state.settings.public_url or str(request.base_url)).rstrip("/")
-    return PlainTextResponse(build_llms_txt(spec, base), media_type="text/plain; charset=utf-8")
+    text = build_llms_txt(spec, base, request.app.state.llms_tools)
+    return PlainTextResponse(text, media_type="text/plain; charset=utf-8")
 
 
-def install(app: FastAPI) -> None:
-    """Document the schema (overlay) and serve ``/llms.txt``."""
+def install(app: FastAPI, tools: Iterable[tuple[str, str]]) -> None:
+    """Document the schema (overlay) and serve ``/llms.txt``; ``tools`` is one
+    ``(name, one-line summary)`` pair per MCP tool."""
     generated = app.openapi
 
     def documented() -> dict[str, Any]:
         return openapi_overlay.apply(generated())
 
+    # FastAPI's documented way to customise the schema is replacing the method.
     app.openapi = documented  # type: ignore[method-assign]
+    app.state.llms_tools = tuple(tools)
     app.include_router(router)

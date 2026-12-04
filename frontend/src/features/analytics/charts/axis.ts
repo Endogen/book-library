@@ -3,14 +3,7 @@ import { scaleLinear } from "d3-scale"
 import type { Cat, SeriesData } from "../model/chart-data"
 import { formatDimensionLabel } from "../model/format"
 
-/** Rough text width for layout (Geist at `size` px). Charts only need an estimate for margins and label thinning. */
-export const textWidth = (text: string, size = 11): number => text.length * size * 0.56
-
-/** Truncates `text` to fit `maxPx`, adding an ellipsis. */
-export function fitText(text: string, maxPx: number, size = 11): string {
-  const max = Math.max(1, Math.floor(maxPx / (size * 0.56)))
-  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`
-}
+export { fitText, textWidth } from "@/lib/chart-text"
 
 /** Nice linear scale from 0 to the maximum of `values` (with headroom), plus its tick values. */
 export function linearScale(values: (number | null)[], range: [number, number], opts: { includeZero?: boolean; ticks?: number; integer?: boolean } = {}) {

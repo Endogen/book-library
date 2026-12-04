@@ -127,7 +127,7 @@ def page_count(value: Any) -> int | None:
         match = re.search(r"\d+", value)
         value = match[0] if match else None
     try:
-        count = int(value)  # type: ignore[arg-type]
+        count = int(value)
     except (TypeError, ValueError):
         return None
     return count if 0 < count < 100000 else None
@@ -179,7 +179,7 @@ _BINDING_WORDS = {  # checked in order: 'audio' before 'ebook' before print form
     Binding.hardcover: "hardcover hardback gebunden pappband leinen cloth gb. pp. lw.",
     Binding.paperback: (
         "paperback taschenbuch softcover kartoniert broschur broschiert mass-market "
-        "trade-paper kt. br."
+        "trade-paper kt. kart. br."
     ),
 }
 

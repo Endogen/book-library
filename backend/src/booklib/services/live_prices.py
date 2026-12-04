@@ -28,7 +28,7 @@ from booklib.schemas.lookup import LiveBlock, LiveRefresh, ProviderAnswer, Provi
 from booklib.services import books
 from booklib.services import price_history as prices
 from booklib.services.lookup import attempt_all
-from booklib.services.providers import ProviderState, load_states
+from booklib.services.providers import ProviderState, load_states, usable
 
 logger = logging.getLogger("booklib.prices")
 
@@ -69,8 +69,7 @@ class RefreshSummary:
 
 
 async def price_states(session: AsyncSession, registry: ProviderRegistry) -> list[ProviderState]:
-    states = await load_states(session, registry)
-    return [s for s in states if s.active and Capability.price in s.provider.capabilities]
+    return usable(await load_states(session, registry), Capability.price)
 
 
 def _is_usable(quote: PriceQuote) -> bool:
@@ -84,7 +83,7 @@ async def collect_quotes(states: list[ProviderState], code: str, timeout_s: floa
     collected = Collected()
     ranked: list[tuple[int, PriceQuote]] = []
     for index, outcome in enumerate(await attempt_all(states, call, timeout_s)):
-        if not outcome.ok:
+        if outcome.error is not None:
             collected.failed.append(ProviderFailure(provider=outcome.provider, error=outcome.error))
         elif outcome.value is not None and _is_usable(outcome.value):
             ranked.append((index, outcome.value))

@@ -103,12 +103,13 @@ Housekeeping: deleting a book or replacing its cover leaves the old image in the
 
 ```powershell
 cd backend;  uv run pytest          # about a thousand tests, several minutes, real embedded Postgres
+cd backend;  uv run ruff check; uv run ruff format --check; uv run mypy   # lint, format, types
 cd frontend; npm run typecheck; npm run lint; npm test; npm run test:e2e
 ```
 
 **API contract**: `docs/openapi.json` is the backend's OpenAPI document and `frontend/src/lib/api/generated/` the zod schemas generated from it. After changing a backend model run `cd frontend; npm run api:generate` (exports the document through `scripts/export_openapi.py`, then regenerates) and commit both; `npm run api:check` (Node only) fails when the generated code does not match `docs/openapi.json`, and `schemas/drift.test.ts` fails when a hand-kept schema in `src/lib/api/schemas` no longer matches a backend model.
 
-**CI** (`.github/workflows/ci.yml`, on pushes to `main` and pull requests): `ruff check`, `ruff format --check` and `pytest` for the backend; `tsc --noEmit`, `eslint` and `vitest` for the frontend; the live-contract tests (`npm test -- live-contract`), which round-trip every endpoint family through the frontend's zod schemas against a real backend started by `scripts/ci_backend.py` (embedded Postgres, demo library, stub price providers, no network); and the Playwright smoke suite on desktop. To run the live-contract tests yourself: start `cd backend && uv run python ../scripts/ci_backend.py --port 8300 --pgdata <empty dir>`, then `cd frontend && BOOKLIB_LIVE_URL=http://127.0.0.1:8300 BOOKLIB_LIVE_STUBBED=1 npm test -- live-contract`.
+**CI** (`.github/workflows/ci.yml`, on pushes to `main` and pull requests): `ruff check`, `ruff format --check`, `mypy` and `pytest` for the backend; `tsc --noEmit`, `eslint` and `vitest` for the frontend; the live-contract tests (`npm test -- live-contract`), which round-trip every endpoint family through the frontend's zod schemas against a real backend started by `scripts/ci_backend.py` (embedded Postgres, demo library, stub price providers, no network); and the Playwright smoke suite on desktop. To run the live-contract tests yourself: start `cd backend && uv run python ../scripts/ci_backend.py --port 8300 --pgdata <empty dir>`, then `cd frontend && BOOKLIB_LIVE_URL=http://127.0.0.1:8300 BOOKLIB_LIVE_STUBBED=1 npm test -- live-contract`.
 
 ## Docs
 

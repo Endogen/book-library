@@ -1,7 +1,9 @@
 """Query result cache keyed by (query, data version); any write invalidates it automatically.
 
 The data version is cheap to read and changes whenever a book, a digital file or a price point
-is added, changed or removed: ``(max(updated_at), count(books), count(files), count(prices))``.
+is added, changed or removed: ``(max(updated_at), count(books), count(files), newest file,
+count(prices))``. Adding or deleting a file does not touch its book, so "delete one, add another"
+is caught by the newest file's ``created_at``.
 """
 
 import hashlib
@@ -20,9 +22,10 @@ MAX_ENTRIES = 256
 
 
 async def data_version(session: AsyncSession) -> tuple[str, ...]:
-    files = select(func.count()).select_from(BookFile).scalar_subquery()
+    files = select(func.count(BookFile.id)).scalar_subquery()
+    newest_file = select(func.max(BookFile.created_at)).scalar_subquery()
     prices = select(func.count()).select_from(PriceHistory).scalar_subquery()
-    statement = select(func.max(Book.updated_at), func.count(Book.id), files, prices)
+    statement = select(func.max(Book.updated_at), func.count(Book.id), files, newest_file, prices)
     return tuple(str(part) for part in (await session.execute(statement)).one())
 
 
@@ -49,14 +52,16 @@ class ResultCache:
 
     async def run(self, session: AsyncSession, query: AnalyticsQuery) -> QueryResult:
         today = date.today()
-        self._sync_version(await data_version(session))
+        version = await data_version(session)
+        self._sync_version(version)
         key = cache_key(query, today)
         hit = self._entries.get(key)
         if hit is not None:
             self._entries.move_to_end(key)
             return hit.model_copy(update={"meta": hit.meta.model_copy(update={"cached": True})})
         result = await engine.run_query(session, query, today=today)
-        self._remember(key, result)
+        if self._version == version:  # a newer request may have seen a write in the meantime
+            self._remember(key, result)
         return result
 
 

@@ -1,5 +1,8 @@
 """POST /providers/{key}/test: connectivity check with a known ISBN, never leaking secrets."""
 
+from collections.abc import Coroutine
+from typing import Any
+
 import httpx
 
 from tests.providers.support import ISBN, FakeWeb
@@ -8,7 +11,7 @@ from tests.providers.test_openlibrary import OL, mock_crime_and_punishment
 SECRET = "super-secret-isbndb-key"
 
 
-def check(http: httpx.AsyncClient, key: str):
+def check(http: httpx.AsyncClient, key: str) -> Coroutine[Any, Any, httpx.Response]:
     return http.post(f"/api/v1/providers/{key}/test")
 
 

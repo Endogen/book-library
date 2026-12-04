@@ -54,7 +54,7 @@ export function errorFromBody(status: number, body: unknown): ApiError {
   }
   const validation = fastApiValidationSchema.safeParse(body)
   if (validation.success) {
-    const message = validation.data.detail.map((d) => `${d.loc?.slice(1).join(".") ?? "body"}: ${d.msg}`).join("; ")
+    const message = validation.data.detail.map((d) => `${d.loc?.slice(1).join(".") || "body"}: ${d.msg}`).join("; ")
     return new ApiError(status, "validation_error", message, { detail: validation.data.detail })
   }
   return new ApiError(status, `http_${status}`, `Request failed with status ${status}`)

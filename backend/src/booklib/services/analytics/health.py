@@ -58,8 +58,8 @@ def _missing(
     phrase: str,
     severity: HealthSeverity,
     weight: int,
-    *rules,
-):
+    *rules: FilterRule,
+) -> MissingCheck:
     return MissingCheck(key, label, description, phrase, severity, weight, tuple(rules))
 
 
@@ -434,9 +434,6 @@ async def _author_check(session: AsyncSession) -> HealthCheck:
     if variants:
         check.filter = FilterGroup(children=[_rule("author", "in", variants[:MAX_LIST_VALUES])])
     return check
-
-
-Weights = dict[str, int]
 
 
 def _is_private(check: MissingCheck) -> bool:

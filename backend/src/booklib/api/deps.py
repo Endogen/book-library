@@ -11,6 +11,7 @@ from booklib.errors import ForbiddenError, UnauthorizedError
 from booklib.providers.registry import ProviderRegistry
 from booklib.services import auth as auth_service
 from booklib.services.auth import AuthState, Principal
+from booklib.services.export_links import SpentLinks
 from booklib.services.remote_fetch import RemoteFetcher
 from booklib.services.viewer import OWNER, VISITOR, Viewer
 
@@ -41,12 +42,17 @@ def get_registry(request: Request) -> ProviderRegistry:
     return request.app.state.provider_registry
 
 
+def get_spent_export_links(request: Request) -> SpentLinks:
+    return request.app.state.spent_export_links
+
+
 ProviderRegistryDep = Annotated[ProviderRegistry, Depends(get_registry)]
 RemoteFetcherDep = Annotated[RemoteFetcher, Depends(get_remote_fetcher)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 AuthStateDep = Annotated[AuthState, Depends(get_auth_state)]
+SpentExportLinksDep = Annotated[SpentLinks, Depends(get_spent_export_links)]
 
 
 async def optional_principal(

@@ -1,7 +1,9 @@
 """The auth matrix: no token, bad token, revoked token, read vs write, open mode."""
 
 import uuid
+from typing import Any
 
+import httpx2
 from fastapi import FastAPI
 
 from booklib.services import tokens
@@ -9,7 +11,7 @@ from tests.mcp.conftest import AppFactory, new_token
 from tests.mcp.support import call, connect, expect_error, payload, rpc
 
 
-def _message(response) -> str:
+def _message(response: httpx2.Response) -> str:
     return response.json()["error"]["message"]
 
 
@@ -80,12 +82,13 @@ async def test_open_mode_still_demands_a_token_for_writes_and_quota(
     make_app: AppFactory,
 ) -> None:
     async with make_app(mcp_require_token=False) as app, connect(app) as client:
-        for name, args in [
+        calls: list[tuple[str, dict[str, Any]]] = [
             ("add_book", {"title": "Nope"}),
             ("delete_book", {"book_id": str(uuid.uuid4()), "confirm": True}),
             ("lookup_barcode", {"barcode": "9780140449136"}),
             ("export_collection", {}),
-        ]:
+        ]
+        for name, args in calls:
             error = await expect_error(call(client, name, **args))
             assert error.error.code == -32001, name
             assert "API token" in error.error.message, name

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { categorical, categoricalPalette, diverging, divergingFor, normalise, sequential, sequentialFor } from "./chart-tokens"
+import { categorical, diverging, normalise, sequential, sequentialFor } from "./chart-tokens"
 
 describe("chart tokens", () => {
   it("cycles the 8 categorical colours, including negative indexes", () => {
@@ -7,7 +7,6 @@ describe("chart tokens", () => {
     expect(categorical(7)).toBe("var(--chart-8)")
     expect(categorical(8)).toBe("var(--chart-1)")
     expect(categorical(-1)).toBe("var(--chart-8)")
-    expect(new Set(categoricalPalette(8)).size).toBe(8)
   })
 
   it("maps 0..1 onto the 7 sequential steps and clamps", () => {
@@ -24,11 +23,9 @@ describe("chart tokens", () => {
     expect(sequentialFor(10, 0, 10)).toBe("var(--seq-7)")
   })
 
-  it("diverges symmetrically around the midpoint", () => {
+  it("maps 0..1 onto the 7 diverging steps with 0.5 as neutral", () => {
     expect(diverging(0.5)).toBe("var(--div-4)")
-    expect(divergingFor(0, 10)).toBe("var(--div-4)")
-    expect(divergingFor(-10, 10)).toBe("var(--div-1)")
-    expect(divergingFor(10, 10)).toBe("var(--div-7)")
-    expect(divergingFor(5, 0)).toBe("var(--div-4)")
+    expect(diverging(0)).toBe("var(--div-1)")
+    expect(diverging(1)).toBe("var(--div-7)")
   })
 })

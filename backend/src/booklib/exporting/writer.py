@@ -2,6 +2,7 @@
 
 import hashlib
 import zipfile
+from types import TracebackType
 from typing import IO, Self
 
 from booklib.exporting.format import EntryInfo
@@ -31,7 +32,12 @@ class EntryStream:
         self._digest.update(data)
         self._size += len(data)
 
-    def __exit__(self, exc_type, exc, traceback) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         assert self._handle is not None
         self._handle.close()
         if exc_type is None:

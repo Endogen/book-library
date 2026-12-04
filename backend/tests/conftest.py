@@ -6,13 +6,19 @@ import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pgserver
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from booklib.config import Settings, to_asyncpg_url
 from booklib.main import create_app
@@ -46,21 +52,21 @@ def pg_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 
 @pytest.fixture(scope="session")
-async def engine(pg_url: str) -> AsyncIterator:
+async def engine(pg_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(pg_url)
     yield engine
     await engine.dispose()
 
 
 @pytest.fixture(autouse=True)
-async def _truncate(engine) -> None:
+async def _truncate(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         for table in TABLES:  # DELETE is much faster than TRUNCATE on these tiny tables
             await conn.execute(text(f"DELETE FROM {table}"))
 
 
-def make_settings(pg_url: str, **overrides: object) -> Settings:
-    values: dict[str, object] = {
+def make_settings(pg_url: str, **overrides: Any) -> Settings:
+    values: dict[str, Any] = {
         "database_url": pg_url,
         "admin_password": ADMIN_PASSWORD,
         "secret_key": "test-secret-key-not-for-production",
@@ -73,14 +79,14 @@ def make_settings(pg_url: str, **overrides: object) -> Settings:
 
 
 @asynccontextmanager
-async def running_app(pg_url: str, **overrides: object) -> AsyncIterator[FastAPI]:
+async def running_app(pg_url: str, **overrides: Any) -> AsyncIterator[FastAPI]:
     app = create_app(make_settings(pg_url, **overrides))
     async with app.router.lifespan_context(app):
         yield app
 
 
 @asynccontextmanager
-async def running_client(pg_url: str, **overrides: object) -> AsyncIterator[httpx.AsyncClient]:
+async def running_client(pg_url: str, **overrides: Any) -> AsyncIterator[httpx.AsyncClient]:
     async with running_app(pg_url, **overrides) as app, client_for(app) as http:
         yield http
 

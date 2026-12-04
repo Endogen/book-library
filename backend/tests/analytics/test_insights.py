@@ -7,6 +7,9 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck
+from booklib.services.analytics import insights
+from booklib.services.viewer import VISITOR
 from tests.analytics.support import set_dates, small_library
 from tests.helpers import create_book
 
@@ -131,3 +134,30 @@ async def test_spend_and_value_insights(auth: httpx.AsyncClient, session: AsyncS
         "You spent 100 EUR in the last 90 days, 150% more than in the 90 days before."
     )
     assert await drilled(auth, found["spend.trend"]) == ["B1", "B2", "B3", "B4", "Splurge"]
+
+
+async def test_a_visitor_still_gets_two_health_insights_when_a_private_gap_ranks_high(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def gap(key: str, count: int, field: str) -> HealthCheck:
+        rule = FilterRule(field=field, op="is_null")
+        return HealthCheck(
+            key=key, label=key, description=key, count=count, severity="info",
+            filter=FilterGroup(children=[rule]),
+        )  # fmt: skip
+
+    facts = insights.Facts(
+        total=9,
+        health=[gap("missing_price", 9, "price"), gap("missing_pages", 5, "pages"),
+                gap("missing_category", 3, "category")],
+    )  # fmt: skip
+
+    async def gather(session: AsyncSession, today: date) -> insights.Facts:
+        return facts
+
+    monkeypatch.setattr(insights, "gather", gather)
+    feed = await insights.generate(AsyncSession(), VISITOR)  # gather is faked: no queries
+    assert [i.id for i in feed.items if i.kind == "health"] == [
+        "health.missing_pages",
+        "health.missing_category",
+    ]

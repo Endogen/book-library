@@ -5,13 +5,17 @@ from decimal import Decimal
 
 import pytest
 
-from booklib.schemas.analytics import DateWindow
+from booklib.models.enums import Rarity
+from booklib.schemas.analytics import AnalyticsQuery, DateWindow, SortSpec
 from booklib.schemas.book_filters import BookFilters
-from booklib.services.analytics import temporal
+from booklib.services.analytics import results, temporal
 from booklib.services.analytics.buckets import BucketScheme, nice_step
+from booklib.services.analytics.catalog import DIMENSIONS, MEASURES
 from booklib.services.analytics.filters import from_book_filters
+from booklib.services.analytics.groupings import DimPlan
+from booklib.services.analytics.plan import DimSpec, Plan
 from booklib.services.analytics.temporal import Window
-from tests.analytics.support import D
+from tests.analytics.support import D, rule_tuples
 
 
 @pytest.mark.parametrize(
@@ -127,6 +131,26 @@ def test_step_scheme_bounds_and_labels() -> None:
     assert rating.label(9) == "4.5"
     price = BucketScheme(step=Decimal("2.5"), style="range")
     assert price.label(2) == f"5{D}7.5"
+    fractional = BucketScheme(step=Decimal("2.5"), style="inclusive")  # no "- 1" for these
+    assert [fractional.label(i) for i in range(2)] == [f"0{D}2.5", f"2.5{D}5"]
+
+
+def test_a_tiny_bucket_size_gets_no_domain_instead_of_millions_of_buckets() -> None:
+    pages = DIMENSIONS["pages"].grouping
+    tiny = DimPlan(scheme=BucketScheme(step=Decimal("0.001"), style="inclusive"))
+    assert pages.domain([100_000, 5_000_000], tiny) is None
+    assert pages.domain([1, 3], tiny) == [1, 2, 3]
+
+
+def test_gap_filled_booleans_keep_the_sql_order() -> None:
+    query = AnalyticsQuery(
+        measures=["books"], dimensions=["signed", "added_weekday"], sort=[SortSpec(by="signed")]
+    )
+    dims = [DimSpec(DIMENSIONS[key], DimPlan()) for key in query.dimensions]
+    plan = Plan(query=query, measures=[MEASURES["books"]], dims=dims, window=None,
+                conditions=[], limit=1000)  # fmt: skip
+    filled = results.gap_fill(plan, [((False, 1), (3,)), ((True, 1), (1,))])  # SQL: false first
+    assert [dims for dims, _ in filled[:7]] == [(False, day) for day in range(1, 8)]
 
 
 def test_edge_scheme_open_ends() -> None:
@@ -140,14 +164,14 @@ def test_book_filters_become_an_equivalent_rule_list() -> None:
     group = from_book_filters(
         BookFilters(
             author=["A", "B"],
-            rarity=["rare"],
+            rarity=[Rarity.rare],
             has_file=False,
             pages_min=10,
             price_max=Decimal("9.5"),
             q="dune",
         )
     )
-    rules = [(c.field, c.op, c.value) for c in group.children]  # type: ignore[union-attr]
+    rules = rule_tuples(group)
     assert rules == [
         ("author", "eq", "A"),
         ("author", "eq", "B"),

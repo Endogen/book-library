@@ -11,6 +11,7 @@ from booklib.mcp.ratelimit import RateLimiter
 from booklib.mcp.reading import reading_dates
 from booklib.mcp.reply import ActionableError, compact, reply
 from booklib.models.enums import ReadStatus
+from tests.mcp.support import text_block
 
 TODAY = date(2026, 12, 2)
 EARLIER = date(2026, 1, 5)
@@ -61,7 +62,13 @@ def test_rate_limiter_zero_means_unlimited() -> None:
         (ReadStatus.unread, None, None, EARLIER, (None, None)),
     ],
 )
-def test_reading_dates_per_status(status, started, finished, current, expected) -> None:
+def test_reading_dates_per_status(
+    status: ReadStatus,
+    started: date | None,
+    finished: date | None,
+    current: date | None,
+    expected: tuple[date | None, date | None],
+) -> None:
     result = reading_dates(
         status, today=TODAY, current_started=current, started=started, finished=finished
     )
@@ -87,8 +94,8 @@ def test_compact_drops_none_recursively_but_keeps_false_zero_and_empty_strings_o
 def test_reply_has_a_summary_line_and_compact_json_text() -> None:
     result = reply("Two books", count=2, skipped=None)
     assert result.structured_content == {"summary": "Two books", "count": 2}
-    assert result.content[0].text == 'Two books\n{"count":2}'
-    assert reply("Just text").content[0].text == "Just text"
+    assert text_block(result.content[0]) == 'Two books\n{"count":2}'
+    assert text_block(reply("Just text").content[0]) == "Just text"
 
 
 def test_actionable_error_lists_valid_values_and_next_step() -> None:

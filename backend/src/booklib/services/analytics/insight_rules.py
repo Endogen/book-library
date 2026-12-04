@@ -74,7 +74,7 @@ def make(
     kind: str,
     title: str,
     text: str,
-    priority: int,
+    priority: float,
     *,
     value: float | int | str | None = None,
     severity: InsightSeverity = "info",
@@ -148,7 +148,9 @@ def value_growth(
 # ---------------------------------------------------------------------------- acquisition
 
 
-def _peak(counts: Sequence[tuple[str, int]], minimum_total: int, factor: float, floor: int):
+def _peak(
+    counts: Sequence[tuple[str, int]], minimum_total: int, factor: float, floor: int
+) -> tuple[str, int, int] | None:
     total = sum(count for _, count in counts)
     if total < minimum_total or not counts:
         return None

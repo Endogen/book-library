@@ -90,11 +90,12 @@ async def login(
         raise ConflictError(
             "No admin password configured yet; call /auth/setup", code="setup_required"
         )
+    # Counted before verifying (no await in between), so parallel guesses share the budget.
+    state.throttle.reserve(ip)
     # Hashing and the failure delay take long; do not pin a pooled connection while they run
     # (the session reconnects by itself for the success path below).
     await session.close()
     if not await auth_service.verify_password(state.hasher, password_hash, body.password):
-        state.throttle.record_failure(ip)
         await asyncio.sleep(settings.login_fail_delay_s)
         raise UnauthorizedError("Invalid password", code="invalid_credentials")
     state.throttle.reset(ip)
@@ -158,12 +159,11 @@ async def change_password(
     # Same throttle as login: an API token (or a stolen session) must not be able to
     # guess the admin password here without limit.
     ip = client_ip(request, settings)
-    state.throttle.check(ip)
+    state.throttle.reserve(ip)  # counted up front, like login
     current = await auth_service.get_password_hash(session)
     if current is None or not await auth_service.verify_password(
         state.hasher, current, body.current_password
     ):
-        state.throttle.record_failure(ip)
         raise ForbiddenError("Current password is incorrect", code="invalid_current_password")
     state.throttle.reset(ip)
     new_hash = await auth_service.set_password(session, state.hasher, body.new_password)

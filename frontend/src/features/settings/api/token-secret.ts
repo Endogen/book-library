@@ -2,12 +2,6 @@
 
 const MAX_NAME = 80
 
-/** `cdx_2k1J…jMOg`: enough to recognise, not enough to use. */
-export function maskToken(token: string): string {
-  if (token.length < 16) return "••••••••"
-  return `${token.slice(0, 8)}…${token.slice(-4)}`
-}
-
 export type NameCheck = { ok: true; name: string } | { ok: false; error: string }
 
 export function validateTokenName(raw: string): NameCheck {

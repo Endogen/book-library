@@ -1,6 +1,7 @@
 "use client"
 
 import { scaleSqrt } from "d3-scale"
+import { ValueGrid } from "@/components/codex/ChartAxes"
 import { categorical } from "@/lib/chart-tokens"
 import type { ScatterPoint } from "../model/chart-data"
 import { fitText, linearScale, textWidth } from "./axis"
@@ -71,14 +72,7 @@ function Plot(props: Inner) {
   const names = labelled(placed, size.width < 520 ? 6 : 14, size.width)
   return (
     <svg width={size.width} height={size.height} role="img" aria-label={props.label} className="block">
-      {yTicks.ticks.map((t) => (
-        <g key={`y${t}`}>
-          <line x1={left} x2={left + innerW} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" />
-          <text x={left - 6} y={y(t)} textAnchor="end" dominantBaseline="central" className="fill-muted-foreground text-[11px]" style={{ fontVariantNumeric: "tabular-nums" }}>
-            {ys.fmt(t, true)}
-          </text>
-        </g>
-      ))}
+      <ValueGrid ticks={yTicks.ticks} y={y} left={left} width={innerW} format={(t) => ys.fmt(t, true)} />
       {xTicks.ticks.map((t) => (
         <g key={`x${t}`}>
           <line x1={x(t)} x2={x(t)} y1={top} y2={top + innerH} stroke="var(--chart-grid)" />

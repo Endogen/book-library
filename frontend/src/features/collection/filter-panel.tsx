@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useDebouncedCallback } from "@/hooks/use-debounced-callback"
 import { useAuth, useFacets } from "@/lib/api/hooks"
 import { BINDINGS, CONDITIONS, RARITIES, READ_STATUSES } from "@/lib/api/schemas/common"
 import { humanize, type BookFilters, type FlagField, type MultiField } from "@/lib/filters/codec"
@@ -141,15 +142,66 @@ function RatingMin({ value, onChange }: { value: number | undefined; onChange: (
   )
 }
 
+/** How long a number box waits after the last keystroke before it writes the URL. */
+export const NUMBER_COMMIT_DELAY_MS = 400
+
+const parseNumber = (v: string) => (v === "" ? undefined : Number(v))
+const formatNumber = (v: number | undefined) => (v === undefined ? "" : String(v))
+
+/**
+ * A number box backed by the URL. Writing the URL is a transition that re-renders the server page, so the box keeps
+ * its own text (a value straight from the URL would be stale for a moment and React would snap keystrokes back),
+ * writes the URL debounced (and at once on blur), and only takes the URL's value while you are not typing in it.
+ */
+function UrlNumberInput({ label, placeholder, value, onCommit }: { label: string; placeholder: string; value: number | undefined; onCommit: (v?: number) => void }) {
+  const [text, setText] = useState(() => formatNumber(value))
+  const [focused, setFocused] = useState(false)
+  const [seen, setSeen] = useState(value)
+  const [dirty, setDirty] = useState(false)
+  if (seen !== value) {
+    setSeen(value)
+    if (!focused) setText(formatNumber(value))
+  }
+  // Reads this render's text and dirty flag, so a timer that fires after a blur already committed does nothing.
+  const flush = () => {
+    if (!dirty) return
+    setDirty(false)
+    onCommit(parseNumber(text))
+  }
+  const debouncedFlush = useDebouncedCallback(flush, NUMBER_COMMIT_DELAY_MS)
+  const onChange = (raw: string) => {
+    setText(raw)
+    setDirty(true)
+    debouncedFlush()
+  }
+  const onBlur = () => {
+    setFocused(false)
+    flush()
+  }
+  return (
+    <Input
+      type="number"
+      inputMode="numeric"
+      min={0}
+      aria-label={label}
+      placeholder={placeholder}
+      value={text}
+      onFocus={() => setFocused(true)}
+      onBlur={onBlur}
+      onChange={(e) => onChange(e.target.value)}
+      className="numeric h-8"
+    />
+  )
+}
+
 function NumberRange({ title, min, max, onMin, onMax }: { title: string; min?: number; max?: number; onMin: (v?: number) => void; onMax: (v?: number) => void }) {
-  const parse = (v: string) => (v === "" ? undefined : Number(v))
   return (
     <fieldset className="border-b border-border py-4 last:border-b-0">
       <legend className="eyebrow mb-3">{title}</legend>
       <div className="flex items-center gap-2">
-        <Input type="number" inputMode="numeric" min={0} aria-label={`${title} from`} placeholder="From" value={min ?? ""} onChange={(e) => onMin(parse(e.target.value))} className="numeric h-8" />
+        <UrlNumberInput label={`${title} from`} placeholder="From" value={min} onCommit={onMin} />
         <span aria-hidden="true" className="text-muted-foreground">–</span>
-        <Input type="number" inputMode="numeric" min={0} aria-label={`${title} to`} placeholder="To" value={max ?? ""} onChange={(e) => onMax(parse(e.target.value))} className="numeric h-8" />
+        <UrlNumberInput label={`${title} to`} placeholder="To" value={max} onCommit={onMax} />
       </div>
     </fieldset>
   )

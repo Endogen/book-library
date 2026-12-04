@@ -83,9 +83,7 @@ async def import_candidate(
 ) -> Book:
     data = _book_data(candidate, extra)
     await _reject_duplicate(session, data.barcode)
-    wants_cover = candidate.cover_url and "cover_image_id" not in data.model_fields_set
-    if wants_cover:
-        data.cover_image_id = await _download_cover(
-            session, fetcher, candidate.cover_url, max_cover_bytes
-        )
+    cover_url = candidate.cover_url
+    if cover_url and "cover_image_id" not in data.model_fields_set:
+        data.cover_image_id = await _download_cover(session, fetcher, cover_url, max_cover_bytes)
     return await books.create_book(session, data)

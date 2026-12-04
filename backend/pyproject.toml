@@ -20,11 +20,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "mypy>=2.4.1",
     "pgserver>=0.1.4",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [project.scripts]
@@ -44,9 +45,32 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 filterwarnings = ["error::RuntimeWarning"]
 
-[tool.coverage.run]
-source = ["booklib"]
-concurrency = ["greenlet", "thread"]
+# Strict-ish rather than `strict = true`: everything strict checks except warn_return_any and
+# disallow_any_generics, which only flag the deliberate `Any` of JSON payloads (~170 notes, no
+# bugs). No module needs ignore_missing_imports: every dependency ships types (jsonschema via
+# types-jsonschema); add one per module, never globally.
+[tool.mypy]
+python_version = "3.12"
+files = ["src", "tests"]
+mypy_path = ["src", "../scripts"]  # tests import the repo scripts (seed_demo, export_openapi)
+plugins = ["pydantic.mypy"]
+disallow_untyped_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_subclassing_any = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+extra_checks = true
+warn_unreachable = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
 
 [tool.ruff]
 line-length = 100

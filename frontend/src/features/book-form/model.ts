@@ -93,7 +93,14 @@ export const SECTION_OF: Record<keyof BookFormValues, "general" | "collector" | 
 
 const optional = <T extends z.ZodType>(schema: T) => z.union([z.literal(""), schema])
 
-const isoDate = z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)), "Use a real date, like 2024-03-18")
+/** A real calendar day: Date.parse rolls 2024-02-30 over to March 1st, so the parsed day must print back the same. */
+export function isCalendarDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const time = Date.parse(`${v}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === v
+}
+
+const isoDate = z.string().refine(isCalendarDate, "Use a real date, like 2024-03-18")
 const numberText = (min: number, max: number, label: string, integer = false) =>
   z.string().refine((v) => {
     const n = Number(v.replace(",", "."))

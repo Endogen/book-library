@@ -39,8 +39,6 @@ export const authStateSchema = z.object({
 })
 export type AuthState = z.infer<typeof authStateSchema>
 
-export const healthSchema = z.object({ status: z.string(), db: z.string().optional() })
-
 const lineIssueSchema = z.object({ line: z.number().int().nullable().default(null), message: z.string() })
 export type LineIssue = z.infer<typeof lineIssueSchema>
 

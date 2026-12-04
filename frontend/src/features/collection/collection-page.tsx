@@ -16,6 +16,7 @@ import { BulkBar } from "./bulk-bar"
 import { CollectionToolbar } from "./collection-toolbar"
 import { FilterPanel } from "./filter-panel"
 import { ResultAnnouncer } from "./result-announcer"
+import { useSelectAllMatching } from "./select-all"
 import { useFilterSidebar } from "./use-filter-sidebar"
 import { SelectionProvider, useSelection, useSelectionStore } from "./selection"
 import { useCollectionFilters, usePreviewParam } from "./use-collection-url"
@@ -123,6 +124,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
 
   const query = useBooks(filters, { initialPage: sameFilters(filters, initialFilters) ? initialPage : undefined })
   const { books } = query
+  const selectAll = useSelectAllMatching(filters, query.total)
   const ids = useMemo(() => books.map((b) => b.id), [books])
   useEffect(() => store.setOrder(ids), [store, ids])
 
@@ -174,7 +176,7 @@ function CollectionBody({ initialFilters, initialPage, defaultView }: Collection
           )}
         </section>
       </WithSidebar>
-      <BulkBar selection={selection} books={books} />
+      <BulkBar selection={selection} books={books} filters={filters} selectAll={selectAll} />
       {preview.id && (
         <PreviewModal onClose={preview.close} label="Book preview">
           <BookPreview bookId={preview.id} />

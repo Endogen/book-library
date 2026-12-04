@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { isApiError } from "@/lib/api/errors"
-import { qk } from "@/lib/api/keys"
+import { forgetDeletedBooks } from "@/lib/api/hooks"
 import { booksApi } from "@/lib/api/resources"
 import type { Book } from "@/lib/api/schemas/book"
 
@@ -28,8 +28,7 @@ export function DangerZone({ book }: DangerZoneProps) {
     setError(null)
     try {
       await booksApi.remove(book.id)
-      qc.removeQueries({ queryKey: qk.books.detail(book.id) })
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
+      await forgetDeletedBooks(qc, [book.id])
       toast.success(`Deleted "${book.title}"`)
       router.push("/")
     } catch (e) {

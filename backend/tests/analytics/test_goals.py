@@ -55,6 +55,11 @@ def test_budget_is_on_pace_when_not_overspent(done: float, status: str) -> None:
     assert progress.on_track is (status in ("ahead", "on_track"))
 
 
+def test_the_last_day_of_the_year_is_not_over_yet() -> None:
+    progress = goals.project_progress(49, 50, date(2026, 12, 31), 2026)
+    assert progress.status == "on_track"
+
+
 def test_finished_and_upcoming_years() -> None:
     assert goals.project_progress(10, 12, MID_2025, 2024).status == "missed"
     assert goals.project_progress(12, 12, MID_2025, 2024).status == "done"
@@ -125,7 +130,7 @@ async def test_progress_is_measured_from_the_library(
 ) -> None:
     year = 2021  # a finished year: only "done"/"missed" statuses, deterministic
     read = {"read_status": "read"}
-    rows = [
+    rows: list[tuple[str, dict[str, Any]]] = [
         ("R1", {**read, "read_date": date(2021, 2, 1), "buy_date": date(2021, 1, 5)}),
         ("R2", {**read, "read_date": date(2021, 12, 31), "buy_date": date(2021, 3, 1)}),
         ("R3", {**read, "read_date": date(2020, 12, 31), "buy_date": date(2020, 6, 1)}),

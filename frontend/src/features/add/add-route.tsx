@@ -1,4 +1,5 @@
-import { Suspense, type ReactNode } from "react"
+import type { ReactNode } from "react"
+import { Suspense } from "@/components/suspense"
 import { PageShell } from "@/components/codex/PageShell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { OwnerOnly } from "./owner-only"

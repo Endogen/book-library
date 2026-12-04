@@ -29,6 +29,15 @@ def load_tools() -> None:
     from booklib.mcp.tools import analytics, books, lookup, organise, transfer  # noqa: F401
 
 
+def tool_summaries() -> list[tuple[str, str]]:
+    """``(name, first line of the description)`` per tool: the list ``/llms.txt`` shows."""
+    load_tools()
+    return [
+        (spec.name, (spec.description or spec.title).strip().splitlines()[0])
+        for spec in TOOLS.values()
+    ]
+
+
 def build_server(rt: McpRuntime) -> MCPServer:
     """A server whose tools reach the application through ``rt`` (HTTP mount and stdio)."""
     load_tools()

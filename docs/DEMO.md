@@ -10,6 +10,10 @@ its password.
 - 36 books (the 12 hand-written fixture books plus generated ones, with generated covers), the three views, filters,
   search, the analytics dashboards, the reader (sample EPUB/PDF/TXT/MD), the add wizard (the fixture providers answer
   for the codes in `fixtures/lookup.ts`), settings.
+- **Settings › Data and Security** work too (`fixtures/transfer.ts`): Export builds a real `.codex` file of the demo
+  library in the browser (books, sample digital copies, settings; no covers, since the generated ones are SVG), Import
+  reads a `.codex` or CSV (dry run preview, then the new books appear; they take ids from the pool below), the CSV
+  template downloads, and Change password checks the current one (the new password lasts for that tab).
 - **Browsing** needs no account, but a visitor sees no private details (prices paid, notes, loans, shelf, digital copies), exactly like on a real site. To see those and to edit, sign in as the owner with the demo password, which the banner shows
   (`DEMO_PASSWORD` in `frontend/src/demo/config.ts`; it protects nothing, change it to any word).
 - Changes stay **in that tab**: they survive reloads and page navigations, a new tab starts fresh, **Start over** in the

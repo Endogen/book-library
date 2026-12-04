@@ -60,13 +60,13 @@ async def get_image(
 ) -> Response:
     """Serve an image with immutable caching + ETag; ``?w=`` returns a cached thumbnail."""
     meta = await images.get_image_meta(session, image_id)
-    resized = width is not None and width < meta.width
-    etag = f'"{meta.sha256}-w{width}"' if resized else f'"{meta.sha256}"'
+    thumb = width if width is not None and width < meta.width else None
+    etag = f'"{meta.sha256}-w{thumb}"' if thumb is not None else f'"{meta.sha256}"'
     headers = {"ETag": etag, "Cache-Control": IMMUTABLE}
     if etag_matches(if_none_match, etag):
         return Response(status_code=304, headers=headers)
-    if resized:
-        data, mime = await _thumbnail(request.app.state.thumbnail_cache, session, meta, width)
+    if thumb is not None:
+        data, mime = await _thumbnail(request.app.state.thumbnail_cache, session, meta, thumb)
     else:
         data, mime = await images.get_image_bytes(session, image_id), meta.mime
     return Response(data, media_type=mime, headers=headers)

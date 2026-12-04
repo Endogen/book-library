@@ -8,16 +8,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from booklib import __version__
+from booklib.api import agent_docs
 from booklib.api.errors import register_error_handlers
 from booklib.api.router import api_router
 from booklib.config import Settings
 from booklib.db import make_engine, make_session_factory
-from booklib.mcp.export_links import SpentLinks
 from booklib.mcp.mount import mount_mcp
+from booklib.mcp.server import tool_summaries
 from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
 from booklib.providers.registry import ProviderRegistry
 from booklib.services.bootstrap import bootstrap
+from booklib.services.export_links import SpentLinks
 from booklib.services.image_cleanup_task import image_cleanup_task
 from booklib.services.live_prices import price_refresh_task
 from booklib.services.remote_fetch import RemoteFetcher
@@ -70,6 +72,7 @@ def create_app(
     register_error_handlers(app)
     app.include_router(api_router, prefix="/api/v1")
     mount_mcp(app)  # the MCP server at /mcp (docs/MCP.md)
+    agent_docs.install(app, tool_summaries())  # documented OpenAPI + GET /llms.txt
     return app
 
 

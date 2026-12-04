@@ -13,8 +13,15 @@ from booklib.schemas.book import (
     BookPage,
     BookUpdate,
 )
-from booklib.schemas.book_filters import BookListQuery
-from booklib.services import books, files, images
+from booklib.schemas.book_filters import BookListQuery, BookSortQuery
+from booklib.schemas.bulk import (
+    BookIds,
+    BulkDeleteRequest,
+    BulkDeleteResult,
+    BulkTagRequest,
+    BulkTagResult,
+)
+from booklib.services import book_bulk, books, files, images
 from booklib.services.viewer import OWNER
 
 router = APIRouter(prefix="/books", tags=["books"])
@@ -42,6 +49,38 @@ async def list_books(
 async def create_book(body: BookCreate, session: SessionDep) -> BookOut:
     book = await books.create_book(session, body)
     return await books.book_detail(session, book, OWNER)
+
+
+@router.get("/ids", response_model=BookIds)
+async def list_book_ids(
+    session: SessionDep, query: Annotated[BookSortQuery, Query()], viewer: ViewerDep
+) -> BookIds:
+    """Every id matching the same filters as `GET /books` (no paging), in the same order.
+
+    For "select all" over a whole filtered result; visitors get the same `403 owner_only`
+    as on `GET /books` for `has_file`, `price_min`, `price_max` and `sort=price`."""
+    ids = await books.matching_ids(session, query, viewer)
+    return BookIds(ids=ids, total=len(ids))
+
+
+@router.post("/bulk/tags", response_model=BulkTagResult, dependencies=[AuthDep])
+async def bulk_edit_tags(body: BulkTagRequest, session: SessionDep) -> BulkTagResult:
+    """Add and/or remove tags on many books in one transaction (case-insensitive; a book keeps
+    its own spelling). Unknown ids are listed in `missing`; the others still change."""
+    result = await book_bulk.edit_tags(session, body.ids, body.add, body.remove)
+    return BulkTagResult(
+        changed=result.changed,
+        unchanged=len(result.outcomes) - result.changed,
+        missing=result.missing,
+    )
+
+
+@router.post("/bulk/delete", response_model=BulkDeleteResult, dependencies=[AuthDep])
+async def bulk_delete(body: BulkDeleteRequest, session: SessionDep) -> BulkDeleteResult:
+    """Delete many books with their files and price history in one transaction. Unknown ids
+    are listed in `missing`, so repeating a request is safe."""
+    result = await book_bulk.delete_books(session, body.ids)
+    return BulkDeleteResult(deleted=len(result.deleted), missing=result.missing)
 
 
 @router.get("/by-barcode/{barcode}", response_model=BookOut)

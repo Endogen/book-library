@@ -2,9 +2,10 @@
 
 import uuid
 
+import httpx
 from fastapi import FastAPI
 
-from booklib.mcp.tools.organise import drop_tags, merge_tags
+from booklib.services.book_bulk import drop_tags, merge_tags
 from tests.helpers import create_book, ean13
 from tests.mcp.support import call, connect, payload
 
@@ -84,7 +85,9 @@ async def test_facets_list_values_with_counts_most_used_first(
     assert "authors" not in facets
 
 
-async def test_find_duplicates_reports_all_three_kinds(app: FastAPI, token: str, auth) -> None:
+async def test_find_duplicates_reports_all_three_kinds(
+    app: FastAPI, token: str, auth: httpx.AsyncClient
+) -> None:
     shared = {"isbn10": "0140449132"}  # two barcodes claiming one ISBN-10: usually a typo
     first = ean13("978014044913")
     await create_book(auth, title="The Hobbit", authors=["J.R.R. Tolkien"], barcode=first, **shared)

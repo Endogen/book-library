@@ -7,6 +7,8 @@ import type { Book, BookSummary } from "../src/lib/api/schemas"
 import { decodeDataUrl } from "./covers.ts"
 import { createLookupRoutes, lookupProviders, validateBookInput } from "./lookup.ts"
 import { createAnalyticsRoutes } from "./analytics/routes.ts"
+import { createTransferRoutes } from "./transfer.ts"
+import { createBulkRoutes } from "./bulk-routes.ts"
 import { FIXTURE_BOOKS, toApiBook, type FixtureBook } from "./books.ts"
 
 export interface Session {
@@ -146,7 +148,7 @@ const SORTERS: Record<string, (b: Book) => string | number> = {
   rarity: (b) => (b.rarity ? RARITY_RANK[b.rarity] : -1),
 }
 
-function sortBooks(books: Book[], sort: string): Book[] {
+function sortBooks<T extends Book>(books: T[], sort: string): T[] {
   const desc = sort.startsWith("-")
   const key = SORTERS[sort.replace(/^-/, "")] ?? SORTERS.title
   const dir = desc ? -1 : 1
@@ -169,7 +171,7 @@ function initialSettings(start: MockApiOptions["settings"]) {
 }
 
 export function createMockApi(options: MockApiOptions = {}) {
-  const password = options.password ?? "codex"
+  let password = options.password ?? "codex"
   let setupRequired = options.setupRequired ?? false
   let books: FixtureBook[] = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
   const providers = lookupProviders()
@@ -189,10 +191,16 @@ export function createMockApi(options: MockApiOptions = {}) {
   const find = (id: string) => books.find((b) => b.id === id)
   const notFound = () => fail(404, "book_not_found", "No such book in your collection.")
 
-  const listBooks = (req: MockRequest): MockResponse => {
+  /** What `GET /books` (and `GET /books/ids`) match for this request, in order, or the visitor refusal. */
+  const matchBooks = (req: MockRequest): FixtureBook[] | MockResponse => {
     if (!req.session.authed && asksForOwnerOnly(req.search)) return fail(403, "owner_only", "Log in to filter or sort by what you paid or by digital copies.")
     const preds = predicates(req.search)
-    const matched = sortBooks(books.filter((b) => preds.every((p) => p(b))), req.search.get("sort") ?? "-added")
+    return sortBooks(books.filter((b) => preds.every((p) => p(b))), req.search.get("sort") ?? "-added")
+  }
+
+  const listBooks = (req: MockRequest): MockResponse => {
+    const matched = matchBooks(req)
+    if (!Array.isArray(matched)) return matched
     const limit = Math.min(200, Number(req.search.get("limit") ?? 60))
     const offset = Number(req.search.get("offset") ?? 0)
     return json({ items: matched.slice(offset, offset + limit).map((b) => (req.session.authed ? summarize(b) : redact(summarize(b)))), total: matched.length, limit, offset })
@@ -307,6 +315,27 @@ export function createMockApi(options: MockApiOptions = {}) {
   }
 
   const analytics = createAnalyticsRoutes({ books: () => books, summarize, redact, json, fail, newDashboardId: () => newId("dashboard") })
+  const transfer = createTransferRoutes({
+    json,
+    fail,
+    needAuth,
+    books: () => books,
+    addBooks: (added) => (books = [...added, ...books]),
+    newBookId: () => newId("book"),
+    fileBytes: (file) => {
+      const sample = SAMPLE_FILE[file.kind]
+      try {
+        return sample ? sampleBytes(sample.name) : null
+      } catch {
+        return null
+      }
+    },
+    settings: () => settings,
+    putSettings: (patch) => (settings = mergeSettings(settings, patch)),
+    providers: () => providers,
+    checkPassword: (given) => given === password,
+    setPassword: (next) => (password = next),
+  })
 
   type Route = [method: string, pattern: RegExp, handler: (req: MockRequest, ...groups: string[]) => MockResponse]
   const lookup = createLookupRoutes({
@@ -327,8 +356,11 @@ export function createMockApi(options: MockApiOptions = {}) {
     },
   })
 
+  const bulk = createBulkRoutes({ json, fail, needAuth, matching: matchBooks, books: () => books, setBooks: (next) => (books = next) })
+
   const routes: Route[] = [
     ...(lookup.routes as Route[]),
+    ...(bulk.routes as Route[]), // before `/books/:id`, which would swallow `/books/ids`
     ["GET", /^\/health$/, () => json({ status: "ok", db: "ok" })],
     ["GET", /^\/auth\/me$/, (r) => json({ authenticated: r.session.authed, setup_required: setupRequired })],
     ["POST", /^\/auth\/login$/, login],
@@ -362,6 +394,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ["POST", /^\/tokens$/, (r) => needAuth(r) ?? ((tokens = [...tokens, { id: `t${tokens.length + 1}`, name: String((r.body as { name?: string })?.name ?? "token"), created_at: new Date().toISOString(), last_used_at: null }]), json({ ...tokens[tokens.length - 1], token: "cdx_mock_plaintext_shown_once" }, 201))],
     ["DELETE", /^\/tokens\/([^/]+)$/, (r, id) => needAuth(r) ?? ((tokens = tokens.filter((t) => t.id !== id)), { status: 204 })],
     ...(analytics.routes as Route[]),
+    ...(transfer.routes as Route[]),
   ]
 
 

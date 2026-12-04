@@ -78,7 +78,8 @@ def _list_fields(cells: Cells, out: Converted) -> None:
 def _price_fields(cells: Cells, out: Converted) -> None:
     texts = cells.get("buy_price", [])
     out.take("buy_price", _first_parsed(texts, _PARSED["buy_price"]))
-    currency = fields.clean((cells.get("buy_currency") or [None])[0])
+    currencies = cells.get("buy_currency")
+    currency = fields.clean(currencies[0] if currencies else None)
     code = fields.currency_of(currency) or (fields.currency_of(texts[0]) if texts else None)
     if code and "buy_price" in out.values:
         out.values["buy_currency"] = code

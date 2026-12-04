@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next"
-import { Suspense, type ReactNode } from "react"
-import { HydrationMark } from "@/components/hydration-mark"
+import type { ReactNode } from "react"
+import { Suspense } from "@/components/suspense"
 import { BottomNav } from "@/components/shell/bottom-nav"
 import { Brand } from "@/components/shell/brand"
 import { TopBar } from "@/components/shell/top-bar"
@@ -55,7 +55,6 @@ export default function RootLayout({ children, modal }: { children: ReactNode; m
               viewSwitcher={<ViewSwitcher className="hidden xl:inline-flex" />}
               compactViewSwitcher={<ViewSwitcher className="w-full justify-between [&>button]:flex-1" />}
             />
-            <HydrationMark part="topbar" />
           </Suspense>
           <main id="main" tabIndex={-1} className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0">
             {children}
@@ -63,7 +62,6 @@ export default function RootLayout({ children, modal }: { children: ReactNode; m
           {modal}
           <Suspense>
             <BottomNav />
-            <HydrationMark part="bottomnav" />
           </Suspense>
         </Providers>
       </body>

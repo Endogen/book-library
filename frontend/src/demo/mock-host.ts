@@ -1,4 +1,5 @@
 import { createMockApi, type MockApi } from "../../fixtures/mock-api"
+import { readUpload } from "../../fixtures/transfer"
 import { withBase, BASE_PATH } from "@/lib/base-path"
 import { DEMO_PASSWORD } from "./config"
 import { demoBooks, NEW_BOOK_SLOTS, NEW_DASHBOARD_SLOTS, newBookIds, newDashboardIds } from "./dataset"
@@ -11,6 +12,9 @@ interface RelayedRequest {
   pathname: string
   search: string
   body: string
+  contentType?: string
+  /** Raw bytes of a multipart upload (imports), null otherwise. */
+  upload?: ArrayBuffer | null
 }
 
 interface RelayedResponse {
@@ -81,7 +85,7 @@ export async function startMockHost(): Promise<void> {
   const answer = async (request: RelayedRequest): Promise<RelayedResponse> => {
     let body: unknown = null
     try {
-      body = request.body ? JSON.parse(request.body) : null
+      body = request.upload ? await readUpload(request.contentType, request.upload) : request.body ? JSON.parse(request.body) : null
     } catch {
       body = null
     }

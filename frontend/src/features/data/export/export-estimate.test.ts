@@ -5,7 +5,8 @@ import {
   AVG_RECORD_BYTES,
   LAST_EXPORT_KEY,
   estimateExportBytes,
-  readLastExport,
+  parseLastExport,
+  readLastExportRaw,
   recordLastExport,
   type LastExport,
 } from "./export-estimate"
@@ -44,6 +45,7 @@ describe("estimateExportBytes", () => {
 
 describe("last export memory", () => {
   beforeEach(() => window.localStorage.clear())
+  const readLastExport = () => parseLastExport(readLastExportRaw())
 
   it("round-trips", () => {
     const entry: LastExport = { at: "2026-12-02T09:00:00Z", bytes: 123, books: 4, includeFiles: true, includeImages: false, scope: "selection" }

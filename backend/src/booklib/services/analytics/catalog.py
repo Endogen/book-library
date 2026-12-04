@@ -31,7 +31,7 @@ from booklib.models.enums import Binding, Condition, Rarity, ReadStatus
 from booklib.schemas.analytics import DimensionType, Polarity
 from booklib.services import book_filters, book_search
 from booklib.services.analytics import groupings as g
-from booklib.services.analytics.groupings import Grouping, Source
+from booklib.services.analytics.groupings import Expr, Grouping, Source
 
 READ = ReadStatus.read
 
@@ -65,22 +65,22 @@ class Measure:
     owner_only: bool = False  # built from the owner's private data: visitors get 403
 
 
-def _books(*conditions: ColumnElement) -> ColumnElement:
+def _books(*conditions: Expr) -> ColumnElement:
     count = func.count(distinct(Book.id))
     return count.filter(and_(*conditions)) if conditions else count
 
 
-def _sum(column: ColumnElement, *conditions: ColumnElement) -> ColumnElement:
+def _sum(column: Expr, *conditions: Expr) -> ColumnElement:
     total = func.sum(column)
     return func.coalesce(total.filter(and_(*conditions)) if conditions else total, 0)
 
 
-def _avg(column: ColumnElement, *conditions: ColumnElement) -> ColumnElement:
+def _avg(column: Expr, *conditions: Expr) -> ColumnElement:
     mean = func.avg(column)
     return mean.filter(and_(*conditions)) if conditions else mean
 
 
-def _share(part: ColumnElement, whole: ColumnElement) -> ColumnElement:
+def _share(part: Expr, whole: Expr) -> ColumnElement:
     return cast(100, Numeric) * part / func.nullif(whole, 0)
 
 
@@ -98,7 +98,7 @@ def _authors_distinct() -> ColumnElement:
     )
 
 
-def _distinct(column: ColumnElement) -> ColumnElement:
+def _distinct(column: Expr) -> ColumnElement:
     return func.count(distinct(g.clean_text(column)))
 
 
@@ -379,11 +379,11 @@ class Dimension(Field):
         return self.type == "temporal"
 
 
-def _text_col(column: ColumnElement) -> Source:
+def _text_col(column: Expr) -> Source:
     return lambda: g.clean_text(column)
 
 
-def _text(key: str, label: str, description: str, column: ColumnElement, **extra: Any) -> Dimension:
+def _text(key: str, label: str, description: str, column: Expr, **extra: Any) -> Dimension:
     return Dimension(
         key=key,
         label=label,
@@ -396,7 +396,7 @@ def _text(key: str, label: str, description: str, column: ColumnElement, **extra
     )
 
 
-def _multi(key: str, label: str, description: str, column: ColumnElement) -> Dimension:
+def _multi(key: str, label: str, description: str, column: Expr) -> Dimension:
     return Dimension(
         key=key,
         label=label,
@@ -408,7 +408,7 @@ def _multi(key: str, label: str, description: str, column: ColumnElement) -> Dim
     )
 
 
-def _enum(key: str, label: str, description: str, column: ColumnElement, enum: Any) -> Dimension:
+def _enum(key: str, label: str, description: str, column: Expr, enum: Any) -> Dimension:
     values = tuple(member.value for member in enum)
     return Dimension(
         key=key,
@@ -435,7 +435,7 @@ def _flag(key: str, label: str, description: str, expression: Source, **extra: A
     )
 
 
-def _bucketed(key: str, label: str, description: str, column: ColumnElement, **options: Any):
+def _bucketed(key: str, label: str, description: str, column: Expr, **options: Any) -> Dimension:
     kind = "integer" if options.pop("whole", False) else "number"
     owner_only = options.pop("owner_only", False)
     return Dimension(

@@ -1,22 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
-import { CONFIRM_PHRASE, TYPED_CONFIRM_ABOVE, applyTagEdit, deletePolicy, mapLimit, parseTagInput, raceAbort, summariseOutcome } from "./bulk-ops"
+import { CONFIRM_PHRASE, MAX_BULK_IDS, TYPED_CONFIRM_ABOVE, chunk, deletePolicy, describeDeleteTotals, describeTagTotals, inBulkParts, mapLimit, parseTagInput, raceAbort, sumTagReplies } from "./bulk-ops"
 
 describe("parseTagInput", () => {
   it("splits on commas, trims, drops blanks and duplicates (case-insensitive, first spelling wins)", () => {
     expect(parseTagInput(" signed, to-lend ,, Signed,gift ")).toEqual(["signed", "to-lend", "gift"])
-  })
-})
-
-describe("applyTagEdit", () => {
-  it("adds without duplicating and keeps existing order", () => {
-    expect(applyTagEdit(["a", "b"], { add: ["b", "c"] })).toEqual(["a", "b", "c"])
-  })
-  it("removes case-insensitively", () => {
-    expect(applyTagEdit(["Gift", "keep"], { remove: ["gift"] })).toEqual(["keep"])
-  })
-  it("returns null when nothing changes so no request is sent", () => {
-    expect(applyTagEdit(["a"], { add: ["a"] })).toBeNull()
-    expect(applyTagEdit(["a"], { remove: ["zzz"] })).toBeNull()
   })
 })
 
@@ -97,16 +84,33 @@ describe("raceAbort", () => {
   })
 })
 
-describe("summariseOutcome", () => {
-  it("reports total success", () => {
-    expect(summariseOutcome("Deleted", "deleted", [{ ok: true, value: 1 }])).toEqual({ ok: true, message: "Deleted 1 book." })
+describe("bulk requests", () => {
+  it("splits ids into API-sized parts and sends them one after another", async () => {
+    const ids = Array.from({ length: MAX_BULK_IDS * 2 + 3 }, (_, i) => `id-${i}`)
+    expect(chunk(ids, MAX_BULK_IDS).map((part) => part.length)).toEqual([MAX_BULK_IDS, MAX_BULK_IDS, 3])
+    let inFlight = 0
+    const sizes = await inBulkParts(ids, async (part) => {
+      inFlight++
+      expect(inFlight).toBe(1)
+      await new Promise((r) => setTimeout(r, 1))
+      inFlight--
+      return part.length
+    })
+    expect(sizes).toEqual([MAX_BULK_IDS, MAX_BULK_IDS, 3])
   })
-  it("reports partial failure with the first error message", () => {
-    const outcome = summariseOutcome("Tagged", "tagged", [
-      { ok: true, value: 1 },
-      { ok: false, error: new Error("Book not found") },
-    ])
-    expect(outcome.ok).toBe(false)
-    expect(outcome.message).toBe("1 of 2 books could not be tagged: Book not found")
+
+  it("adds up the replies of every part", () => {
+    expect(sumTagReplies([{ changed: 2, unchanged: 1, missing: ["x"] }, { changed: 1, unchanged: 0, missing: [] }])).toEqual({ changed: 3, unchanged: 1, missing: 1 })
+  })
+})
+
+describe("outcome messages", () => {
+  it("says how many changed and how many already matched", () => {
+    expect(describeTagTotals("Tagged", { changed: 3, unchanged: 0, missing: 0 })).toBe("Tagged 3 books.")
+    expect(describeTagTotals("Untagged", { changed: 1, unchanged: 2, missing: 0 })).toBe("Untagged 1 book. 2 already matched.")
+  })
+  it("mentions books deleted meanwhile", () => {
+    expect(describeTagTotals("Tagged", { changed: 1, unchanged: 0, missing: 2 })).toBe("Tagged 1 book. 2 books no longer existed.")
+    expect(describeDeleteTotals(4, 1)).toBe("Deleted 4 books. 1 book no longer existed.")
   })
 })

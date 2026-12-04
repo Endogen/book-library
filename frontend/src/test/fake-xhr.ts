@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 
-/** A scriptable XMLHttpRequest for `uploadForm` tests. Install with `installFakeXhr()`; each `send` is queued in `sent`. */
+/** A scriptable XMLHttpRequest for `postForm` / `uploadFile` tests. Install with `installFakeXhr()`; each `send` is queued in `sent`. */
 export class FakeXhr {
   static all: FakeXhr[] = []
   upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null }

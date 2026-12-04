@@ -3,9 +3,9 @@
 import math
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, Integer, Numeric, cast, func, literal
+from sqlalchemy import ColumnElement, Integer, Numeric, SQLColumnExpression, cast, func, literal
 from sqlalchemy.dialects.postgresql import array
 
 LabelStyle = Literal["inclusive", "range", "floor"]
@@ -41,7 +41,7 @@ class BucketScheme:
     edges: tuple[Decimal, ...] | None = None
     style: LabelStyle = "range"
 
-    def index_expr(self, column: ColumnElement) -> ColumnElement:
+    def index_expr(self, column: SQLColumnExpression[Any]) -> ColumnElement:
         if self.edges is not None:
             thresholds = array([literal(edge, Numeric) for edge in self.edges])
             return func.width_bucket(column, thresholds, type_=Integer)
@@ -57,6 +57,9 @@ class BucketScheme:
         assert self.step is not None
         return index * self.step, (index + 1) * self.step
 
+    def _whole_step(self) -> bool:
+        return self.step is not None and self.step == self.step.to_integral_value()
+
     def label(self, index: int) -> str:
         low, high = self.bounds(index)
         if low is None:
@@ -65,12 +68,9 @@ class BucketScheme:
             return f"{_fmt(low)}+"
         if self.style == "floor":
             return f"{float(low):.1f}"
-        if self.style == "inclusive":
+        if self.style == "inclusive" and self._whole_step():
             return f"{_fmt(low)}{DASH}{_fmt(high - 1)}"
         return f"{_fmt(low)}{DASH}{_fmt(high)}"
-
-    def indices(self, first: int, last: int) -> list[int]:
-        return list(range(first, last + 1))
 
 
 def scheme_for_step(step: Decimal, style: LabelStyle) -> BucketScheme:

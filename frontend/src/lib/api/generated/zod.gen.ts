@@ -53,6 +53,16 @@ export const zBodyUploadImageApiV1ImagesPost = z.object({
 });
 
 /**
+ * BookIds
+ *
+ * Every id matching the filters of ``GET /books``, in the same order.
+ */
+export const zBookIds = z.object({
+    ids: z.array(z.uuid()),
+    total: z.int()
+});
+
+/**
  * BucketOverride
  *
  * Custom bucketing of a numeric dimension: fixed ``size`` or explicit ``edges``.
@@ -73,6 +83,41 @@ export const zBucketOverrideInput = z.object({
 export const zBucketOverrideOutput = z.object({
     edges: z.array(z.string()).min(2).max(50).nullish(),
     size: z.string().nullish()
+});
+
+/**
+ * BulkDeleteRequest
+ */
+export const zBulkDeleteRequest = z.object({
+    ids: z.array(z.uuid()).min(1).max(10000)
+});
+
+/**
+ * BulkDeleteResult
+ */
+export const zBulkDeleteResult = z.object({
+    deleted: z.int(),
+    missing: z.array(z.uuid())
+});
+
+/**
+ * BulkTagRequest
+ */
+export const zBulkTagRequest = z.object({
+    add: z.array(z.string().max(200)).max(50).optional().default([]),
+    ids: z.array(z.uuid()).min(1).max(10000),
+    remove: z.array(z.string().max(200)).max(50).optional().default([])
+});
+
+/**
+ * BulkTagResult
+ *
+ * ``changed + unchanged`` books were found; ``missing`` lists the ids that were not.
+ */
+export const zBulkTagResult = z.object({
+    changed: z.int(),
+    missing: z.array(z.uuid()),
+    unchanged: z.int()
 });
 
 /**

@@ -27,3 +27,11 @@ describe("the filter drawer", () => {
     expect(drawer.getByRole("button", { name: "Clear all" })).toBeEnabled()
   })
 })
+
+describe("the result count", () => {
+  it("is not a live region: ResultAnnouncer is the only voice for the count, so it is not read twice", () => {
+    installFetchMock().on("GET", "/api/v1/facets", { json: { tags: [], categories: [], authors: [], languages: [], publishers: [] } })
+    const { container } = renderWithProviders(<CollectionToolbar filters={emptyFilters()} onChange={vi.fn()} total={3} loaded={3} isFetching={false} selection={selection} sidebar={{ open: true, toggle: vi.fn() }} />)
+    expect(container.querySelector("[aria-live]")).toBeNull()
+  })
+})

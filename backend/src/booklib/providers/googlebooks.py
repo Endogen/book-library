@@ -107,7 +107,8 @@ class GoogleBooksProvider(HttpProvider):
     async def _volume_for(self, code: str, config: ProviderConfig, cache: bool) -> dict | None:
         volumes = await self._volumes(config, f"isbn:{code}", cache=cache, maxResults=5)
         exact = [v for v in volumes if _identifier(v.get("volumeInfo") or {}, "ISBN_13") == code]
-        return (exact or volumes or [None])[0]
+        matches = exact or volumes
+        return matches[0] if matches else None
 
     async def lookup_barcode(self, code: str, config: ProviderConfig) -> BookCandidate | None:
         volume = await self._volume_for(code, config, cache=True)

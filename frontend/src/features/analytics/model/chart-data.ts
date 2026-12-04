@@ -3,7 +3,7 @@
  * pivoted into series, previous period aligned), scatter points, heatmap grids. Pure functions; every cell keeps the
  * index of the result row it came from so a click can resolve its drill-down filter.
  */
-import type { AnalyticsQueryResult, FilterGroup, ResultColumn, ResultRow } from "@/lib/api/schemas/analytics"
+import type { AnalyticsQueryResult, ResultColumn, ResultRow } from "@/lib/api/schemas/analytics"
 import { formatDimensionLabel, type Localization } from "./format"
 
 export interface Cat {
@@ -19,13 +19,30 @@ export interface Ser {
   measure: string
   format: string | null
 }
+/**
+ * A mark without a result row of its own: a whole category of pivoted data, or the folded "Other" series at one
+ * category. It is addressed as `rowCount + index` (past the last result row), so marks keep a single numeric key.
+ */
+export interface CompositeMark {
+  /** Result rows the mark stands for; their drill filters, OR-ed, select its books. */
+  rows: number[]
+  /** Keep only the drill rules on these fields (a category across every series). Omitted keeps whole drill filters. */
+  fields?: string[]
+}
 export interface SeriesData {
   categories: Cat[]
   series: Ser[]
   /** values[series][category] */
   values: (number | null)[][]
-  /** rows[series][category]: result row index for drill-down, -1 for aggregated cells, -2 when absent. */
+  /**
+   * rows[series][category]: result row index for drill-down, -1 for the aggregated "Other" category, -2 when absent,
+   * `>= result.rows.length` for a `composite` mark (the folded "Other" series).
+   */
   rows: number[][]
+  /** Marks addressed past the last result row (see `CompositeMark`). */
+  composite?: CompositeMark[]
+  /** Mark for a whole category (all series), when that is not `categories[c].row` (pivoted data). */
+  categoryMarks?: number[]
   /** Previous period, aligned to `values`. */
   compare?: (number | null)[][]
   dimension: ResultColumn | null
@@ -108,6 +125,8 @@ function pivotSecond(r: AnalyticsQueryResult, opts: BuildOptions): SeriesData {
     series,
     values: series.map((s) => categories.map((c) => at(s, c)?.value ?? null)),
     rows: series.map((s) => categories.map((c) => at(s, c)?.row ?? ABSENT)),
+    composite: categories.map((c) => ({ rows: [c.row], fields: [catCol.key] })),
+    categoryMarks: categories.map((_, c) => r.rows.length + c),
     dimension: catCol,
     temporal: catCol.type === "temporal",
   }
@@ -126,13 +145,15 @@ function foldOther(data: SeriesData, keep: number[], rest: number[], additive: b
   const values = data.values.map((s) => pick(s, keep))
   const rows = data.rows.map((s) => pick(s, keep))
   const compare = data.compare?.map((s) => pick(s, keep))
+  const categoryMarks = data.categoryMarks && pick(data.categoryMarks, keep)
   if (additive && rest.length > 0) {
     categories.push({ key: OTHER, raw: OTHER, label: OTHER, row: -1 })
     data.values.forEach((s, si) => values[si].push(rest.reduce((n, c) => n + (s[c] ?? 0), 0)))
     data.compare?.forEach((s, si) => compare?.[si].push(rest.reduce((n, c) => n + (s[c] ?? 0), 0)))
     rows.forEach((s) => s.push(-1))
+    categoryMarks?.push(-1)
   }
-  return { ...data, categories, values, rows, compare }
+  return { ...data, categories, values, rows, compare, categoryMarks }
 }
 
 function applyTopN(data: SeriesData, opts: BuildOptions): SeriesData {
@@ -146,8 +167,20 @@ function applyTopN(data: SeriesData, opts: BuildOptions): SeriesData {
   return foldOther(data, keep, rest, additive)
 }
 
+/** The folded series' mark at each category: the rows it sums, as one composite mark (absent when it sums nothing). */
+function foldedSeriesRows(data: SeriesData, rest: number[], rowCount: number): { rows: number[]; composite: CompositeMark[] } {
+  const composite = [...(data.composite ?? [])]
+  const rows = data.categories.map((_, c) => {
+    const folded = rest.map((s) => data.rows[s][c]).filter((row) => row >= 0)
+    if (folded.length === 0) return ABSENT
+    composite.push({ rows: folded })
+    return rowCount + composite.length - 1
+  })
+  return { rows, composite }
+}
+
 /** Same top-N logic for the second dimension (series), so legends stay readable. */
-function limitSeries(data: SeriesData, max: number, additive: boolean): SeriesData {
+function limitSeries(data: SeriesData, max: number, additive: boolean, rowCount: number): SeriesData {
   if (data.series.length <= max) return data
   const order = data.series.map((_, i) => i).sort((a, b) => sum(data.values[b]) - sum(data.values[a]))
   const keep = order.slice(0, max - 1).sort((a, b) => a - b)
@@ -155,12 +188,12 @@ function limitSeries(data: SeriesData, max: number, additive: boolean): SeriesDa
   const series = pick(data.series, keep)
   const values = pick(data.values, keep)
   const rows = pick(data.rows, keep)
-  if (additive) {
-    series.push({ key: OTHER, label: OTHER, measure: data.series[0].measure, format: data.series[0].format })
-    values.push(data.categories.map((_, c) => rest.reduce((n, s) => n + (data.values[s][c] ?? 0), 0)))
-    rows.push(data.categories.map(() => -1))
-  }
-  return { ...data, series, values, rows }
+  if (!additive) return { ...data, series, values, rows }
+  const folded = foldedSeriesRows(data, rest, rowCount)
+  series.push({ key: OTHER, label: OTHER, measure: data.series[0].measure, format: data.series[0].format })
+  values.push(data.categories.map((_, c) => rest.reduce((n, s) => n + (data.values[s][c] ?? 0), 0)))
+  rows.push(folded.rows)
+  return { ...data, series, values, rows, composite: folded.composite }
 }
 
 const sum = (xs: (number | null)[]) => xs.reduce<number>((n, v) => n + (v ?? 0), 0)
@@ -180,23 +213,13 @@ function attachComparison(data: SeriesData, r: AnalyticsQueryResult, labelOf: (r
 export function buildSeriesData(r: AnalyticsQueryResult, opts: BuildOptions = {}): SeriesData {
   const dims = dimensionColumns(r)
   const base = dims.length >= 2 ? pivotSecond(r, opts) : singleDimension(r, opts)
-  const limited = dims.length >= 2 ? limitSeries(base, opts.maxSeries ?? 8, opts.additive?.(base.series[0]?.measure ?? "") ?? false) : base
+  const limited = dims.length >= 2 ? limitSeries(base, opts.maxSeries ?? 8, opts.additive?.(base.series[0]?.measure ?? "") ?? false, r.rows.length) : base
   const withCompare = attachComparison(limited, r, labeler(dims[0], opts))
   return applyTopN(withCompare, opts)
 }
 
-/* ---------------------------------------------------------------- drill filter */
-
-/** Filter selecting exactly the books of one mark (cell `s`,`c`), or the books outside the shown top N. */
-export function markFilter(data: SeriesData, r: AnalyticsQueryResult, s: number, c: number): FilterGroup | null {
-  const row = data.rows[s]?.[c]
-  if (row === undefined || row === ABSENT) return null
-  if (row >= 0) return r.drill[row] ?? null
-  const dim = data.dimension
-  if (!dim) return null
-  const shown = data.categories.filter((cat) => cat.row >= 0).map((cat) => cat.raw)
-  return { op: "and", children: [{ field: dim.key, op: "nin", value: shown }] }
-}
+/** The mark standing for category `c` across every series (line and radar hover columns). */
+export const categoryMark = (data: SeriesData, c: number): number => data.categoryMarks?.[c] ?? data.categories[c]?.row ?? ABSENT
 
 /* ------------------------------------------------------------------ scatter */
 
@@ -235,47 +258,27 @@ export interface HeatGrid {
   max: number
 }
 
+/** The distinct values of one heatmap axis in first-seen order; `at` adds a value on first sight and is O(1). */
+function axis(label: (raw: unknown) => string) {
+  const index = new Map<string, number>()
+  const items: { raw: unknown; label: string }[] = []
+  const at = (raw: unknown): number => {
+    const key = String(raw)
+    const known = index.get(key)
+    if (known !== undefined) return known
+    index.set(key, items.length)
+    items.push({ raw, label: label(raw) })
+    return items.length - 1
+  }
+  return { items, at }
+}
+
 export function buildHeatmap(r: AnalyticsQueryResult, opts: BuildOptions = {}): HeatGrid {
   const [dx, dy] = dimensionColumns(r)
   const measure = measureColumns(r)[0]
-  const xs = new Map<string, { raw: unknown; label: string }>()
-  const ys = new Map<string, { raw: unknown; label: string }>()
-  const lx = labeler(dx, opts)
-  const ly = labeler(dy, opts)
-  const keep = <T extends { raw: unknown }>(map: Map<string, T>, raw: unknown, make: () => T) => {
-    const key = String(raw)
-    if (!map.has(key)) map.set(key, make())
-    return [...map.keys()].indexOf(key)
-  }
-  const cells = r.rows.map((row, i) => ({
-    x: keep(xs, row[dx.key], () => ({ raw: row[dx.key], label: lx(row[dx.key]) })),
-    y: keep(ys, row[dy.key], () => ({ raw: row[dy.key], label: ly(row[dy.key]) })),
-    value: num(row[measure.key]),
-    row: i,
-  }))
+  const xs = axis(labeler(dx, opts))
+  const ys = axis(labeler(dy, opts))
+  const cells = r.rows.map((row, i) => ({ x: xs.at(row[dx.key]), y: ys.at(row[dy.key]), value: num(row[measure.key]), row: i }))
   const values = cells.flatMap((c) => (c.value === null ? [] : [c.value]))
-  return { xs: [...xs.values()], ys: [...ys.values()], cells, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0 }
-}
-
-/* ------------------------------------------------------------------ periods */
-
-const pad = (n: number) => String(n).padStart(2, "0")
-const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-const parse = (s: string) => new Date(`${s}T00:00:00Z`)
-
-function stepPeriod(start: string, grain: string): string {
-  const d = parse(start)
-  if (grain === "day") d.setUTCDate(d.getUTCDate() + 1)
-  else if (grain === "week") d.setUTCDate(d.getUTCDate() + 7)
-  else d.setUTCMonth(d.getUTCMonth() + (grain === "year" ? 12 : grain === "quarter" ? 3 : 1))
-  return iso(d)
-}
-
-/** Period starts from the first to the last label, no holes (used when the engine did not gap-fill). */
-export function fillPeriods(labels: string[], grain: string): string[] {
-  if (labels.length === 0) return []
-  const sorted = [...labels].sort()
-  const out: string[] = []
-  for (let p = sorted[0]; p <= sorted[sorted.length - 1] && out.length < 2000; p = stepPeriod(p, grain)) out.push(p)
-  return out
+  return { xs: xs.items, ys: ys.items, cells, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0 }
 }

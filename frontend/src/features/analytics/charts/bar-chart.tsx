@@ -2,6 +2,7 @@
 
 import { scaleBand } from "d3-scale"
 import { useMemo } from "react"
+import { ValueGrid } from "@/components/codex/ChartAxes"
 import { axisLabel, fitText, isIntegerData, labelEvery, linearScale, textWidth } from "./axis"
 import { ChartViewport, HatchDefs, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
@@ -158,14 +159,7 @@ function Vertical(props: Inner) {
   return (
     <svg width={size.width} height={size.height} role="img" aria-label={props.label} className="block">
       <HatchDefs />
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={left} x2={left + innerW} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth={1} />
-          <text x={left - 6} y={y(t)} textAnchor="end" dominantBaseline="central" className="fill-muted-foreground text-[11px]" style={{ fontVariantNumeric: "tabular-nums" }}>
-            {fmt(0, t, true)}
-          </text>
-        </g>
-      ))}
+      <ValueGrid ticks={ticks} y={y} left={left} width={innerW} format={(t) => fmt(0, t, true)} />
       {segs.map((seg) => {
         const bx = (x(seg.c) ?? 0) + (grouped ? (sub(seg.s) ?? 0) : 0)
         const rect = { x: bx, y: y(seg.b), w: barW, h: Math.max(0, y(seg.a) - y(seg.b)) }

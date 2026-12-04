@@ -1,11 +1,10 @@
 """A realistic library (300 books, covers, 36 MB of digital copies) moves in bounded memory."""
 
-import io
 import os
 import tempfile
 import tracemalloc
 from dataclasses import dataclass
-from typing import Any
+from typing import IO, Any
 
 import httpx
 import pytest
@@ -50,7 +49,7 @@ async def big_library(auth: httpx.AsyncClient) -> int:
     return BOOKS
 
 
-async def export_peak(app: FastAPI) -> tuple[io.IOBase, Peak]:
+async def export_peak(app: FastAPI) -> tuple[IO[bytes], Peak]:
     tracemalloc.start()
     try:
         target = await transfer.export_archive(

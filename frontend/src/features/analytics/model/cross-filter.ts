@@ -25,11 +25,11 @@ export function toggleCross(list: CrossFilter[], entry: CrossFilter, additive = 
 /** Filters a widget must apply: everyone's selections except its own. */
 export const crossFor = (list: CrossFilter[], widget: string): FilterGroup[] => list.filter((c) => c.widget !== widget).map((c) => c.filter)
 
-/** Indexes of `drill` filters currently selected in `widget` (to highlight marks). */
-export function selectedMarks(list: CrossFilter[], widget: string, drill: FilterGroup[]): Set<number> {
+/** Indexes of mark filters (`drill`, or `markFilters` for composite marks too) currently selected in `widget` (to highlight marks). */
+export function selectedMarks(list: CrossFilter[], widget: string, drill: readonly (FilterGroup | null)[]): Set<number> {
   const own = list.filter((c) => c.widget === widget)
   const out = new Set<number>()
-  drill.forEach((d, i) => own.some((c) => same(c.filter, d)) && out.add(i))
+  drill.forEach((d, i) => d && own.some((c) => same(c.filter, d)) && out.add(i))
   return out
 }
 

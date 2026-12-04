@@ -66,6 +66,12 @@ interface SectionsProps {
   render: (id: SectionId) => ReactNode
 }
 
+/**
+ * Sections whose content must survive being collapsed: "Digital copy" holds uploads in flight (progress, cancel,
+ * errors), which a closed panel would otherwise unmount while the XHR carries on unseen.
+ */
+const KEEP_MOUNTED: ReadonlySet<SectionId> = new Set(["files"])
+
 export function Sections({ ids, open, onOpenChange, render }: SectionsProps) {
   return (
     <Accordion multiple value={open} onValueChange={(v) => onOpenChange(v as string[])} className="border-y border-border">
@@ -77,7 +83,9 @@ export function Sections({ ids, open, onOpenChange, render }: SectionsProps) {
               <span className="block text-xs font-normal text-muted-foreground">{SECTION_TITLES[id].hint}</span>
             </span>
           </AccordionTrigger>
-          <AccordionContent className="px-1 pt-1 pb-6">{render(id)}</AccordionContent>
+          <AccordionContent keepMounted={KEEP_MOUNTED.has(id)} className="px-1 pt-1 pb-6">
+            {render(id)}
+          </AccordionContent>
         </AccordionItem>
       ))}
     </Accordion>

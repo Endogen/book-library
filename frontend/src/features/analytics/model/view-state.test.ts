@@ -85,7 +85,8 @@ describe("resolveWidgetQuery", () => {
 
   it("AND-s the widget filter with the global filter and other widgets' cross filters", () => {
     const q = resolveWidgetQuery(widget({ filter: eq("language", "en") }), { ...base, filter: eq("rarity", "rare"), cross: [fiction(), cross("w", "x", eq("tag", "own"))] })
-    expect(q.filter).toEqual({ op: "and", children: [eq("language", "en"), eq("rarity", "rare"), eq("category", "Fiction")] })
+    // AND groups flatten into one AND, so the drill-down link into the collection stays expressible.
+    expect(q.filter).toEqual({ op: "and", children: [eq("language", "en"), eq("rarity", "rare"), eq("category", "Fiction")].flatMap((g) => g.children) })
   })
 
   it("keeps a lone widget filter unwrapped and an empty one empty", () => {

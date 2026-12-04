@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.db import execute_dml
 from booklib.errors import NotFoundError, ValidationFailed
 from booklib.models import Book, BookFile
 from booklib.models.enums import FileKind
@@ -61,9 +62,11 @@ def _invalid(filename: str, expected: str) -> ValidationFailed:
 
 
 def safe_filename(raw: str | None) -> str:
+    """The last path segment without control characters; ``file`` when nothing usable is left
+    (empty, or only dots such as ``..``, which no archive or file system takes as a name)."""
     name = PurePosixPath((raw or "").replace("\\", "/")).name
-    name = re.sub(r"[\x00-\x1f\x7f]", "", name).strip()
-    return name[:255] or "file"
+    name = re.sub(r"[\x00-\x1f\x7f]", "", name).strip()[:255]
+    return name if name.strip(".") else "file"
 
 
 def _is_epub(data: bytes) -> bool:
@@ -170,9 +173,9 @@ async def add_file(
 
 
 async def delete_file(session: AsyncSession, file_id: uuid.UUID) -> None:
-    result = await session.execute(delete(BookFile).where(BookFile.id == file_id))
+    deleted = await execute_dml(session, delete(BookFile).where(BookFile.id == file_id))
     await session.commit()
-    if result.rowcount == 0:
+    if deleted == 0:
         raise _not_found()
 
 

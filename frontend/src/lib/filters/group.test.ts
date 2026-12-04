@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { FilterGroup } from "@/lib/api/schemas/analytics"
 import { emptyFilters, parseFilters } from "./codec"
 import {
-  addCondition,
   andGroups,
-  bookFiltersToGroup,
   countConditions,
   drilldownHref,
   groupToBookFilters,
@@ -40,13 +38,11 @@ describe("group URL form", () => {
 })
 
 describe("tree helpers", () => {
-  it("adds, removes by path and combines with AND", () => {
-    let g: FilterGroup = EMPTY
-    g = addCondition(g, { field: "tag", op: "eq", value: "a" })
-    g = addCondition(g, { field: "tag", op: "eq", value: "b" })
+  it("removes by path and combines with AND", () => {
+    const g: FilterGroup = { op: "and", children: [{ field: "tag", op: "eq", value: "a" }, { field: "tag", op: "eq", value: "b" }] }
     expect(removeNode(g, [0]).children).toEqual([{ field: "tag", op: "eq", value: "b" }])
     expect(andGroups(g, null, EMPTY)).toBe(g)
-    expect(andGroups(g, g).children).toHaveLength(2)
+    expect(andGroups(g, g).children).toHaveLength(4) // AND groups flatten into one
   })
 
   it("removes nested nodes", () => {
@@ -58,30 +54,45 @@ describe("tree helpers", () => {
 describe("BookFilters <-> FilterGroup", () => {
   const filters = parseFilters(qs("tag=a&tag=b&rarity=rare&rarity=legendary&signed=true&rating_min=4&year_min=1950&q=dune"))
 
-  it("maps collection filters onto analytics conditions", () => {
-    const g = bookFiltersToGroup(filters)
-    expect(g.children).toEqual(
-      expect.arrayContaining([
+  it("maps analytics conditions onto collection filters, search included", () => {
+    const g: FilterGroup = {
+      op: "and",
+      children: [
+        { field: "q", op: "contains", value: "dune" },
         { field: "tag", op: "eq", value: "a" },
+        { field: "tag", op: "eq", value: "b" },
         { field: "rarity", op: "in", value: ["rare", "legendary"] },
         { field: "signed", op: "eq", value: true },
         { field: "rating", op: "gte", value: 4 },
         { field: "published_year", op: "gte", value: 1950 },
-        { field: "title", op: "contains", value: "dune" },
-      ]),
-    )
+      ],
+    }
+    expect(groupToBookFilters(g)).toEqual(filters)
+    expect(groupToBookFilters(EMPTY)).toEqual(emptyFilters())
   })
 
-  it("round-trips", () => {
-    expect(groupToBookFilters(bookFiltersToGroup(filters))).toEqual(filters)
-    expect(groupToBookFilters(bookFiltersToGroup(emptyFilters()))).toEqual(emptyFilters())
+  it("maps only the search field to the collection's q: a title match is narrower than a search", () => {
+    expect(drilldownHref({ op: "and", children: [{ field: "q", op: "contains", value: "dune" }] })).toBe("/?q=dune")
+    expect(groupToBookFilters({ op: "and", children: [{ field: "title", op: "contains", value: "dune" }] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ field: "q", op: "eq", value: "dune" }] })).toBeNull()
+  })
+
+  it("reads nested AND groups (a widget filter ANDed with a mark) as one flat AND", () => {
+    const widget: FilterGroup = { op: "and", children: [{ field: "read_status", op: "in", value: ["read"] }] }
+    const mark: FilterGroup = { op: "and", children: [{ field: "category", op: "eq", value: "Fiction" }] }
+    expect(andGroups(widget, mark)).toEqual({ op: "and", children: [...widget.children, ...mark.children] })
+    expect(drilldownHref(andGroups(widget, mark))).toBe("/?category=Fiction&read_status=read")
+    expect(drilldownHref({ op: "and", children: [widget, { op: "and", children: [mark] }] })).toBe("/?category=Fiction&read_status=read")
+    const either: FilterGroup = { op: "or", children: mark.children }
+    expect(andGroups(widget, either).children).toEqual([...widget.children, either])
+    expect(drilldownHref(andGroups(widget, either))).toBeNull()
   })
 
   it("refuses groups the collection cannot express", () => {
     expect(groupToBookFilters({ op: "or", children: [] })).toBeNull()
     expect(groupToBookFilters({ op: "and", children: [{ field: "avg_rating", op: "gt", value: 3 }] })).toBeNull()
     expect(groupToBookFilters({ op: "and", children: [{ field: "tag", op: "neq", value: "x" }] })).toBeNull()
-    expect(groupToBookFilters({ op: "and", children: [{ op: "and", children: [] }] })).toBeNull()
+    expect(groupToBookFilters({ op: "and", children: [{ op: "or", children: [{ field: "tag", op: "eq", value: "x" }] }] })).toBeNull()
     expect(groupToBookFilters({ op: "and", children: [{ field: "started_at", op: "gte", value: "2026-01-01" }] })).toBeNull()
   })
 
@@ -104,7 +115,7 @@ describe("BookFilters <-> FilterGroup", () => {
     expect(groupToBookFilters(and({ field: "language", op: "in", value: ["en", "de"] }, { field: "language", op: "in", value: ["de", "fr"] }))).toBeNull()
     // the later, weaker bound would overwrite the stricter one
     expect(groupToBookFilters(and({ field: "rating", op: "gte", value: 4 }, { field: "rating", op: "gte", value: 3 }))).toBeNull()
-    expect(groupToBookFilters(and({ field: "title", op: "contains", value: "a" }, { field: "title", op: "contains", value: "b" }))).toBeNull()
+    expect(groupToBookFilters(and({ field: "q", op: "contains", value: "a" }, { field: "q", op: "contains", value: "b" }))).toBeNull()
     // repeated ALL-of values are fine
     expect(groupToBookFilters(and({ field: "tag", op: "eq", value: "a" }, { field: "tag", op: "eq", value: "b" }))?.tag).toEqual(["a", "b"])
   })

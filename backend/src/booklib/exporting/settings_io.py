@@ -1,22 +1,24 @@
 """Settings that travel with a whole-collection export (never any secret)."""
 
 import json
-import uuid
 from dataclasses import dataclass
 from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.db import execute_dml
 from booklib.exporting.format import DASHBOARDS, PROVIDER_SETTINGS, SETTINGS
 from booklib.models import AppSetting, ProviderSetting
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.dashboards import DashboardOut
 from booklib.schemas.settings import SiteSettingsUpdate
-from booklib.schemas.transfer import Strategy
+from booklib.schemas.transfer import LineIssue, Strategy
 from booklib.services import site_settings
+from booklib.services.analytics.widget_check import check_dashboard
 
 PUBLIC_SETTING_KEYS = (
     site_settings.KEY_COLUMNS,
@@ -171,7 +173,7 @@ async def restore_settings(
             )
         else:
             statement = statement.on_conflict_do_nothing(index_elements=["key"])
-        count += (await session.execute(statement)).rowcount
+        count += await execute_dml(session, statement)
     return count
 
 
@@ -196,30 +198,66 @@ def _upsert_dashboard_sql(columns: list[str], strategy: Strategy) -> str:
 
 
 async def _restore_dashboard(session: AsyncSession, statement: Any, row: dict[str, Any]) -> int:
-    """One row in its own savepoint: a clash with the slug / single-default rules skips it."""
+    """One row in its own savepoint: a clash with the slug / single-default rules (or a column
+    value Postgres refuses) skips it."""
     try:
         async with session.begin_nested():
-            return (await session.execute(statement, {"row": json.dumps(row)})).rowcount
-    except IntegrityError:
+            return await execute_dml(session, statement, {"row": json.dumps(row)})
+    except DBAPIError:
         return 0
 
 
 async def restore_dashboards(
     session: AsyncSession, rows: list[dict[str, Any]], strategy: Strategy
 ) -> int:
+    """``rows`` are already checked by ``load_documents``."""
     if not rows or not await dashboards_table_exists(session):
         return 0
     statement = text(_upsert_dashboard_sql(await _dashboard_columns(session), strategy))
-    valid = [row for row in rows if isinstance(row.get("id"), str) and _is_uuid(row["id"])]
-    return sum([await _restore_dashboard(session, statement, row) for row in valid])
+    return sum([await _restore_dashboard(session, statement, row) for row in rows])
 
 
-def _is_uuid(value: str) -> bool:
+DEFINITION_KEYS = ("global_filter", "date_range", "widgets")
+META_KEYS = ("id", "slug", "name", "icon", "is_default", "position", "created_at", "updated_at")
+
+
+def _checked_dashboard(row: dict[str, Any]) -> dict[str, Any]:
+    """The row as the dashboards API would read it back (normalised definition), or raises
+    ``ValueError`` saying why ``GET /dashboards`` could not show it."""
+    definition = row.get("definition")
+    if not isinstance(definition, dict):
+        raise ValueError("definition: must be an object")
+    unknown = sorted(set(definition) - set(DEFINITION_KEYS))
+    if unknown:
+        raise ValueError(f"definition: unknown keys {', '.join(unknown)}")
+    meta = {"slug": None, "position": 0, **{key: row[key] for key in META_KEYS if key in row}}
+    meta["builtin"] = meta["slug"] is not None
     try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
+        out = DashboardOut.model_validate({**definition, **meta})
+    except ValidationError as error:
+        first = error.errors()[0]
+        raise ValueError(f"{'.'.join(map(str, first['loc']))}: {first['msg']}") from error
+    issues = check_dashboard(out)
+    if issues:
+        raise ValueError(f"{issues[0].path}: {issues[0].message}")
+    dumped = out.model_dump(mode="json", by_alias=True)
+    clean = {key: dumped[key] for key in ("slug", "name", "icon", "is_default", "position")}
+    return {**row, **clean, "definition": {key: dumped[key] for key in DEFINITION_KEYS}}
+
+
+def check_dashboards(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[LineIssue]]:
+    """Split ``dashboards.json`` rows into restorable ones and a report of the refused ones (an
+    invalid stored dashboard would make the public ``GET /dashboards`` fail)."""
+    valid: list[dict[str, Any]] = []
+    refused: list[LineIssue] = []
+    for number, row in enumerate(rows, start=1):
+        try:
+            valid.append(_checked_dashboard(row))
+        except ValueError as error:
+            label = f"dashboard {number} ({str(row.get('name', ''))[:80]!r})"
+            message = f"dashboards.json: {label} not restored: {error}"
+            refused.append(LineIssue(line=0, message=message))
+    return valid, refused
 
 
 def _dict_rows(document: Any) -> list[dict[str, Any]]:
@@ -233,17 +271,20 @@ class SideDocuments:
 
     providers: list[dict[str, Any]]
     values: dict[str, Any]
-    dashboards: list[dict[str, Any]]
+    dashboards: list[dict[str, Any]]  # only the rows that passed ``check_dashboards``
+    refused: list[LineIssue]  # dashboards that did not, for ``ImportResult.errors``
 
 
 def load_documents(reader: Any) -> SideDocuments:
     """Read and parse the side documents. Raises ``InvalidArchive`` (422) when one is unreadable,
     so callers can do it before the first book is written; wrong-shaped content is ignored."""
     values = reader.document(SETTINGS)
+    dashboards, refused = check_dashboards(_dict_rows(reader.document(DASHBOARDS)))
     return SideDocuments(
         providers=[r for r in _dict_rows(reader.document(PROVIDER_SETTINGS)) if r.get("key")],
         values=values if isinstance(values, dict) else {},
-        dashboards=_dict_rows(reader.document(DASHBOARDS)),
+        dashboards=dashboards,
+        refused=refused,
     )
 
 

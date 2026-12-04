@@ -231,6 +231,26 @@ async def test_login_is_throttled_per_ip_after_repeated_failures(pg_url: str) ->
         assert int(blocked.headers["retry-after"]) > 0
 
 
+async def test_parallel_guesses_cannot_outrun_the_login_throttle(pg_url: str) -> None:
+    """Each attempt is counted before the slow hash check, so concurrent wrong passwords get at
+    most ``max_attempts`` verifications; the rest are refused up front."""
+    async with running_app(pg_url, login_max_attempts=3) as app, client_for(app) as http:
+        guesses = (http.post(LOGIN, json={"password": f"bad{n}"}) for n in range(20))
+        codes = [r.status_code for r in await asyncio.gather(*guesses)]
+    assert codes.count(401) == 3
+    assert codes.count(429) == 17
+
+
+async def test_parallel_change_password_guesses_are_capped(pg_url: str) -> None:
+    async with running_app(pg_url, login_max_attempts=2) as app, client_for(app) as http:
+        await http.post(LOGIN, json={"password": ADMIN_PASSWORD})
+        body = {"current_password": "wrong", "new_password": "brand-new-password"}
+        guesses = (http.post("/api/v1/auth/change-password", json=body) for _ in range(10))
+        codes = [r.status_code for r in await asyncio.gather(*guesses)]
+    assert codes.count(403) == 2
+    assert codes.count(429) == 8
+
+
 async def test_successful_login_resets_failure_counter(pg_url: str) -> None:
     async with running_app(pg_url, login_max_attempts=3) as app, client_for(app) as http:
         for _ in range(2):

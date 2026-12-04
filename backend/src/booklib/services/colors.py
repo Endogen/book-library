@@ -18,6 +18,7 @@ def _candidates(image: Image.Image) -> list[tuple[int, tuple[int, int, int]]]:
     return [
         (count, (palette[index * 3], palette[index * 3 + 1], palette[index * 3 + 2]))
         for count, index in counted
+        if isinstance(index, int)  # a palette image counts palette indices
     ]
 
 

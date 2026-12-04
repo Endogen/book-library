@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkBarcode, cleanBarcode, ean13CheckDigit, formatIsbn13, isValidEan8, isValidIsbn10, isbn10ToIsbn13, isbn13ToIsbn10 } from "./isbn"
+import { checkBarcode, cleanBarcode, ean13CheckDigit, formatIsbn13, isValidIsbn10, isbn10ToIsbn13, isbn13ToIsbn10 } from "./isbn"
 
 describe("checksums", () => {
   it("computes EAN-13 check digits", () => {
@@ -10,10 +10,6 @@ describe("checksums", () => {
     expect(isValidIsbn10("0441172717")).toBe(true)
     expect(isValidIsbn10("080442957X")).toBe(true)
     expect(isValidIsbn10("0441172718")).toBe(false)
-  })
-  it("validates EAN-8", () => {
-    expect(isValidEan8("96385074")).toBe(true)
-    expect(isValidEan8("96385075")).toBe(false)
   })
   it("converts between ISBN-10 and ISBN-13", () => {
     expect(isbn10ToIsbn13("0441172717")).toBe("9780441172719")
@@ -26,6 +22,13 @@ describe("checkBarcode", () => {
   it("tolerates hyphens, spaces and Unicode dashes", () => {
     expect(cleanBarcode("978-0-441 17271‑9")).toBe("9780441172719")
     expect(checkBarcode("978-0-441-17271-9").code).toBe("9780441172719")
+  })
+  it("drops an ISBN label the way the backend does", () => {
+    expect(cleanBarcode("ISBN-13: 9780441172719")).toBe("9780441172719")
+    expect(cleanBarcode("ISBN-10: 0-441-17271-7")).toBe("0441172717")
+    expect(cleanBarcode("isbn:9780441172719")).toBe("9780441172719")
+    expect(cleanBarcode("ISBN 978 0 441 17271 9")).toBe("9780441172719")
+    expect(checkBarcode("ISBN-13: 9780441172719").code).toBe("9780441172719")
   })
   it("promotes ISBN-10 to EAN-13 and remembers the ISBN-10", () => {
     const r = checkBarcode("0-441-17271-7")

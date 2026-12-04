@@ -2041,6 +2041,29 @@
         "title": "BookFilters",
         "type": "object"
       },
+      "BookIds": {
+        "description": "Every id matching the filters of ``GET /books``, in the same order.",
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Ids",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "total"
+        ],
+        "title": "BookIds",
+        "type": "object"
+      },
       "BookOut": {
         "description": "Full book record (``Book`` in ARCHITECTURE.md §5).",
         "properties": {
@@ -3488,6 +3511,120 @@
           }
         },
         "title": "BucketOverride",
+        "type": "object"
+      },
+      "BulkDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "Book ids (duplicates count once)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkDeleteRequest",
+        "type": "object"
+      },
+      "BulkDeleteResult": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deleted",
+          "missing"
+        ],
+        "title": "BulkDeleteResult",
+        "type": "object"
+      },
+      "BulkTagRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "default": [],
+            "description": "Tags, matched case-insensitively",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Add",
+            "type": "array"
+          },
+          "ids": {
+            "description": "Book ids (duplicates count once)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "remove": {
+            "default": [],
+            "description": "Tags, matched case-insensitively",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Remove",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkTagRequest",
+        "type": "object"
+      },
+      "BulkTagResult": {
+        "description": "``changed + unchanged`` books were found; ``missing`` lists the ids that were not.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged",
+          "missing"
+        ],
+        "title": "BulkTagResult",
         "type": "object"
       },
       "CandidateImport": {
@@ -8787,6 +8924,104 @@
         ]
       }
     },
+    "/api/v1/books/bulk/delete": {
+      "post": {
+        "description": "Delete many books with their files and price history in one transaction. Unknown ids\nare listed in `missing`, so repeating a request is safe.",
+        "operationId": "bulk_delete_api_v1_books_bulk_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkDeleteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete many books",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/bulk/tags": {
+      "post": {
+        "description": "Add and/or remove tags on many books in one transaction (case-insensitive; a book keeps\nits own spelling). Unknown ids are listed in `missing`; the others still change.",
+        "operationId": "bulk_edit_tags_api_v1_books_bulk_tags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "add": {
+                  "summary": "Tag two books 'to-lend'",
+                  "value": {
+                    "add": [
+                      "to-lend"
+                    ],
+                    "ids": [
+                      "3f2b8c1e-5d4a-4b7e-9c11-0a1b2c3d4e5f",
+                      "7a9d0c2b-1e3f-4a5b-8c6d-9e0f1a2b3c4d"
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BulkTagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkTagResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add or remove tags on many books",
+        "tags": [
+          "books"
+        ]
+      }
+    },
     "/api/v1/books/by-barcode/{barcode}": {
       "get": {
         "description": "Find a book in the collection by ISBN-10/13 or EAN (hyphens allowed); 404 if absent.",
@@ -8826,6 +9061,357 @@
           }
         },
         "summary": "Find a book by barcode",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/ids": {
+      "get": {
+        "description": "Every id matching the same filters as `GET /books` (no paging), in the same order.\n\nFor \"select all\" over a whole filtered result; visitors get the same `403 owner_only`\nas on `GET /books` for `has_file`, `price_min`, `price_max` and `sort=price`.",
+        "operationId": "list_book_ids_api_v1_books_ids_get",
+        "parameters": [
+          {
+            "description": "Full-text + fuzzy search",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Full-text + fuzzy search",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Author",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Category",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rarity",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/Rarity"
+              },
+              "title": "Rarity",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/Condition"
+              },
+              "title": "Condition",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "read_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/ReadStatus"
+              },
+              "title": "Read Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "binding",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/Binding"
+              },
+              "title": "Binding",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Language",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Signed"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first_edition",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Edition"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rating Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pages_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pages Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pages_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pages Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Max"
+            }
+          },
+          {
+            "description": "One of title, author, added, published, rating, pages, price, rarity (prefix '-' for descending). Defaults to relevance when `q` is given, else title.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of title, author, added, published, rating, pages, price, rarity (prefix '-' for descending). Defaults to relevance when `q` is given, else title.",
+              "title": "Sort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookIds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List every matching book id",
         "tags": [
           "books"
         ]

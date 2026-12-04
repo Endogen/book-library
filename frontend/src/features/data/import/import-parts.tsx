@@ -85,11 +85,29 @@ export function ImportOptionsForm({ kind, options, disabled, onChange }: Options
   )
 }
 
+interface UploadProgressProps {
+  progress: UploadProgress | null
+  label: string
+  onCancel: () => void
+  /**
+   * False for the real import: once every byte is sent the server carries on regardless, so a Cancel then
+   * would only hide an import that still happens. A dry run changes nothing and stays cancellable throughout.
+   */
+  cancellableWhileProcessing?: boolean
+}
+
 /** Upload progress, then the server-side "processing" wait that has no percentage. */
-export function UploadProgressBlock({ progress, label, onCancel }: { progress: UploadProgress | null; label: string; onCancel: () => void }) {
+function progressText(progress: UploadProgress | null): string {
+  if (!progress) return "Starting…"
+  if (progress.phase === "processing") return "Upload complete. The server is working through it…"
+  return progress.fraction === null ? "Uploading…" : `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
+}
+
+export function UploadProgressBlock({ progress, label, onCancel, cancellableWhileProcessing = true }: UploadProgressProps) {
   const processing = progress?.phase === "processing"
+  const cancellable = !processing || cancellableWhileProcessing
   const percent = progress && !processing && progress.fraction !== null ? Math.round(progress.fraction * 100) : null
-  const text = !progress ? "Starting…" : processing ? "Upload complete. The server is working through it…" : progress.fraction === null ? "Uploading…" : `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
+  const text = progressText(progress)
   return (
     <div className="grid grid-cols-1 gap-2 border border-border bg-muted/40 p-4">
       <p className="sr-only" role="status">
@@ -98,9 +116,11 @@ export function UploadProgressBlock({ progress, label, onCancel }: { progress: U
       <Progress value={percent} aria-label={label} className="gap-2" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="tabular-nums">{text}</span>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
+        {cancellable && (
+          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
     </div>
   )

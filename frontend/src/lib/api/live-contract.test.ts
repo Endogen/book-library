@@ -9,16 +9,9 @@
  */
 import { describe, expect, it } from "vitest"
 import { buildQuery, type QueryParams } from "./client"
-import { emptyFilters, forVisitor, parseFilters, toApiQuery } from "@/lib/filters/codec"
-import { barcodeLookupSchema, bookCandidateSchema, bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema, type BookPatch } from "./schemas"
-
-const BASE = process.env.BOOKLIB_LIVE_URL?.replace(/\/$/, "")
-const PASSWORD = process.env.BOOKLIB_LIVE_PASSWORD ?? "codex-dev-password"
-
-async function ownerCookie(): Promise<string> {
-  const res = await fetch(`${BASE}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: PASSWORD }) })
-  return res.headers.get("set-cookie")?.split(";")[0] ?? ""
-}
+import { emptyFilters, forVisitor, parseFilters, toApiQuery, toSortedFilterQuery } from "@/lib/filters/codec"
+import { barcodeLookupSchema, bookCandidateSchema, bookIdsSchema, bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema, type BookPatch } from "./schemas"
+import { LIVE_BASE as BASE, LIVE_PASSWORD, liveOwnerCookie as ownerCookie } from "./live-support"
 
 async function get(path: string, query: QueryParams = {}, cookie?: string) {
   const qs = buildQuery(query)
@@ -49,6 +42,17 @@ describe.skipIf(!BASE)("live backend contract", () => {
     expect((await get("/books", stripped)).status).toBe(200)
   })
 
+  it("lists every matching id for the codec's filters, in the list's order", async () => {
+    const filters = parseFilters(new URLSearchParams("tag=classic&sort=-rating"))
+    const owner = await ownerCookie()
+    const { status, body } = await get("/books/ids", toSortedFilterQuery(filters), owner)
+    expect(status, JSON.stringify(body)).toBe(200)
+    const all = bookIdsSchema.parse(body)
+    const page = bookPageSchema.parse((await get("/books", toApiQuery(filters, { limit: 200, offset: 0 }), owner)).body)
+    expect(all.ids.slice(0, page.items.length)).toEqual(page.items.map((b) => b.id))
+    expect(all.total).toBe(page.total)
+  })
+
   it("returns a full book with files and price history", async () => {
     const list = bookPageSchema.parse((await get("/books", { limit: 1 })).body)
     const { status, body } = await get(`/books/${list.items[0].id}`)
@@ -68,7 +72,7 @@ describe.skipIf(!BASE)("live backend contract", () => {
 
   it("reports auth state and logs in with the dev password", async () => {
     expect((await get("/auth/me")).body).toMatchObject({ authenticated: false })
-    const res = await fetch(`${BASE}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: PASSWORD }) })
+    const res = await fetch(`${BASE}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: LIVE_PASSWORD }) })
     expect(res.status).toBe(200)
     const cookie = res.headers.get("set-cookie")?.split(";")[0]
     expect(cookie).toContain("codex_session")

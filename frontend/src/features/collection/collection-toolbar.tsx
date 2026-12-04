@@ -131,7 +131,8 @@ export function CollectionToolbar({ filters, onChange, total, loaded, isFetching
   return (
     <div className="mb-6 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p aria-live="polite" className="mr-auto text-sm text-muted-foreground">
+        {/* No aria-live here: ResultAnnouncer is the one place that announces the count. */}
+        <p className="mr-auto text-sm text-muted-foreground">
           <span className="numeric font-display text-xl font-medium text-foreground">{total}</span>{" "}
           {total === 1 ? "book" : "books"}
           {loaded < total && <span className="numeric"> · showing {loaded}</span>}

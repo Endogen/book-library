@@ -3,7 +3,7 @@
  * selections (`x`) and the focused widget (`w`). Absent = default, so the plain dashboard URL stays clean.
  */
 import { COMPARE_MODES, DATE_PRESETS, filterGroupSchema, emptyGroup, type CompareMode, type DatePreset, type DateRange, type FilterGroup } from "@/lib/api/schemas/analytics"
-import { parseGroup, serializeGroup } from "@/lib/filters/group"
+import { GROUP_PARAM, parseGroup, serializeGroup } from "@/lib/filters/group"
 import type { CrossFilter } from "./cross-filter"
 
 /** `none` switches comparison off everywhere, including widgets that compare by default. */
@@ -19,7 +19,7 @@ export interface ViewState {
 
 export const emptyView = (): ViewState => ({ filter: emptyGroup(), range: null, compare: null, cross: [], widget: null })
 
-const PARAMS = ["f", "range", "cmp", "x", "w"] as const
+const PARAMS = [GROUP_PARAM, "range", "cmp", "x", "w"] as const
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 const validDay = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s)
 
@@ -58,7 +58,7 @@ function parseCompare(raw: string | null): CompareSwitch {
 
 export function parseViewState(params: URLSearchParams): ViewState {
   return {
-    filter: parseGroup(params.get("f")),
+    filter: parseGroup(params.get(GROUP_PARAM)),
     range: rangeFromParam(params.get("range")),
     compare: parseCompare(params.get("cmp")),
     cross: parseCross(params.get("x")),
@@ -71,7 +71,7 @@ export function applyViewState(params: URLSearchParams, state: ViewState): URLSe
   const next = new URLSearchParams(params)
   for (const key of PARAMS) next.delete(key)
   const entries: [string, string | null][] = [
-    ["f", serializeGroup(state.filter)],
+    [GROUP_PARAM, serializeGroup(state.filter)],
     ["range", rangeToParam(state.range)],
     ["cmp", state.compare],
     ["x", serializeCross(state.cross)],

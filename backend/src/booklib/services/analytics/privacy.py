@@ -25,7 +25,7 @@ def _rules(group: FilterGroup | None) -> Iterator[FilterRule]:
 
 
 def _private(keys: Iterable[str | None], registry: dict) -> set[str]:
-    return {key for key in keys if key in registry and registry[key].owner_only}
+    return {key for key in keys if key is not None and key in registry and registry[key].owner_only}
 
 
 def private_in_filter(group: FilterGroup | None) -> list[str]:

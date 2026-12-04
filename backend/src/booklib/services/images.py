@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from PIL import Image as PilImage
 from PIL import ImageOps, UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -125,7 +125,7 @@ async def store_image(session: AsyncSession, data: bytes) -> ImageMeta:
     return await _meta_by(session, Image.sha256 == sha256)
 
 
-async def _meta_by(session: AsyncSession, clause) -> ImageMeta:
+async def _meta_by(session: AsyncSession, clause: ColumnElement[bool]) -> ImageMeta:
     row = (
         await session.execute(
             select(Image.id, Image.sha256, Image.mime, Image.width, Image.height).where(clause)

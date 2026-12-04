@@ -1,5 +1,7 @@
 """Open Library provider (verified live 2026-12-02; fixtures are real captured responses)."""
 
+from typing import Any
+
 import httpx
 
 from tests.providers.support import ISBN, FakeWeb
@@ -14,7 +16,9 @@ def mock_crime_and_punishment(web: FakeWeb) -> None:
     web.on(f"{OL}/works/OL166894W.json", file="openlibrary_work_OL166894W.json")
 
 
-async def candidate_of(http: httpx.AsyncClient, code: str = ISBN, provider: str = "openlibrary"):
+async def candidate_of(
+    http: httpx.AsyncClient, code: str = ISBN, provider: str = "openlibrary"
+) -> dict[str, Any]:
     response = await http.get(f"{BARCODE}{code}", params={"provider": provider})
     assert response.status_code == 200, response.text
     return response.json()["results"][0]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { AnalyticsQueryResult } from "@/lib/api/schemas/analytics"
 import { analyticsQueryResultSchema } from "@/lib/api/schemas/analytics"
-import { buildHeatmap, buildScatter, buildSeriesData, fillPeriods, markFilter } from "./chart-data"
+import { buildHeatmap, buildScatter, buildSeriesData, categoryMark } from "./chart-data"
 
 const col = (key: string, kind: "dimension" | "measure", extra: object = {}) => ({ key, label: key, kind, type: kind === "measure" ? "number" : "categorical", ...extra })
 const eq = (field: string, value: unknown) => ({ op: "and" as const, children: [{ field, op: "eq" as const, value }] })
@@ -84,11 +84,30 @@ describe("buildSeriesData", () => {
   })
 })
 
-describe("markFilter", () => {
-  it("uses the row's drill filter, and a nin filter for the Other bucket", () => {
-    const data = buildSeriesData(categories, { topN: 2, additive: () => true })
-    expect(markFilter(data, categories, 0, 0)).toEqual(eq("category", "Fiction"))
-    expect(markFilter(data, categories, 0, 2)).toEqual({ op: "and", children: [{ field: "category", op: "nin", value: ["Fiction", "Poetry"] }] })
+describe("composite marks", () => {
+  const pivot = (langs: number) => {
+    const rows = ["1900s", "1910s"].flatMap((decade) => Array.from({ length: langs }, (_, l) => ({ decade, lang: `l${l}`, books: 10 - l })))
+    const drill = rows.map((x) => ({ op: "and" as const, children: [{ field: "decade", op: "eq" as const, value: x.decade }, { field: "lang", op: "eq" as const, value: x.lang }] }))
+    return result([col("decade", "dimension"), col("lang", "dimension"), col("books", "measure")], rows, { drill })
+  }
+
+  it("addresses the folded Other series per category, past the last result row", () => {
+    const r = pivot(10)
+    const data = buildSeriesData(r, { additive: () => true, maxSeries: 8 })
+    const other = data.series.findIndex((s) => s.key === "Other")
+    expect(data.values[other]).toEqual([6, 6])
+    const ids = data.rows[other]
+    expect(ids.every((id) => id >= r.rows.length)).toBe(true)
+    expect(data.composite?.[ids[0] - r.rows.length]).toEqual({ rows: [7, 8, 9] })
+    expect(data.composite?.[ids[1] - r.rows.length]).toEqual({ rows: [17, 18, 19] })
+  })
+
+  it("gives each category of pivoted data a category-only mark; single-dimension categories keep their row", () => {
+    const r = pivot(2)
+    const data = buildSeriesData(r)
+    expect(data.composite?.[categoryMark(data, 1) - r.rows.length]).toEqual({ rows: [2], fields: ["decade"] })
+    const single = buildSeriesData(categories, { topN: 2, additive: () => true })
+    expect([0, 1, 2].map((c) => categoryMark(single, c))).toEqual([0, 1, -1])
   })
 })
 
@@ -109,14 +128,5 @@ describe("buildScatter / buildHeatmap", () => {
     expect(grid.ys.map((y) => y.label)).toEqual(["Jan", "Feb"])
     expect(grid.cells.find((c) => c.x === 0 && c.y === 1)?.value).toBe(4)
     expect([grid.min, grid.max]).toEqual([0, 4])
-  })
-})
-
-describe("fillPeriods", () => {
-  it("adds the missing period starts between the first and last label", () => {
-    expect(fillPeriods(["2026-01-01", "2026-04-01"], "month")).toEqual(["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"])
-    expect(fillPeriods(["2025-01-01", "2027-01-01"], "year")).toEqual(["2025-01-01", "2026-01-01", "2027-01-01"])
-    expect(fillPeriods(["2026-03-02", "2026-03-16"], "week")).toEqual(["2026-03-02", "2026-03-09", "2026-03-16"])
-    expect(fillPeriods([], "day")).toEqual([])
   })
 })

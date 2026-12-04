@@ -14,7 +14,7 @@ import { selectedMarks } from "../model/cross-filter"
 import { fromQuery, serializeExplorer, type ChartType } from "../model/explorer-state"
 import { isIssueQuery } from "../model/issue"
 import type { Localization } from "../model/format"
-import { markTarget } from "../model/mark-target"
+import { markFilters, markTarget } from "../model/mark-target"
 import { OWNER_ONLY_PROBLEM, describeQueryError } from "../model/query-error"
 import { readSparkline, resolveWidgetQuery, sparkQuery } from "../model/widget-query"
 import { useFormatOptions } from "../shell/use-format-options"
@@ -62,7 +62,8 @@ function useWidgetModel({ widget, host, result, query }: Pick<ResultViewProps, "
   const format = useFormatOptions()
   const build = useMemo(() => buildOptionsFor(host.index, widget.viz, format), [host.index, widget.viz, format])
   const data = useSeriesData(result, build)
-  const selected = useMemo(() => selectedMarks(host.cross, widget.id, result.drill), [host.cross, widget.id, result.drill])
+  const filters = useMemo(() => markFilters(result, data), [result, data])
+  const selected = useMemo(() => selectedMarks(host.cross, widget.id, filters), [host.cross, widget.id, filters])
   const onMark = host.onMark
   const interaction = useMemo<ChartInteraction>(
     () => ({

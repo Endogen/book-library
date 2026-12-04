@@ -3,7 +3,7 @@
 from typing import Any
 
 from booklib.schemas.analytics import AnalyticsQuery
-from booklib.schemas.dashboards import DashboardInput, Widget
+from booklib.schemas.dashboards import DashboardInput, QueryWidget, Widget
 from booklib.services.analytics.catalog import DIMENSIONS, TEMPORAL_DIMENSIONS
 from booklib.services.analytics.groupings import Bucketed
 from booklib.services.analytics.issues import QueryIssue, unknown_key
@@ -28,7 +28,9 @@ def widget_queries(widget: Widget) -> list[AnalyticsQuery]:
     return [query, sparkline_query(query, spark)] if isinstance(spark, dict) else [query]
 
 
-def _bounds_issue(path: str, noun: str, actual: int, bounds: tuple[int, int], kind: str):
+def _bounds_issue(
+    path: str, noun: str, actual: int, bounds: tuple[int, int], kind: str
+) -> list[QueryIssue]:
     low, high = bounds
     if low <= actual <= high:
         return []
@@ -53,9 +55,7 @@ def _first_dimension_issue(query: AnalyticsQuery, rule: ShapeRule, path: str) ->
     ]
 
 
-def _shape_issues(widget: Widget, rule: ShapeRule, path: str) -> list[QueryIssue]:
-    query: AnalyticsQuery = widget.query  # type: ignore[union-attr]
-    kind = widget.type
+def _shape_issues(query: AnalyticsQuery, kind: str, rule: ShapeRule, path: str) -> list[QueryIssue]:
     return [
         *_bounds_issue(
             f"{path}.query.dimensions", "dimensions", len(query.dimensions), rule.dimensions, kind
@@ -97,8 +97,9 @@ def check_widget(widget: Widget, index: int) -> list[QueryIssue]:
     rule = WIDGET_RULES[widget.type]
     issues = _viz_issues(widget, path)
     if rule.needs_query:
-        issues += [i.at(f"{path}.query") for i in check_query(widget.query)]  # type: ignore[union-attr]
-        issues += _shape_issues(widget, rule, path)
+        assert isinstance(widget, QueryWidget)  # WIDGET_RULES and the widget classes agree
+        issues += [i.at(f"{path}.query") for i in check_query(widget.query)]
+        issues += _shape_issues(widget.query, widget.type, rule, path)
     return issues
 
 

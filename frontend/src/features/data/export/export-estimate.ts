@@ -59,10 +59,6 @@ export function parseLastExport(raw: string | null): LastExport | null {
   }
 }
 
-export function readLastExport(): LastExport | null {
-  return parseLastExport(readLastExportRaw())
-}
-
 export function recordLastExport(entry: LastExport): void {
   try {
     window.localStorage.setItem(LAST_EXPORT_KEY, JSON.stringify(entry))

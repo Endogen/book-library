@@ -16,6 +16,7 @@ from tests.transfer_support import (
     book_lines,
     build_rich_library,
     export_all,
+    import_archive,
     manifest_of,
     open_archive,
     sha256,
@@ -48,7 +49,8 @@ async def test_whole_export_is_a_single_dated_download(
     assert disposition.startswith("attachment;")
     assert f'filename="codex-export-{today}.codex"' in disposition
     assert int(response.headers["content-length"]) == len(response.content)
-    assert zipfile.is_zipfile(open_archive(response.content).fp)
+    archive = open_archive(response.content).fp
+    assert archive is not None and zipfile.is_zipfile(archive)
 
 
 async def test_manifest_describes_the_archive(
@@ -229,6 +231,20 @@ async def test_same_filename_with_different_content_gets_distinct_entries(
     assert any(p.endswith("Café Übersicht (2).txt") for p in paths)
     for ref in record["files"]:
         assert sha256(archive.read(ref["path"])) == ref["sha256"]
+
+
+async def test_a_stored_dot_dot_filename_still_exports_a_readable_archive(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    book = await create_book(auth, title="Odd name")
+    await auth.post(f"{API}/books/{book['id']}/files", files={"file": ("a.txt", b"hello")})
+    await session.execute(text("UPDATE book_files SET filename = '..'"))  # stored before the fix
+    await session.commit()
+    content = await export_all(auth)
+    (record,) = book_lines(open_archive(content))
+    assert record["files"][0]["path"] == f"files/{book['id']}/file"
+    response = await import_archive(auth, content, dry_run="true")
+    assert response.status_code == 200, response.text
 
 
 async def test_corrupt_stored_file_aborts_the_export(

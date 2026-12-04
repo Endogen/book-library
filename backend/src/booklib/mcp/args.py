@@ -1,7 +1,7 @@
 """Argument types and parsers shared by the tools."""
 
 import uuid
-from typing import Annotated, Any, TypeVar
+from typing import Annotated, Any, TypeAlias, TypeVar
 
 from pydantic import Field
 
@@ -9,7 +9,8 @@ from booklib.mcp.reply import ActionableError
 
 T = TypeVar("T")
 
-OneOrMany = list[T] | T
+# Not a PEP 695 alias: pydantic would turn that into a $ref in the MCP tool schema.
+OneOrMany: TypeAlias = list[T] | T  # noqa: UP040
 MAX_BATCH = 100
 
 BookIdArg = Annotated[

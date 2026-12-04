@@ -5,8 +5,11 @@ import {
   apiTokensSchema,
   authStateSchema,
   barcodeLookupSchema,
+  bookIdsSchema,
   bookPageSchema,
   bookSchema,
+  bulkDeleteResultSchema,
+  bulkTagResultSchema,
   createdTokenSchema,
   facetsSchema,
   importResultSchema,
@@ -23,17 +26,23 @@ import {
   type ImportStrategy,
   type ProviderUpdate,
 } from "./schemas"
-import { toApiQuery, type BookFilters, type Paging } from "@/lib/filters/codec"
+import { toApiQuery, toSortedFilterQuery, type BookFilters, type Paging } from "@/lib/filters/codec"
 
 export const PAGE_SIZE = 60
 
 export const booksApi = {
   list: (filters: BookFilters, paging: Paging, signal?: AbortSignal) =>
     api.get("/books", { query: toApiQuery(filters, paging), schema: bookPageSchema, signal }),
+  /** Every id matching `filters` (no paging): "select all" over the whole filtered result. */
+  ids: (filters: BookFilters, signal?: AbortSignal) => api.get("/books/ids", { query: toSortedFilterQuery(filters), schema: bookIdsSchema, signal }),
   get: (id: string, signal?: AbortSignal) => api.get(`/books/${encodeURIComponent(id)}`, { schema: bookSchema, signal }),
   create: (input: BookInput) => api.post("/books", input, { schema: bookSchema }),
   update: (id: string, patch: BookPatch) => api.patch(`/books/${encodeURIComponent(id)}`, patch, { schema: bookSchema }),
   remove: (id: string) => api.delete(`/books/${encodeURIComponent(id)}`),
+  /** One transaction on the server, case-insensitive; the same service MCP's add_tags / remove_tags use. */
+  bulkTags: (edit: { ids: readonly string[]; add?: readonly string[]; remove?: readonly string[] }) =>
+    api.post("/books/bulk/tags", { ids: edit.ids, add: edit.add ?? [], remove: edit.remove ?? [] }, { schema: bulkTagResultSchema }),
+  bulkDelete: (ids: readonly string[]) => api.post("/books/bulk/delete", { ids }, { schema: bulkDeleteResultSchema }),
   coverFromUrl: (id: string, url: string) => api.post(`/books/${encodeURIComponent(id)}/cover-from-url`, { url }, { schema: bookSchema }),
   removeFile: (fileId: string) => api.delete(`/files/${encodeURIComponent(fileId)}`),
   refreshLive: (id: string) => api.post(`/books/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: liveRefreshSchema }),

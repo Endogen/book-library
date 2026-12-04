@@ -8,6 +8,8 @@ import boundariesPlugin from "./eslint-rules/module-boundaries.mjs"
  * (eslint-rules/module-boundaries.mjs). It resolves every import source (alias, relative, re-export, dynamic import())
  * before judging it, so the spelling of a path cannot dodge it. The exceptions list lives in that file.
  */
+const OWN_SUSPENSE = "Use Suspense from @/components/suspense: it marks the boundary for <html data-hydrated>."
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -24,6 +26,18 @@ const eslintConfig = defineConfig([
     files: ["**/*.{ts,tsx,mts,mjs}"],
     plugins: { codex: boundariesPlugin },
     rules: { "codex/module-boundaries": "error" },
+  },
+  {
+    // `<html data-hydrated>` must wait for every Suspense boundary; only the wrapper adds the marks it counts.
+    files: ["src/**"],
+    ignores: ["src/components/suspense.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='Suspense']", message: OWN_SUSPENSE },
+        { selector: "JSXMemberExpression[property.name='Suspense']", message: OWN_SUSPENSE },
+      ],
+    },
   },
   {
     // Vendored shadcn primitives: keep upstream shape, only enforce correctness.

@@ -38,7 +38,9 @@ async def remaining(engine: AsyncEngine) -> set[str]:
         return {str(i) for i in await conn.scalars(text("SELECT id FROM images"))}
 
 
-async def sweep(session: AsyncSession, grace: timedelta = timedelta(minutes=30)):
+async def sweep(
+    session: AsyncSession, grace: timedelta = timedelta(minutes=30)
+) -> image_cleanup.CleanupResult:
     return await image_cleanup.delete_orphans(session, grace)
 
 

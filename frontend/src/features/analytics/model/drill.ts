@@ -18,10 +18,3 @@ export function drillScope(query: AnalyticsQuery, drill: FilterGroup, resolved: 
   const range = query.date_range ?? null
   return { filter: andGroups(query.filter, drill), dateRange: range === "all" ? null : range, dateField: query.date_field, resolved: resolved ?? null }
 }
-
-/** The scope as one self-contained filter (for the collection URL): the date range becomes a `between` rule. */
-export function scopeFilter(scope: DrillScope): FilterGroup {
-  if (!scope.dateRange || !scope.resolved) return scope.filter
-  const { field, from, to } = scope.resolved
-  return andGroups(scope.filter, { op: "and", children: [{ field, op: "between", value: [from, to] }] })
-}

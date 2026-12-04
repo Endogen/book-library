@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/codex/EmptyState"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBook } from "@/lib/api/hooks"
+import { ownsArrowKeys } from "@/lib/typing-target"
 import { PreviewBody } from "./preview-body"
 import { useNeighbors } from "./use-neighbors"
 import { usePreviewNav } from "./use-preview-nav"
@@ -27,13 +28,11 @@ function PreviewSkeleton() {
   )
 }
 
-const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.getAttribute("role") === "slider")
-
 /** Left and right arrows step through neighbours unless the user is typing or a confirmation is open. */
 function useArrowKeys(onStep: (to: "next" | "previous") => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target) || document.querySelector("[role=alertdialog]")) return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || ownsArrowKeys(e.target) || document.querySelector("[role=alertdialog]")) return
       if (e.key === "ArrowRight") onStep("next")
       else if (e.key === "ArrowLeft") onStep("previous")
     }

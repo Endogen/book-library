@@ -5,7 +5,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.mcp.runtime import McpRuntime
-from booklib.schemas.analytics import AnalyticsQuery, CatalogResponse, SortSpec
+from booklib.schemas.analytics import (
+    AnalyticsQuery,
+    CatalogResponse,
+    DimensionInfo,
+    FieldInfo,
+    SortSpec,
+)
 from booklib.services import site_settings
 from booklib.services.analytics import describe, engine, health
 from booklib.services.viewer import Viewer
@@ -32,7 +38,7 @@ PUBLIC_TOTALS = {
 OWNER_TOTALS = {
     "money_spent": "spent",
     "value_change": "value_delta",
-    "books_with_digital_copies": "files",
+    "books_with_digital_copies": "books_with_files",
 }
 NEXT_STEPS = [
     "search_books: list or filter books (query, author, tag, read_status ...)",
@@ -113,7 +119,8 @@ def _field(field: Any) -> dict[str, Any]:
 
 def _operators(catalog: CatalogResponse) -> dict[str, list[str]]:
     """Filter operators per value kind (taken from the entries themselves)."""
-    return {item.value_kind: item.filter_ops for item in [*catalog.dimensions, *catalog.fields]}
+    entries: list[DimensionInfo | FieldInfo] = [*catalog.dimensions, *catalog.fields]
+    return {item.value_kind: item.filter_ops for item in entries}
 
 
 def catalog_view(viewer: Viewer, section: str = "all") -> dict[str, Any]:

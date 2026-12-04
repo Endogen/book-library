@@ -9,7 +9,16 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Date, Integer, cast, extract, func, literal
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    Integer,
+    SQLColumnExpression,
+    cast,
+    extract,
+    func,
+    literal,
+)
 
 from booklib.schemas.analytics import FilterRule
 from booklib.services.analytics import temporal
@@ -19,7 +28,8 @@ from booklib.services.analytics.temporal import Window
 UNKNOWN = "Unknown"
 MAX_DOMAIN = 1000
 MAX_SERIES_DOMAIN = 120  # one 'Meditations' (AD 180) must not turn a decade chart into 180 bars
-Source = Callable[[], ColumnElement]
+Expr = SQLColumnExpression[Any]  # any SQL column expression, mapped attributes (Book.x) included
+Source = Callable[[], Expr]
 
 
 @dataclass(frozen=True)
@@ -32,21 +42,21 @@ class DimPlan:
     window: Window | None = None  # date_range when this dimension is the date_field
 
 
-def clean_text(column: ColumnElement) -> ColumnElement:
+def clean_text(column: Expr) -> ColumnElement:
     """Blank strings count as missing."""
     return func.nullif(func.btrim(column), "")
 
 
 def _range(first: int, last: int, step: int = 1, limit: int = MAX_DOMAIN) -> list[int] | None:
-    values = list(range(first, last + 1, step))
-    return values if len(values) <= limit else None
+    values = range(first, last + 1, step)
+    return list(values) if len(values) <= limit else None
 
 
 class Grouping:
     fan_out = False
     ordered = False  # natural order of the dimension itself is the default sort
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         raise NotImplementedError
 
     def normalise(self, raw: Any) -> Any:
@@ -69,7 +79,7 @@ class Grouping:
 class Plain(Grouping):
     source: Source
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return clean_text(self.source())
 
 
@@ -80,7 +90,7 @@ class FanOut(Grouping):
     array: Source
     fan_out = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         assert plan.source is not None
         return clean_text(plan.source)
 
@@ -91,7 +101,7 @@ class Enum(Grouping):
     values: tuple[str, ...]
     ordered = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return self.source()
 
     def normalise(self, raw: Any) -> Any:
@@ -105,14 +115,11 @@ class Enum(Grouping):
 class Boolean(Grouping):
     source: Source
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return self.source()
 
     def label(self, raw: Any, plan: DimPlan) -> Any:
         return "Yes" if raw else "No"
-
-    def sort_key(self, raw: Any) -> Any:
-        return not raw
 
 
 @dataclass(frozen=True)
@@ -125,7 +132,7 @@ class Bucketed(Grouping):
     minimum_step: Decimal = Decimal(1)
     ordered = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         assert plan.scheme is not None
         return plan.scheme.index_expr(self.source())
 
@@ -146,7 +153,7 @@ class Bucketed(Grouping):
     def domain(self, observed: list[Any], plan: DimPlan) -> list[Any] | None:
         if not observed or plan.scheme is None:
             return None
-        return plan.scheme.indices(int(min(observed)), int(max(observed)))
+        return _range(int(min(observed)), int(max(observed)))
 
 
 @dataclass(frozen=True)
@@ -154,7 +161,7 @@ class Temporal(Grouping):
     source: Source  # date-valued
     ordered = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return cast(func.date_trunc(literal(plan.grain), self.source()), Date)
 
     def label(self, raw: date, plan: DimPlan) -> str:
@@ -186,7 +193,7 @@ class DatePart(Grouping):
     names: tuple[str, ...]
     ordered = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return cast(extract(self.part, self.source()), Integer)
 
     def label(self, raw: Any, plan: DimPlan) -> str:
@@ -205,7 +212,7 @@ class IntegerSeries(Grouping):
     suffix: str = ""
     ordered = True
 
-    def expr(self, plan: DimPlan) -> ColumnElement:
+    def expr(self, plan: DimPlan) -> Expr:
         return self.source()
 
     def label(self, raw: Any, plan: DimPlan) -> str:

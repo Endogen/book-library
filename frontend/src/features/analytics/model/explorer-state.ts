@@ -17,7 +17,7 @@ import {
   type TimeGrain,
   type WidgetType,
 } from "@/lib/api/schemas/analytics"
-import { parseGroup, serializeGroup } from "@/lib/filters/group"
+import { GROUP_PARAM, parseGroup, serializeGroup } from "@/lib/filters/group"
 import { prune } from "./filter-model"
 import { rangeFromParam, rangeToParam } from "./view-state"
 
@@ -127,14 +127,14 @@ function parseLimit(raw: string | null): number | null {
 
 export function parseExplorer(params: URLSearchParams): ExplorerState {
   const base = defaultExplorerState()
-  const hasQuery = ["m", "g", "s", "f", "range", "limit", "t"].some((k) => params.has(k))
+  const hasQuery = ["m", "g", "s", GROUP_PARAM, "range", "limit", "t"].some((k) => params.has(k))
   if (!hasQuery) return base
   const group = csv(params.get("g")).slice(0, MAX_GROUP)
   return {
     measures: csv(params.get("m")).length ? csv(params.get("m")) : base.measures,
     group,
     split: group.length > 0 ? params.get("s") || null : null,
-    filter: parseGroup(params.get("f")),
+    filter: parseGroup(params.get(GROUP_PARAM)),
     range: rangeFromParam(params.get("range")),
     dateField: params.get("df") || base.dateField,
     grain: inList(TIME_GRAINS, params.get("grain")),
@@ -153,7 +153,7 @@ export function serializeExplorer(s: ExplorerState): URLSearchParams {
   p.set("m", s.measures.join(","))
   set("g", s.group.join(",") || null)
   set("s", s.split)
-  set("f", serializeGroup(s.filter))
+  set(GROUP_PARAM, serializeGroup(s.filter))
   set("range", rangeToParam(s.range))
   set("df", s.dateField !== "added_at" ? s.dateField : null)
   set("grain", s.grain)

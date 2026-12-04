@@ -4,14 +4,15 @@ from datetime import date, timedelta
 
 import pytest
 
-from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck
+from booklib.schemas.analytics import FilterGroup, FilterRule, HealthCheck, Insight
 from booklib.services.analytics import insight_rules as r
 from booklib.services.analytics.temporal import Window
+from tests.analytics.support import rule_tuples
 
 
-def rules_of(insight) -> list[tuple[str, str, object]]:
-    assert insight.filter is not None
-    return [(c.field, c.op, c.value) for c in insight.filter.children]  # type: ignore[union-attr]
+def rules_of(insight: Insight | None) -> list[tuple[str, str, object]]:
+    assert insight is not None
+    return rule_tuples(insight.filter)
 
 
 # ------------------------------------------------------------------------ composition

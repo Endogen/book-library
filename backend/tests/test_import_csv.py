@@ -362,6 +362,25 @@ async def test_generic_csv_collector_columns_and_forgiving_cells(auth: httpx.Asy
     assert books["Quarter"]["published_date"] == "1999-03"
 
 
+async def test_a_bad_price_drops_only_the_price_and_series_numbers_take_the_first_number(
+    auth: httpx.AsyncClient,
+) -> None:
+    rows = [
+        ["title", "price", "series", "series number"],
+        ["Grouped", "$1,234", "Saga", "Vol. 3"],
+        ["Negative", "-3.00", "Saga", "1 of 3"],
+        ["Too precise", "12.345", "", ""],
+    ]
+    result = await csv_ok(auth, to_csv(rows))
+    assert (result["imported"], result["errors"]) == (3, [])
+    warned = {w["line"]: w["message"] for w in result["warnings"]}
+    assert "-3.00" in warned[3] and "12.345" in warned[4]
+    books = await library(auth)
+    assert books["Grouped"]["buy_price"] == 1234 and books["Grouped"]["series_index"] == 3
+    assert books["Negative"]["buy_price"] is None and books["Negative"]["series_index"] == 1
+    assert books["Too precise"]["buy_price"] is None
+
+
 async def test_a_cell_above_the_csv_field_limit_is_reported_not_a_server_error(
     auth: httpx.AsyncClient,
 ) -> None:

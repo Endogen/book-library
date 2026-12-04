@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test"
 import { createMockApi, type MockApi, type MockApiOptions } from "../../fixtures/mock-api"
 import { readSampleFile } from "../../fixtures/node-samples"
+import { readUpload } from "../../fixtures/transfer"
 
 export interface InstalledMock {
   api: MockApi
@@ -27,12 +28,13 @@ export async function mockApi(page: Page, options: MockApiOptions & { authed?: b
     const url = new URL(request.url())
     requests.push(`${request.method()} ${url.pathname}${url.search}`)
     const body = request.postDataBuffer()
-    const isJson = (request.headers()["content-type"] ?? "").includes("json")
+    const contentType = request.headers()["content-type"] ?? ""
+    const isJson = contentType.includes("json")
     const res = api.handle({
       method: request.method(),
       pathname: url.pathname,
       search: url.searchParams,
-      body: isJson && body ? JSON.parse(body.toString("utf8")) : null,
+      body: isJson && body ? JSON.parse(body.toString("utf8")) : await readUpload(contentType, body),
       session,
     })
     if (res.delayMs) await new Promise((r) => setTimeout(r, res.delayMs))

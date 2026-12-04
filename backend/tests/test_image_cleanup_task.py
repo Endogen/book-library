@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -38,7 +39,11 @@ def test_settings_default_to_off_and_reject_nonsense() -> None:
     settings = Settings(_env_file=None)
     assert settings.image_cleanup_interval_minutes == 0
     assert settings.image_cleanup_grace_minutes == 60
-    for bad in ({"image_cleanup_interval_minutes": -1}, {"image_cleanup_grace_minutes": 0}):
+    bad_values: list[dict[str, Any]] = [
+        {"image_cleanup_interval_minutes": -1},
+        {"image_cleanup_grace_minutes": 0},
+    ]
+    for bad in bad_values:
         with pytest.raises(ValidationError):
             Settings(_env_file=None, **bad)
 

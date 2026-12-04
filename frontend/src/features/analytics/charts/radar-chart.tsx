@@ -1,5 +1,6 @@
 "use client"
 
+import { categoryMark } from "../model/chart-data"
 import { fitText } from "./axis"
 import { ChartViewport, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
@@ -59,7 +60,7 @@ function Web(props: Inner) {
       {data.categories.map((cat, c) => {
         const [mx, my] = point(cx, cy, r, c, n)
         return (
-          <MarkGroup key={cat.key} row={data.rows[0]?.[c] ?? -2} label={`${cat.label}: ${data.series.map((s, i) => `${s.label} ${fmt(i, data.values[i][c])}`).join(", ")}`} interaction={interaction} tabbable={c === 0} helpers={helpers} content={tipFor(props, c, interaction?.onMark ? CLICK_HINT : undefined)}>
+          <MarkGroup key={cat.key} row={categoryMark(data, c)} label={`${cat.label}: ${data.series.map((s, i) => `${s.label} ${fmt(i, data.values[i][c])}`).join(", ")}`} interaction={interaction} tabbable={c === 0} helpers={helpers} content={tipFor(props, c, interaction?.onMark ? CLICK_HINT : undefined)}>
             <circle cx={mx} cy={my} r={14} fill="transparent" />
             {data.series.map((s, i) => {
               const [x, y] = point(cx, cy, ((data.values[i][c] ?? 0) / max) * r, c, n)

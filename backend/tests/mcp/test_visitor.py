@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from tests.conftest import ADMIN_PASSWORD, client_for
 from tests.helpers import create_book
 from tests.mcp.conftest import AppFactory, new_token
-from tests.mcp.support import call, connect, expect_error, payload, text_of
+from tests.mcp.support import call, connect, expect_error, payload, text_block, text_of
 
 PRIVATE_TEXT = ("gift from Anna", "Attic box 3", "Hugendubel")
 PRIVATE_KEYS = {"buy_price", "buy_date", "bought_at", "notes", "lent_to", "location"}
@@ -44,7 +44,7 @@ async def test_an_anonymous_caller_gets_redacted_books(make_app: AppFactory) -> 
     assert listed["condition"] == "good" and listed["buy_currency"] == "EUR"
     assert not PRIVATE_KEYS & single["book"].keys()
     assert single["book"]["condition"] == "good"
-    document = json.loads(resource.contents[0].text)
+    document = json.loads(text_block(resource.contents[0]))
     assert not PRIVATE_KEYS & document.keys()
     for text in PRIVATE_TEXT:
         assert text not in json.dumps([found, single, document])
@@ -60,7 +60,7 @@ async def test_a_token_holder_gets_the_whole_record(make_app: AppFactory) -> Non
             resource = await client.read_resource(f"codex://book/{book['id']}")
     assert found["items"][0]["buy_price"] == 12.5
     assert single["book"]["notes"] == "gift from Anna"
-    assert json.loads(resource.contents[0].text)["location"] == "Attic box 3"
+    assert json.loads(text_block(resource.contents[0]))["location"] == "Attic box 3"
 
 
 async def test_an_anonymous_caller_cannot_filter_by_private_fields(make_app: AppFactory) -> None:
@@ -117,9 +117,9 @@ async def test_the_catalog_and_overview_hide_private_entries_from_anonymous_call
     assert "location" not in {d["key"] for d in catalog["dimensions"]}
     assert "lent_to" not in {f["key"] for f in catalog["fields"]}
     assert "spent" in {m["key"] for m in full["measures"]}
-    assert "spent" not in resource.contents[0].text
+    assert "spent" not in text_block(resource.contents[0])
     for private in ("money_spent", "value_change", "books_with_digital_copies"):
-        assert private not in overview and private not in summary.contents[0].text
+        assert private not in overview and private not in text_block(summary.contents[0])
         assert private in owner_overview
 
 

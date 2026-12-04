@@ -5,7 +5,6 @@ import { useId, type ReactNode } from "react"
 import { PageHeader, PageShell } from "@/components/codex/PageShell"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequireAuth } from "@/features/auth"
-import { useMediaQuery } from "@/hooks/use-media-query"
 import { useUrlTab } from "@/hooks/use-url-tab"
 import { cn } from "@/lib/utils"
 import { DataSection } from "@/features/data"
@@ -27,18 +26,64 @@ const PANELS: Record<SettingsTab, () => ReactNode> = {
 
 function PanelHeading({ info }: { info: TabInfo }) {
   return (
-    <header className="mb-5 border-b border-border pb-3">
+    <header className="mb-5 hidden border-b border-border pb-3 md:block">
       <h2 className="font-display text-title leading-tight font-medium">{info.label}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{info.summary}</p>
     </header>
   )
 }
 
-/** Desktop: a left rail of tabs, the active panel beside it. */
-function RailLayout({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab) => void }) {
+/** Phones only: the section's disclosure button (the open section is the `?tab=`). */
+function DisclosureButton({ info, open, panelId, onToggle }: { info: TabInfo; open: boolean; panelId: string; onToggle: () => void }) {
   return (
-    <Tabs value={tab} onValueChange={(v) => onTab(parseTab(String(v)))} orientation="vertical" className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
-      <TabsList variant="line" aria-label="Settings sections" className="sticky top-[4.75rem] w-full flex-col items-stretch gap-0.5 border-r border-border p-0 pr-3">
+    <h2 className="md:hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className="flex min-h-14 w-full items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <info.icon className="size-5 text-brass-text" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="font-display block text-lg leading-tight">{info.label}</span>
+          <span className="block truncate text-xs text-muted-foreground">{info.summary}</span>
+        </span>
+        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+    </h2>
+  )
+}
+
+function Section({ info, open, panels, onTab }: { info: TabInfo; open: boolean; panels: SettingsPanels; onTab: (tab: SettingsTab) => void }) {
+  const panelId = `${useId()}-panel`
+  return (
+    <section className="max-md:border-b max-md:border-border max-md:first:border-t">
+      <DisclosureButton info={info} open={open} panelId={panelId} onToggle={() => onTab(info.id)} />
+      <TabsContent value={info.id} id={panelId} className="min-w-0 text-base max-md:pt-2 max-md:pb-6">
+        <PanelHeading info={info} />
+        {panels[info.id]()}
+      </TabsContent>
+    </section>
+  )
+}
+
+export type SettingsPanels = Record<SettingsTab, () => ReactNode>
+
+/**
+ * One tree for every width: a left rail of tabs from `md` up, stacked disclosures on phones, switched by CSS only.
+ * Swapping two layouts on a media query would remount the open panel when a phone rotates across the breakpoint,
+ * losing the one-time API token reveal, a running import or export, and half-filled forms.
+ */
+export function SettingsLayout({ tab, onTab, panels = PANELS }: { tab: SettingsTab; onTab: (tab: SettingsTab) => void; panels?: SettingsPanels }) {
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(v) => onTab(parseTab(String(v)))}
+      orientation="vertical"
+      className="flex-col gap-0 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12"
+    >
+      <TabsList variant="line" aria-label="Settings sections" className="sticky top-[4.75rem] hidden w-full flex-col items-stretch gap-0.5 border-r border-border p-0 pr-3 md:flex">
         {TAB_INFO.map((info) => (
           <TabsTrigger
             key={info.id}
@@ -50,63 +95,18 @@ function RailLayout({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab
           </TabsTrigger>
         ))}
       </TabsList>
-      {TAB_INFO.map((info) => (
-        <TabsContent key={info.id} value={info.id} className="min-w-0 text-base">
-          <PanelHeading info={info} />
-          {PANELS[info.id]()}
-        </TabsContent>
-      ))}
+      <div className="min-w-0">
+        {TAB_INFO.map((info) => (
+          <Section key={info.id} info={info} open={info.id === tab} panels={panels} onTab={onTab} />
+        ))}
+      </div>
     </Tabs>
-  )
-}
-
-function Disclosure({ info, open, onToggle, children }: { info: TabInfo; open: boolean; onToggle: () => void; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="border-b border-border first:border-t">
-      <h2>
-        <button
-          type="button"
-          id={`${id}-trigger`}
-          aria-expanded={open}
-          aria-controls={`${id}-panel`}
-          onClick={onToggle}
-          className="flex min-h-14 w-full items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <info.icon className="size-5 text-brass-text" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="font-display block text-lg leading-tight">{info.label}</span>
-            <span className="block truncate text-xs text-muted-foreground">{info.summary}</span>
-          </span>
-          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
-        </button>
-      </h2>
-      {open && (
-        <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-trigger`} className="pt-2 pb-6">
-          {children}
-        </div>
-      )}
-    </section>
-  )
-}
-
-/** Phones: stacked disclosures, one open at a time (the open one is the `?tab=`). */
-function StackLayout({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab) => void }) {
-  return (
-    <div>
-      {TAB_INFO.map((info) => (
-        <Disclosure key={info.id} info={info} open={info.id === tab} onToggle={() => onTab(info.id)}>
-          {PANELS[info.id]()}
-        </Disclosure>
-      ))}
-    </div>
   )
 }
 
 function SettingsBody() {
   const [tab, setTab] = useUrlTab(parseTab)
-  const mobile = useMediaQuery("(max-width: 767px)")
-  return mobile ? <StackLayout tab={tab} onTab={setTab} /> : <RailLayout tab={tab} onTab={setTab} />
+  return <SettingsLayout tab={tab} onTab={setTab} />
 }
 
 export function SettingsPage() {

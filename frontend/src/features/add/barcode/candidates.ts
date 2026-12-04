@@ -89,11 +89,6 @@ export function differingFields(entries: ProviderCandidate[]): CompareField[] {
   return COMPARE_FIELDS.filter((f) => fieldOptions(f.key, entries).length > 1).map((f) => f.key)
 }
 
-/** Fields at least one provider has a value for. */
-export function availableFields(entries: ProviderCandidate[]): CompareField[] {
-  return COMPARE_FIELDS.filter((f) => fieldOptions(f.key, entries).length > 0).map((f) => f.key)
-}
-
 const hasValue = (entries: ProviderCandidate[], provider: string, field: CompareField) =>
   entries.some((e) => e.provider === provider && rawValue(e.candidate, field) !== null)
 

@@ -1,7 +1,8 @@
 """Query-string models for listing/filtering books.
 
 ``BookFilters`` is shared with the analytics drill-down (``book_filters``: the same
-params as /books); ``BookListQuery`` adds sorting and pagination.
+params as /books); ``BookSortQuery`` adds sorting (``/books/ids``), ``BookListQuery``
+adds pagination.
 """
 
 import re
@@ -51,14 +52,14 @@ class BookFilters(BaseModel):
         return value
 
 
-class BookListQuery(BookFilters):
+class BookSortQuery(BookFilters):
+    """The filters plus an order: ``GET /books/ids`` (every match, no paging)."""
+
     sort: str | None = Field(
         default=None,
         description=f"One of {', '.join(SORT_KEYS)} (prefix '-' for descending). "
         "Defaults to relevance when `q` is given, else title.",
     )
-    limit: Annotated[int, Field(ge=1, le=200)] = 50
-    offset: Annotated[int, Field(ge=0)] = 0
 
     @field_validator("sort")
     @classmethod
@@ -68,3 +69,8 @@ class BookListQuery(BookFilters):
                 f"sort must be one of {', '.join(SORT_KEYS)} (optionally prefixed by -)"
             )
         return value
+
+
+class BookListQuery(BookSortQuery):
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+    offset: Annotated[int, Field(ge=0)] = 0

@@ -1,7 +1,7 @@
 import { DEMO } from "@/demo/config"
 import { CollectionStatic } from "@/features/collection"
 import { CollectionServer, CollectionSkeleton } from "@/features/collection/server"
-import { Suspense } from "react"
+import { Suspense } from "@/components/suspense"
 
 export const metadata = { title: "The collection" }
 

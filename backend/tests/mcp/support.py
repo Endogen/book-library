@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx2
+import pytest
 from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
-from mcp_types import CallToolResult
+from mcp_types import CallToolResult, TextContent, TextResourceContents
 
 URL = "http://test/mcp"
 
@@ -44,6 +45,12 @@ def payload(result: CallToolResult) -> dict[str, Any]:
     return result.structured_content
 
 
+def text_block(block: object) -> str:
+    """The text of a content block or resource entry that must be text."""
+    assert isinstance(block, TextContent | TextResourceContents), block
+    return block.text
+
+
 def text_of(result: CallToolResult) -> str:
     return "\n".join(block.text for block in result.content if hasattr(block, "text"))
 
@@ -54,7 +61,7 @@ async def rpc(
     params: dict[str, Any] | None = None,
     token: str | None = None,
     headers: dict[str, str] | None = None,
-):
+) -> httpx2.Response:
     """One raw JSON-RPC POST (no handshake needed on the stateless server)."""
     body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
     sent = {"Accept": "application/json, text/event-stream", **(headers or {})}
@@ -70,6 +77,3 @@ async def expect_error(awaitable: Any) -> MCPError:
     with pytest.raises(MCPError) as caught:
         await awaitable
     return caught.value
-
-
-import pytest  # noqa: E402  (kept at the bottom: only expect_error needs it)

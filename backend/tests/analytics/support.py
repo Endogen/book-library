@@ -7,6 +7,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from booklib.schemas.analytics import FilterGroup, FilterRule
 from tests.helpers import create_book
 
 Q = "/api/v1/analytics/query"
@@ -17,6 +18,16 @@ async def query(http: httpx.AsyncClient, **body: Any) -> dict[str, Any]:
     response = await http.post(Q, json=body)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def rule_tuples(group: FilterGroup | None) -> list[tuple[str, str, object]]:
+    """(field, op, value) of each rule of a flat filter group."""
+    assert group is not None
+    tuples: list[tuple[str, str, object]] = []
+    for child in group.children:
+        assert isinstance(child, FilterRule), child
+        tuples.append((child.field, child.op, child.value))
+    return tuples
 
 
 def by(result: dict[str, Any], dim: str, measure: str) -> dict[Any, Any]:

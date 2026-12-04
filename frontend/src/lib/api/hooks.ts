@@ -108,8 +108,25 @@ export function useRefetchWhenViewerChanges() {
 
 /* --------------------------------------------------------------- mutations */
 
-function invalidateBooks(qc: QueryClient) {
-  return Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
+/**
+ * Refetch every book list and detail, the facet counts and the analytics computed from the books (results, drill-down,
+ * insights, health, goals; not the catalog, not the dashboard definitions): what any change to the library's books needs.
+ */
+export function invalidateBooks(qc: QueryClient) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: qk.books.all }),
+    qc.invalidateQueries({ queryKey: qk.facets }),
+    ...qk.analytics.fromBooks.map((queryKey) => qc.invalidateQueries({ queryKey })),
+  ])
+}
+
+/**
+ * After deleting books: a deleted book's detail must be forgotten, not refetched (the refetch would 404 and flash
+ * "not found" before the redirect lands); every list and the facet counts refetch.
+ */
+export function forgetDeletedBooks(qc: QueryClient, ids: readonly string[]) {
+  for (const id of ids) qc.removeQueries({ queryKey: qk.books.detail(id) })
+  return invalidateBooks(qc)
 }
 
 /** Sets or clears the star rating. The detail cache changes at once (the stars stay where the owner clicked) and rolls back on failure. */
@@ -141,11 +158,7 @@ export function useDeleteBooks() {
       if (failed) throw new Error(`${failed} of ${ids.length} books could not be deleted.`)
       return ids.length
     },
-    onSettled: (_done, _error, ids) => {
-      // A deleted book's detail must be forgotten, not refetched: the refetch would 404 and flash "not found" before the redirect lands.
-      for (const id of ids) qc.removeQueries({ queryKey: qk.books.detail(id) })
-      return invalidateBooks(qc)
-    },
+    onSettled: (_done, _error, ids) => forgetDeletedBooks(qc, ids),
   })
 }
 
@@ -198,7 +211,7 @@ export function useImportFile() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (args: Parameters<typeof dataApi.importFile>[1] & { file: File }) => dataApi.importFile(args.file, args),
-    onSuccess: (_result, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
+    onSettled: (_result, _error, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
   })
 }
 
@@ -206,11 +219,14 @@ export function useImportCsv() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (args: Parameters<typeof dataApi.importCsv>[1] & { file: File }) => dataApi.importCsv(args.file, args),
-    onSuccess: (_result, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
+    onSettled: (_result, _error, args) => (args.dryRun ? undefined : invalidateAfterImport(qc)),
   })
 }
 
-/** An import can change books, facets, settings and providers (whole-library archives carry both). */
+/**
+ * An import can change books, facets, settings and providers (whole-library archives carry both). Runs after a
+ * failed or aborted real import too: once the upload is through, the server finishes the import whatever the browser does.
+ */
 function invalidateAfterImport(qc: QueryClient) {
   return Promise.all([
     invalidateBooks(qc),

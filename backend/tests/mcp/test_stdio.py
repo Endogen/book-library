@@ -8,12 +8,13 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from booklib.services import tokens
 from tests.conftest import ADMIN_PASSWORD, BACKEND_DIR
-from tests.mcp.support import call, payload
+from tests.mcp.support import call, payload, text_block
 
 
 def parameters(pg_url: str, **extra: str) -> StdioServerParameters:
@@ -56,7 +57,7 @@ async def test_stdio_has_resources_and_prompts(pg_url: str) -> None:
     async with stdio_session(pg_url) as client:
         resource = await client.read_resource("codex://providers")
         prompts = {p.name for p in (await client.list_prompts()).prompts}
-    assert json.loads(resource.contents[0].text)
+    assert json.loads(text_block(resource.contents[0]))
     assert "catalogue_new_books" in prompts
 
 
@@ -73,7 +74,9 @@ async def test_stdio_uses_the_public_url_for_export_links(pg_url: str) -> None:
     assert result["download"]["url"].startswith("https://codex.example/api/v1/export/download?t=")
 
 
-async def test_a_valid_mcp_token_is_accepted_at_start(pg_url: str, app, token: str) -> None:
+async def test_a_valid_mcp_token_is_accepted_at_start(
+    pg_url: str, app: FastAPI, token: str
+) -> None:
     async with stdio_session(pg_url, BOOKLIB_MCP_TOKEN=token) as client:
         assert payload(await call(client, "collection_overview"))["total_books"] == 0
 
@@ -100,7 +103,7 @@ def test_a_wrong_mcp_token_stops_the_server_with_an_explanation(pg_url: str) -> 
     assert done.stdout == ""  # stdout is reserved for the protocol
 
 
-async def test_a_revoked_mcp_token_is_rejected_too(pg_url: str, app) -> None:
+async def test_a_revoked_mcp_token_is_rejected_too(pg_url: str, app: FastAPI) -> None:
     async with app.state.session_factory() as session:
         row, plaintext = await tokens.create_token(session, "gone")
         await tokens.revoke_token(session, row.id)

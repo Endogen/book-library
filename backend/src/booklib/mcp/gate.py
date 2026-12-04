@@ -32,7 +32,7 @@ class Rejection(Exception):
 
 
 def _bearer_present(header: str | None) -> bool:
-    return bool(header) and header.lower().startswith("bearer ")  # type: ignore[union-attr]
+    return header is not None and header.lower().startswith("bearer ")
 
 
 class McpGate:

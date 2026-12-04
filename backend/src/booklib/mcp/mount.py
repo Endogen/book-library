@@ -9,8 +9,6 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.routing import Route
 
-from booklib.api import agent_docs
-from booklib.mcp import downloads
 from booklib.mcp.gate import McpGate
 from booklib.mcp.runtime import McpRuntime
 from booklib.mcp.server import build_server
@@ -64,7 +62,7 @@ def _compose_lifespan(app: FastAPI, manager: StreamableHTTPSessionManager) -> No
 
 
 def mount_mcp(app: FastAPI) -> None:
-    """Expose the tools at ``/mcp`` and the signed export download under ``/api/v1``."""
+    """Expose the tools at ``/mcp`` (``create_app`` adds the REST routes and agent docs)."""
     runtime = McpRuntime(app)
     server = build_server(runtime)
     server.streamable_http_app(
@@ -76,7 +74,5 @@ def mount_mcp(app: FastAPI) -> None:
     )
     gate = McpGate(runtime, server.session_manager.handle_request)
     app.router.routes.extend(Route(path, endpoint=gate) for path in MCP_PATHS)
-    app.include_router(downloads.router, prefix="/api/v1")
-    agent_docs.install(app)  # documented OpenAPI + GET /llms.txt
     app.state.mcp_server = server
     _compose_lifespan(app, server.session_manager)

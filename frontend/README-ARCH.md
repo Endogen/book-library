@@ -26,14 +26,14 @@ src/app/                      routes only: thin files that compose features/. la
   @modal/(.)books/[id]/       intercepting route: soft links to /books/[id] open the preview over the current page
   books/[id]/{,read,edit}/    full pages (hard navigation / refresh)
 src/features/<feature>/       everything a feature owns: components, hooks, tests. collection/, book/, auth/, add/ ...
-src/components/codex/         shared design-system primitives (BookCover, PaperCard, ChartCard ...), exported from index.ts
+src/components/codex/         shared design-system primitives (BookCover, PaperCard, ChartCard ...), imported per file
 src/components/shell/         app chrome, generic: top bar (feature UI arrives as slots), bottom nav + FAB, global search, command palette dialog, theme toggle, nav.ts
 src/components/ui/            shadcn primitives (base-ui), restyled. Keep upstream shape; do not add app logic here
 src/components/providers/     QueryProvider (the TanStack client); the app-wide <Providers/> composition lives in src/app/providers.tsx
 src/features/<feature>/index.ts  the feature's public surface: everything outside the feature imports from here (see ARCHITECTURE.md, "Frontend module boundaries")
 src/lib/api/                  client.ts (fetch + ApiError), schemas/ (zod, one file per resource), resources.ts (fetchers), hooks.ts, analytics.ts, keys.ts (qk)
 src/lib/filters/              codec.ts (BookFilters <-> URL <-> /books query) and group.ts (FilterGroup <-> BookFilters <-> URL)
-src/lib/                      motion.ts, chart-tokens.ts, book-visuals.ts, format.ts, utils.ts
+src/lib/                      motion.ts, chart-tokens.ts, chart-text.ts, book-visuals.ts, format.ts, utils.ts
 src/hooks/                    tiny shared hooks (useHydrated, debounce)
 src/test/                     fetch mock + render helpers for vitest
 fixtures/                     fixture books (+ generated covers) and the framework-free mock API (also analytics)
@@ -55,14 +55,15 @@ internals (go through its exported components/hooks); anything used by two featu
    }
    ```
    Anything that reads `searchParams`, `params` or cookies must be awaited inside a `<Suspense>` child
-   (see `app/page.tsx` and `app/@modal/(.)books/[id]/page.tsx`).
+   (see `app/page.tsx` and `app/@modal/(.)books/[id]/page.tsx`). Take `Suspense` from `@/components/suspense`, not
+   from React (ESLint enforces it): it marks the boundary, so `<html data-hydrated>` waits until it is live.
 2. Put the interactive part in `src/features/<feature>/` as a `"use client"` component using the hooks
    from `@/lib/api` (never call `fetch` directly).
 3. Owner-only screens wrap their body in `<RequireAuth>` (`features/auth`): visitors get the sign-in prompt,
    the page never flashes. Owner-only buttons use `useAuth().authenticated`.
 4. Add a nav entry once in `components/shell/nav.ts` (`NAV_ITEMS`); the top bar, bottom nav and palette all read it.
 5. Add a smoke case to `e2e/smoke.spec.ts` (use `hydrated(page)` before interacting; server HTML is visible
-   before React attaches).
+   before React attaches), and the route to `e2e/hydrated-flag.spec.ts`.
 
 ## Data layer
 
@@ -78,9 +79,9 @@ internals (go through its exported components/hooks); anything used by two featu
   `useProviders`, `useSettings`, `useTokens`, mutations (`useDeleteBooks`, `useRateBook`,
   `useImportFile`, `useImportCsv` ...; lookups and book create/update go through `booksApi` / `lookupApi` directly; export is `downloadExport` in `lib/api/transfer.ts`, not a hook), `useAuth()` and the analytics set
   (`useAnalyticsCatalog`, `useAnalyticsQuery`, `useAnalyticsBooks`, `useInsights`, `useAnalyticsHealth`, `useGoals`,
-  `useDashboards`, `useDashboard`, dashboard mutations). Keys come from `qk` in `keys.ts`; invalidate by prefix.
+  `useDashboards`, dashboard mutations). Keys come from `qk` in `keys.ts`; invalidate by prefix.
 - **Filters have ONE codec** (`lib/filters`). `parseFilters/serializeFilters/applyFilters/toApiQuery/activeChips`
-  turn the URL into the `/books` query and chips. `group.ts` bridges to analytics: `bookFiltersToGroup`,
+  turn the URL into the `/books` query and chips. `group.ts` bridges to analytics:
   `groupToBookFilters`, `drilldownHref(group)` (null when the collection cannot express the filter, so hide the link),
   and `serializeGroup/parseGroup` for `?f=<json>`. Multi-values use repeated params (`tag=a&tag=b`), which is what
   FastAPI reads; repeated `author|tag|category` mean ALL, `rarity|condition|read_status|binding|language` mean ANY.
@@ -114,11 +115,14 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
 - **Fonts** (`app/fonts.ts`): Fraunces (display), Geist (UI), Geist Mono (barcodes/ISBN) via `next/font`.
 - **Primitives** (`components/codex`): `BookCover`, `GeneratedCover` (typographic fallback), `Chamfer`, `PaperCard`,
   `RatingStars` (slider semantics), `RarityBadge`, `Ribbon`, `EmptyState`, `PageShell/PageHeader`,
-  `ChartCard` + `ChartLegend`.
+  `ChartCard` + `ChartLegend`, and the frame for hand-built SVG charts: `ChartViewport` (measured size, the portal tooltip,
+  roving keyboard focus across `[data-mark]`s) and `ChartAxes` (`ValueGrid`). There is no chart library: charts are SVG drawn
+  with `d3-scale`/`d3-shape`; the analytics kit (`features/analytics/charts/kit.tsx`) adds mark interaction on top, and the
+  book page's price history (`features/book/detail/sections/market-chart.tsx`) uses the frame directly.
 - **Chart tokens**: `--chart-1..8` categorical (checked under deuteranopia/protanopia/tritanopia simulation, min pairwise
   CIE76 distance 19, >= 3:1 against the card), `--seq-1..7` sequential (parchment to oxblood; inverted luminance in dark),
   `--div-1..7` diverging (oxblood, parchment, navy), `--chart-grid|axis|positive|negative`. Access from code through
-  `lib/chart-tokens.ts` (`categorical(i)`, `sequentialFor(v,min,max)`, `divergingFor(v,extent)`), which returns `var(--token)`
+  `lib/chart-tokens.ts` (`categorical(i)`, `sequentialFor(v,min,max)`, `diverging(t)`), which returns `var(--token)`
   strings that work in SVG `fill`/`stroke` and flip with the theme. Never hard-code a chart colour. `ChartCard` supplies the
   frame (title, actions, legend, loading/error/empty states, "View as table" `<table>` twin for a11y); pass the data table
   as its `table` prop.
@@ -144,11 +148,19 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   `canConfirm` is only true for a fresh preview that would change something. `.codex` archives are read client-side by a small ZIP reader
   (`archive/zip-reader.ts`, `DecompressionStream`) to show the manifest and cover thumbnails in the preview, because dry runs return no images.
 - **Transfers** (`lib/api/transfer.ts`): `downloadExport` (fetch + ReadableStream progress, cancellable, whole archive held as a Blob, so
-  very large libraries should use the CLI) and `uploadForm` (XHR for upload progress, then a "processing" phase). Import options are
+  very large libraries should use the CLI); uploads go through `postForm` / `uploadFile` in `lib/upload.ts` (XHR for upload progress, then a "processing" phase). Import options are
   multipart FORM fields, not query params.
-- **Bulk bar** (`features/bulk`): tag/untag, delete (typed `DELETE` above 10) and "Export selected". The collection's selection store
-  dies with the page, so export stashes the chosen books in `sessionStorage` (`stashHandoff`) and navigates to
-  `/data?tab=export&scope=selection` (redirected into Settings), which reads and clears it. `?ids=a,b` works too (capped at 50).
+- **Bulk bar** (`features/bulk`): tag/untag, delete (typed `DELETE` above 10) and "Export selected". "Select all" selects the WHOLE
+  filtered result, not only the loaded pages: when more exists than is loaded, `useSelectAllMatching` (`collection/select-all.ts`)
+  asks `GET /books/ids` with the collection's filters ("Selecting…" meanwhile) and the store keeps those ids (`matching`) while more
+  pages load; a filter change (`setScope`) drops them. Tag and delete send every selected id to `POST /books/bulk/tags` and
+  `POST /books/bulk/delete` (one transaction per 10,000 ids; the server decides what changes). The collection's selection store
+  dies with the page, so export gathers the chosen books' details (loaded ones reused, the rest paged from the same filtered list),
+  stashes them compactly in `sessionStorage` (`stashHandoff`) and navigates to
+  `/settings?tab=data&section=export&scope=selection`, which reads and clears it. `?ids=a,b` works too (capped at 50).
+- **Cache refresh**: `invalidateBooks` (every book write: bulk, single edit, rating, files, add) refetches the books, the facets and the
+  analytics answers computed from them (`qk.analytics.fromBooks`: query results, drill-down, insights, health, goals), not the catalog
+  or the dashboard definitions.
 - **Shared**: `lib/book-columns.ts` (list column catalogue used by the collection and by Settings > Library), `features/auth/password-field.tsx`
   and `password-rules.ts` (login/setup and Settings > Security), `components/codex/CopyButton` and `CodeSnippet`.
 - **Live e2e**: `npm run e2e:live` (`playwright.live.config.ts`, specs in `e2e-live/`) starts two REAL backends (`scripts/live-backend.py`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isTypingTarget } from "./typing-target"
+import { isTypingTarget, ownsArrowKeys } from "./typing-target"
 
 describe("isTypingTarget", () => {
   const el = (html: string) => {
@@ -27,5 +27,27 @@ describe("isTypingTarget", () => {
     expect(isTypingTarget(el("<button></button>"))).toBe(false)
     expect(isTypingTarget(el("<input type='checkbox'>"))).toBe(false)
     expect(isTypingTarget(null)).toBe(false)
+  })
+})
+
+describe("ownsArrowKeys", () => {
+  const el = (html: string) => {
+    const host = document.createElement("div")
+    host.innerHTML = html
+    return host.firstElementChild
+  }
+
+  it("covers typing targets plus every input and slider", () => {
+    expect(ownsArrowKeys(el("<input type='text'>"))).toBe(true)
+    expect(ownsArrowKeys(el("<button role='combobox'></button>"))).toBe(true)
+    expect(ownsArrowKeys(el("<input type='range'>"))).toBe(true)
+    expect(ownsArrowKeys(el("<input type='radio'>"))).toBe(true)
+    expect(ownsArrowKeys(el("<div role='slider'></div>"))).toBe(true)
+  })
+
+  it("leaves buttons, links and the page to page-level shortcuts", () => {
+    expect(ownsArrowKeys(el("<button></button>"))).toBe(false)
+    expect(ownsArrowKeys(el("<a href='#'>x</a>"))).toBe(false)
+    expect(ownsArrowKeys(null)).toBe(false)
   })
 })

@@ -108,6 +108,18 @@ export type Book = z.infer<typeof bookSchema>
 export const bookPageSchema = pageSchema(bookSummarySchema)
 export type BookPage = z.infer<typeof bookPageSchema>
 
+/** `GET /books/ids`: every id matching the same filters as `GET /books`, in the same order. */
+export const bookIdsSchema = z.object({ ids: z.array(z.string()), total: z.number().int() })
+export type BookIds = z.infer<typeof bookIdsSchema>
+
+/** `POST /books/bulk/tags` (one transaction). `changed + unchanged` books were found; `missing` were not. */
+export const bulkTagResultSchema = z.object({ changed: z.number().int(), unchanged: z.number().int(), missing: z.array(z.string()) })
+export type BulkTagResult = z.infer<typeof bulkTagResultSchema>
+
+/** `POST /books/bulk/delete` (one transaction); unknown ids come back in `missing`. */
+export const bulkDeleteResultSchema = z.object({ deleted: z.number().int(), missing: z.array(z.string()) })
+export type BulkDeleteResult = z.infer<typeof bulkDeleteResultSchema>
+
 /** Writable fields for POST /books and PATCH /books/{id} (the backend's `BookCreate`, which rejects any other field). Only `title` is required on create. */
 export const bookInputSchema = bookSchema
   .omit({

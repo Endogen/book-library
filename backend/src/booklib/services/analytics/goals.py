@@ -48,12 +48,14 @@ def _pace_status(
     return "on_track"
 
 
-def _status(done: float, target: float, fraction: float, *, lower_is_better: bool) -> GoalStatus:
+def _status(
+    done: float, target: float, fraction: float, *, over: bool, lower_is_better: bool
+) -> GoalStatus:
     if lower_is_better and done > target:
         return "missed"
     if fraction == 0:
         return "upcoming"
-    if fraction == 1:
+    if over:
         return "done" if lower_is_better or done >= target else "missed"
     if not lower_is_better and done >= target:
         return "done"
@@ -69,7 +71,8 @@ def project_progress(
     exceeding the whole budget is "missed" at any time of the year.
     """
     fraction = elapsed_fraction(today, year)
-    status = _status(done, target, fraction, lower_is_better=lower_is_better)
+    over = year < today.year  # on Dec 31 the fraction is 1, but the day is still running
+    status = _status(done, target, fraction, over=over, lower_is_better=lower_is_better)
     projected = round(done / fraction, 1) if fraction > 0 else None
     return GoalProgress(
         target=target,

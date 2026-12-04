@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.models import Book
 from booklib.models.enums import ReadStatus
-from booklib.schemas.analytics import AnalyticsQuery, HealthCheck, Insight, InsightsResponse
+from booklib.schemas.analytics import (
+    AnalyticsQuery,
+    HealthCheck,
+    Insight,
+    InsightsResponse,
+    QueryResult,
+)
 from booklib.services import app_settings
 from booklib.services.analytics import engine, health, privacy
 from booklib.services.analytics import insight_rules as rules
@@ -54,7 +60,7 @@ class Facts:
     health: list[HealthCheck] = field(default_factory=list)
 
 
-async def _run(session: AsyncSession, today: date, **query: Any):
+async def _run(session: AsyncSession, today: date, **query: Any) -> QueryResult:
     return await engine.run_query(session, AnalyticsQuery(**query), today=today)
 
 
@@ -125,7 +131,7 @@ async def _reading(session: AsyncSession, today: date, facts: Facts) -> None:
     statement = select(Book.read_date).where(
         Book.read_status == ReadStatus.read, Book.read_date.is_not(None)
     )
-    facts.finished = list((await session.scalars(statement)).all())
+    facts.finished = [day for day in await session.scalars(statement) if day is not None]
 
 
 async def _ratings(session: AsyncSession, today: date, facts: Facts) -> None:
@@ -146,7 +152,9 @@ async def _catalogue(session: AsyncSession, facts: Facts) -> None:
             Book.series_name.is_not(None), Book.series_index.is_not(None)
         )
     )
-    facts.series = [(name, float(index)) for name, index in rows.all()]
+    facts.series = [
+        (name, float(index)) for name, index in rows.all() if name is not None and index is not None
+    ]
     rare = (
         select(Book.title).where(Book.rarity.in_(["very_rare", "legendary"])).order_by(Book.title)
     )
@@ -251,5 +259,7 @@ async def generate(
 ) -> InsightsResponse:
     day = today or date.today()
     facts = await gather(session, day)
+    if not viewer.is_owner:  # before health_insights picks its top gaps, so none go to waste
+        facts.health = [c for c in facts.health if not privacy.private_in_filter(c.filter)]
     items = visible_to(viewer, build(facts, day))
     return InsightsResponse(items=items[:limit], total_books=facts.total)

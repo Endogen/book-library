@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense } from "@/components/suspense"
 import { BookModalRoute } from "@/features/book"
 
 type Params = Promise<{ id: string }>

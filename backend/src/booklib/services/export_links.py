@@ -3,6 +3,8 @@
 An agent cannot (and should not) receive a large archive inside a tool result. It gets a link to
 the REST download instead (``GET /api/v1/export/download?t=<token>``); the token is signed with
 the application secret, expires after ``BOOKLIB_EXPORT_LINK_TTL_S`` and carries the selection.
+The MCP tool ``export_collection`` signs and estimates; the REST route (``api/transfer.py``)
+verifies. No HTTP framework here: both transports call the same functions.
 
 The link is a bearer credential in a query string, so it is narrowed as far as it can be:
 * bound to the API token that asked for it (revoking that token kills the link),
@@ -76,9 +78,8 @@ async def _files(session: AsyncSession, ids: tuple[uuid.UUID, ...] | None) -> tu
 async def estimate(session: AsyncSession, options: ExportOptions) -> Estimate:
     """Rows and bytes the archive will hold (before compression, so an upper-ish bound)."""
     ids = options.ids
-    books = int(
-        await session.scalar(select(func.count()).select_from(Book).where(*_selection(ids)))
-    )
+    count = select(func.count()).select_from(Book).where(*_selection(ids))
+    books = (await session.execute(count)).scalar_one()
     files, file_bytes = await _files(session, ids) if options.include_files else (0, 0)
     images, image_bytes = await _images(session, ids) if options.include_images else (0, 0)
     return Estimate(books, files, images, books * BYTES_PER_BOOK + file_bytes + image_bytes)

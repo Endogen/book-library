@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +19,7 @@ def days_ago(days: int) -> datetime:
     return datetime.now(UTC) - timedelta(days=days)
 
 
-async def record(session: AsyncSession, book_id: str, price: str, age_days: int, **kw) -> None:
+async def record(session: AsyncSession, book_id: str, price: str, age_days: int, **kw: Any) -> None:
     await price_history.record_price(
         session,
         uuid.UUID(book_id),

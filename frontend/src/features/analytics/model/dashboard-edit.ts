@@ -57,11 +57,14 @@ export function stepWidth(width: number, direction: -1 | 1): number {
   return [...steps].reverse().find((s) => s < width) ?? steps[0]
 }
 
-/** Moves a widget one place earlier (-1) or later (1) in reading order and flows the grid again (touch editing). */
+/**
+ * Moves a widget one place earlier (-1) or later (1) in reading order and flows the grid again (touch editing). No
+ * gravity pass afterwards: it would pull a later narrow widget up beside an earlier one and undo the new order.
+ */
 export function reorderWidget(widgets: Widget[], id: string, direction: -1 | 1): Widget[] {
   const items = itemsOf(widgets)
   const order = swapOrder(items, id, direction)
-  return withItems(widgets, compact(flow(order)))
+  return withItems(widgets, flow(order))
 }
 
 export function removeWidget(widgets: Widget[], id: string): Widget[] {
@@ -82,10 +85,6 @@ export function duplicateWidget(widgets: Widget[], id: string): Widget[] {
 export function appendWidget(widgets: Widget[], widget: Widget): Widget[] {
   const placed = addItem(itemsOf(widgets), { id: widget.id, ...widget.layout, ...minSize(widget.type) })
   return withItems([...widgets, widget], placed)
-}
-
-export function patchWidget(widgets: Widget[], id: string, patch: Partial<Omit<Widget, "id" | "layout">>): Widget[] {
-  return widgets.map((w) => (w.id === id ? { ...w, ...patch } : w))
 }
 
 /** Same fields a PUT would carry, so edits that change nothing do not trigger a save. */

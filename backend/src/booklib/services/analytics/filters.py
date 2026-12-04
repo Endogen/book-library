@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement, Numeric, and_, any_, func, literal, not_, 
 from booklib.schemas.analytics import FilterGroup, FilterNode, FilterOp, FilterRule
 from booklib.schemas.book_filters import BookFilters
 from booklib.services.analytics.catalog import FIELDS, Field
+from booklib.services.analytics.groupings import Expr
 from booklib.services.analytics.issues import QueryIssue, unknown_key
 from booklib.services.analytics.kinds import KINDS, MAX_LIST_VALUES, OperandError, ValueKind
 
@@ -81,11 +82,16 @@ def _escape(text: str) -> str:
     return re.sub(r"([\\%_])", r"\\\1", text)
 
 
-def _like(column: ColumnElement, text: str) -> ColumnElement:
+def _like(column: Expr, text: str) -> ColumnElement:
     return column.ilike(f"%{_escape(text)}%", escape="\\")
 
 
-SCALAR_OPS: dict[str, Callable[[ColumnElement, Any], ColumnElement]] = {
+def _overlap(column: Expr, values: Any) -> ColumnElement[bool]:
+    """``column && values``: the same SQL as the postgresql ARRAY comparator's ``overlap()``."""
+    return column.bool_op("&&")(values)
+
+
+SCALAR_OPS: dict[str, Callable[[Expr, Any], ColumnElement]] = {
     "eq": lambda c, v: c == v,
     "neq": lambda c, v: c.is_distinct_from(v),
     "in": lambda c, v: c.in_(v),
@@ -100,11 +106,11 @@ SCALAR_OPS: dict[str, Callable[[ColumnElement, Any], ColumnElement]] = {
     "not_null": lambda c, v: c.is_not(None),
 }
 
-ARRAY_OPS: dict[str, Callable[[ColumnElement, Any], ColumnElement]] = {
+ARRAY_OPS: dict[str, Callable[[Expr, Any], ColumnElement]] = {
     "eq": lambda c, v: literal(v) == any_(c),
     "neq": lambda c, v: not_(literal(v) == any_(c)),
-    "in": lambda c, v: c.overlap(v),
-    "nin": lambda c, v: not_(c.overlap(v)),
+    "in": lambda c, v: _overlap(c, v),
+    "nin": lambda c, v: not_(_overlap(c, v)),
     "contains": lambda c, v: _like(func.array_to_string(c, " | "), v),
     "is_null": lambda c, v: func.cardinality(c) == 0,
     "not_null": lambda c, v: func.cardinality(c) > 0,
@@ -198,10 +204,10 @@ def _book_filter_rules(filters: BookFilters) -> list[FilterRule]:
 
 def from_book_filters(filters: BookFilters | None) -> FilterGroup:
     """The ``/books`` filter parameters expressed as an AND group (same semantics)."""
-    return FilterGroup(op="and", children=_book_filter_rules(filters) if filters else [])
+    return FilterGroup(op="and", children=[*_book_filter_rules(filters)] if filters else [])
 
 
 def combine(*groups: FilterGroup | None) -> FilterGroup:
     """AND several filter groups (empty ones are dropped)."""
-    parts = [g for g in groups if g is not None and g.children]
+    parts: list[FilterNode] = [g for g in groups if g is not None and g.children]
     return FilterGroup(op="and", children=parts)

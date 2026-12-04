@@ -2,7 +2,9 @@
 
 import uuid
 from datetime import date
+from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from mcp import Client
@@ -14,7 +16,7 @@ from tests.providers.support import FakeWeb
 TODAY = date.today().isoformat()
 
 
-async def add(client: Client, **fields) -> dict:
+async def add(client: Client, **fields: Any) -> dict[str, Any]:
     return payload(await call(client, "add_book", **fields))["book"]
 
 
@@ -280,7 +282,7 @@ async def test_rate_and_unrate_a_book(app: FastAPI, token: str) -> None:
 
 
 async def test_delete_preview_names_the_digital_copies_that_would_go(
-    app: FastAPI, token: str, library: dict, auth
+    app: FastAPI, token: str, library: dict[str, dict[str, Any]], auth: httpx.AsyncClient
 ) -> None:
     book_id = library["Dune"]["id"]
     uploaded = await auth.post(

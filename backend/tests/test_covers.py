@@ -1,12 +1,14 @@
 """Covers: upload, spine colour derivation, cover-from-url with SSRF guard."""
 
-from collections.abc import Callable
+import asyncio
+import socket
+from collections.abc import AsyncIterator, Callable
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
-from booklib.services.remote_fetch import RemoteFetcher
+from booklib.services.remote_fetch import RemoteFetcher, system_resolver
 from tests.helpers import create_book, png_bytes
 
 PUBLIC_IP = "93.184.216.34"
@@ -222,6 +224,63 @@ async def test_cover_from_url_reports_upstream_errors_and_bad_content(
     html = await post_url(auth, book["id"], "http://good.example.org/x.png")
     assert html.status_code == 422
     assert html.json()["error"]["code"] == "unsupported_image"
+
+
+class BrokenBody(httpx.AsyncByteStream):
+    def __init__(self, error: httpx.HTTPError) -> None:
+        self.error = error
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b"partial"
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx.ReadTimeout("read timed out"), httpx.RemoteProtocolError("peer closed connection")],
+)
+async def test_a_body_that_breaks_off_is_an_upstream_error(
+    app: FastAPI, auth: httpx.AsyncClient, error: httpx.HTTPError
+) -> None:
+    install_fetcher(app, lambda r: httpx.Response(200, stream=BrokenBody(error)))
+    book = await create_book(auth, title="x")
+    response = await post_url(auth, book["id"], "http://good.example.org/x.png")
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "fetch_failed"
+
+
+async def test_an_unreachable_address_falls_back_to_the_next_validated_one(
+    app: FastAPI, auth: httpx.AsyncClient
+) -> None:
+    ipv6 = "2600:9000:2000::1"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == ipv6:
+            raise httpx.ConnectError("network is unreachable", request=request)
+        return image_response(request)
+
+    seen = install_fetcher(app, handler, resolved=[ipv6, PUBLIC_IP])
+    book = await create_book(auth, title="x")
+    response = await post_url(auth, book["id"], "http://dual.example.org/x.png")
+    assert response.status_code == 200, response.text
+    assert [r.url.host for r in seen] == [ipv6, PUBLIC_IP]
+
+
+async def test_system_resolver_keeps_the_getaddrinfo_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No sorting: as strings an IPv6 address would sort before IPv4 ("2600..." < "99...")."""
+    infos = [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("99.84.10.1", 0)),
+        (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2600:9000:2000::1", 0, 0, 0)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("99.84.10.1", 0)),
+    ]
+
+    async def fake_getaddrinfo(*args: object, **kwargs: object) -> list:
+        return infos
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", fake_getaddrinfo)
+    assert await system_resolver("cdn.example") == ["99.84.10.1", "2600:9000:2000::1"]
 
 
 async def test_cover_from_url_respects_size_limit(app: FastAPI, auth: httpx.AsyncClient) -> None:

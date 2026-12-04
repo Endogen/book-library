@@ -35,11 +35,18 @@ export function parseIdsParam(raw: string | null): string[] {
  * The collection owns the multi-select store, which dies with the page. "Export selected" parks the chosen
  * books here (tab-scoped, one-shot) and navigates to /data, which picks them up.
  */
-export function stashHandoff(items: readonly SelectionItem[]): void {
+/** Leaves out what the schema defaults anyway: thousands of books must fit the tab's storage quota. */
+function compactItem({ id, title, authors, cover_image_id, has_file }: SelectionItem): Partial<SelectionItem> {
+  return { id, title, ...(authors.length ? { authors } : {}), ...(cover_image_id ? { cover_image_id } : {}), ...(has_file ? { has_file } : {}) }
+}
+
+export function stashHandoff(items: readonly SelectionItem[]): boolean {
   try {
-    window.sessionStorage.setItem(EXPORT_HANDOFF_KEY, JSON.stringify(items))
+    window.sessionStorage.setItem(EXPORT_HANDOFF_KEY, JSON.stringify(items.map(compactItem)))
+    return true
   } catch {
-    /* storage unavailable: the user can still pick books on the data page */
+    /* storage unavailable or full: the caller says so; the user can still pick books on the data page */
+    return false
   }
 }
 

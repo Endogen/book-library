@@ -72,7 +72,29 @@ describe("analytics query schema", () => {
     expect(analyticsQuerySchema.safeParse({ date_range: { from: "2026-01-01", to: "2026-02-01" } }).success).toBe(true)
     expect(analyticsQuerySchema.safeParse({ bucket_overrides: { pages: { edges: [200, 400] } } }).success).toBe(true)
     expect(analyticsQuerySchema.safeParse({ date_range: "forever" }).success).toBe(false)
-    expect(analyticsQuerySchema.safeParse({ limit: 5000 }).success).toBe(false)
+    expect(analyticsQuerySchema.safeParse({ limit: 0 }).success).toBe(false)
+  })
+
+  it("reads bucket overrides and limits the way the backend stores them", () => {
+    // BucketOverride.size/edges are Decimal: serialised as strings, the unused one as null; limit has no upper bound.
+    const q = analyticsQuerySchema.parse({
+      limit: 5000,
+      bucket_overrides: { pages: { size: "50", edges: null }, price: { size: null, edges: ["10", "20.5"] } },
+    })
+    expect(q.limit).toBe(5000)
+    // Normalised to what the UI writes, which is also what a request sends back (the backend accepts numbers).
+    expect(q.bucket_overrides).toEqual({ pages: { size: 50 }, price: { edges: [10, 20.5] } })
+    const stored = [{ id: "d", name: "D", widgets: [{ id: "w", type: "histogram", layout: { x: 0, y: 0, w: 6, h: 4 }, query: q }] }]
+    expect(dashboardsSchema.safeParse(JSON.parse(JSON.stringify(stored))).success).toBe(true)
+  })
+
+  it("rejects bucket overrides the backend would refuse", () => {
+    const bad = (o: unknown) => analyticsQuerySchema.safeParse({ bucket_overrides: { pages: o } }).success
+    expect(bad({ size: "50", edges: ["1", "2"] })).toBe(false)
+    expect(bad({ size: null, edges: null })).toBe(false)
+    expect(bad({ size: "0" })).toBe(false)
+    expect(bad({ size: "abc" })).toBe(false)
+    expect(bad({ edges: [1] })).toBe(false)
   })
 
   it("rejects unknown widget types", () => {

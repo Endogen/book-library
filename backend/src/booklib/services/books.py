@@ -1,4 +1,6 @@
-"""Book use-cases (create / read / update / delete / list). No FastAPI imports."""
+"""Book use-cases (create / read / update / delete / list). No FastAPI imports.
+
+Edits over many books at once (tags, deletion) live in ``book_bulk``."""
 
 import uuid
 from typing import Any
@@ -17,7 +19,7 @@ from booklib.schemas.book import (
     BookUpdate,
     dump_for_orm,
 )
-from booklib.schemas.book_filters import BookListQuery
+from booklib.schemas.book_filters import BookListQuery, BookSortQuery
 from booklib.services import book_filters, covers, isbn, price_history
 from booklib.services.analytics import privacy
 from booklib.services.files import list_file_meta
@@ -49,7 +51,9 @@ async def get_book_by_barcode(session: AsyncSession, raw_barcode: str) -> Book:
     return book
 
 
-async def find_by_barcode(session: AsyncSession, code: str, *, exclude: uuid.UUID | None = None):
+async def find_by_barcode(
+    session: AsyncSession, code: str, *, exclude: uuid.UUID | None = None
+) -> uuid.UUID | None:
     statement = select(Book.id).where(Book.barcode == code)
     if exclude is not None:
         statement = statement.where(Book.id != exclude)
@@ -156,3 +160,16 @@ async def list_books(
         summary.has_file = has_file
         summaries.append(redact_book(summary, viewer))
     return summaries, total or 0
+
+
+async def matching_ids(
+    session: AsyncSession, query: BookSortQuery, viewer: Viewer
+) -> list[uuid.UUID]:
+    """Every id ``list_books`` would page through for the same filters, in the same order."""
+    privacy.guard_book_list(query, query.sort, viewer)
+    statement = (
+        select(Book.id)
+        .where(*book_filters.build_conditions(query))
+        .order_by(*book_filters.order_by(query))
+    )
+    return list(await session.scalars(statement))

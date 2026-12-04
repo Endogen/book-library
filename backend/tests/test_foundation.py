@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from booklib.main import create_app
 from tests.conftest import client_for, make_settings, run_alembic
@@ -69,7 +69,7 @@ async def test_migration_creates_search_and_default_provider_machinery(
     await session.rollback()
 
 
-async def test_migration_is_reversible_and_repeatable(engine, pg_url: str) -> None:
+async def test_migration_is_reversible_and_repeatable(engine: AsyncEngine, pg_url: str) -> None:
     """upgrade -> downgrade base -> upgrade on a scratch database leaves a working schema."""
     scratch = "migration_roundtrip"
     async with engine.connect() as conn:

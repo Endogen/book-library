@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { describeLastUsed, maskToken, validateTokenName } from "./token-secret"
-
-describe("maskToken", () => {
-  it("keeps the prefix and the last four characters only", () => {
-    expect(maskToken("cdx_2k1JZmOP2_H_QynKUQBvKe-BtLFfY6yN-iFdLJljMOg")).toBe("cdx_2k1J…jMOg")
-  })
-  it("fully hides tokens too short to show any part safely", () => {
-    expect(maskToken("short")).toBe("••••••••")
-  })
-})
+import { describeLastUsed, validateTokenName } from "./token-secret"
 
 describe("validateTokenName", () => {
   it("accepts a normal label and trims it", () => {

@@ -72,5 +72,11 @@ class LoginThrottle:
         self._failures[key] = failures  # re-inserted last: the dict stays ordered by recency
         self._evict()
 
+    def reserve(self, key: str) -> None:
+        """Check and count one attempt in a single step, before the (slow) verification runs, so
+        concurrent requests cannot all pass ``check`` first. A success then calls ``reset``."""
+        self.check(key)
+        self.record_failure(key)
+
     def reset(self, key: str) -> None:
         self._failures.pop(key, None)

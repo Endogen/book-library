@@ -32,15 +32,21 @@ const problem = (status, message) =>
 async function answer(request, url, clientId) {
   const page = await pageFor(clientId)
   if (!page) return problem(503, "The demo page is not open any more.")
-  const isJson = (request.headers.get("content-type") ?? "").includes("json")
+  const contentType = request.headers.get("content-type") ?? ""
+  const isJson = contentType.includes("json")
   const body = isJson ? await request.text() : ""
+  // Imports are multipart uploads: the page reads them (fixtures/transfer.ts `readUpload`).
+  const upload = contentType.includes("multipart/form-data") ? await request.arrayBuffer() : null
 
   const channel = new MessageChannel()
   const reply = new Promise((resolve) => {
     channel.port1.onmessage = (message) => resolve(message.data)
     setTimeout(() => resolve(null), TIMEOUT_MS)
   })
-  page.postMessage({ type: "codex-demo-request", method: request.method, pathname: url.pathname, search: url.search, body }, [channel.port2])
+  page.postMessage(
+    { type: "codex-demo-request", method: request.method, pathname: url.pathname, search: url.search, body, contentType, upload },
+    upload ? [channel.port2, upload] : [channel.port2],
+  )
 
   const res = await reply
   if (!res) return problem(504, "The demo did not answer in time. Reload the page.")

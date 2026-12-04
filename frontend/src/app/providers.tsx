@@ -41,7 +41,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <AppearanceRoot>
-        <HydrationMark part="root" />
+        <HydrationMark />
         {DemoGate ? <DemoGate>{app}</DemoGate> : app}
       </AppearanceRoot>
     </ThemeProvider>

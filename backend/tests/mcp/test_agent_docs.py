@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from booklib.api.openapi_overlay import function_title
 from tests.conftest import client_for
+from tests.mcp.conftest import AppFactory
 
 SPEC_PATH = "/api/openapi.json"
 
@@ -102,7 +103,7 @@ async def test_llms_txt_lists_every_registered_tool_and_every_route(
             assert f"`{method.upper()} {path}`" in text, (method, path)
 
 
-async def test_llms_txt_uses_the_public_url_when_configured(make_app) -> None:
+async def test_llms_txt_uses_the_public_url_when_configured(make_app: AppFactory) -> None:
     async with make_app(public_url="https://codex.example/") as app, client_for(app) as http:
         text = (await http.get("/llms.txt")).text
     assert "Base URL: https://codex.example\n" in text

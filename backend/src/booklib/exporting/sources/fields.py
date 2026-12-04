@@ -3,7 +3,7 @@
 import html
 import re
 from datetime import UTC, date, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import product
 
 from booklib.currencies import iso_currency
@@ -17,6 +17,10 @@ _LIST_SEPARATORS = re.compile(r"[;|\n]")
 _TAG_SEPARATORS = re.compile(r"[,;|\n]")
 _GROUPED_INT = re.compile(r"\d{1,3}(?:[.,\s]\d{3})+")
 _WHOLE_NUMBER = re.compile(r"(\d+)(?:[.,]0+)?")
+_NUMBER_TOKEN = re.compile(r"(?<![\d.,-])-?\d[\d.,]*")
+_US_GROUPED = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+_EU_GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+,\d+")
+_PLAIN_DECIMAL = re.compile(r"\d+(?:[.,]\d+)?")
 _WRAPPED = re.compile(r'^=?\s*"?(.*?)"?\s*$', re.DOTALL)
 _YEAR = re.compile(r"\b(1\d{3}|20\d{2})\b")
 _DATE_FORMATS = (
@@ -141,16 +145,44 @@ def parse_int(value: str | None, label: str) -> Parsed:
     return None, f"ignored unreadable {label} {text!r}"
 
 
-def parse_decimal(value: str | None, label: str) -> Parsed:
+def _decimal_of(token: str) -> Decimal | None:
+    """``1,234.50`` (US) / ``1.234,50`` (European, only with its decimal comma) / ``12,50``."""
+    sign, digits = ("-", token[1:]) if token.startswith("-") else ("", token)
+    if _US_GROUPED.fullmatch(digits):
+        digits = digits.replace(",", "")
+    elif _EU_GROUPED.fullmatch(digits):
+        digits = digits.replace(".", "").replace(",", ".")
+    elif _PLAIN_DECIMAL.fullmatch(digits):
+        digits = digits.replace(",", ".")
+    else:
+        return None
+    return Decimal(sign + digits)
+
+
+def _decimal_places(number: Decimal) -> int:
+    """Digits after the point (0 for whole numbers; NaN / infinity never get here)."""
+    exponent = number.as_tuple().exponent
+    return -exponent if isinstance(exponent, int) and exponent < 0 else 0
+
+
+def parse_decimal(value: str | None, label: str, places: int | None = 2) -> Parsed:
+    """The first standalone number of the cell, never digits glued together from several
+    ("$1,234" is 1234, "Vol. 3" is 3, "1 of 3" is 1). A negative number, or one with more than
+    ``places`` decimals, is ignored with a warning (prices and series numbers allow neither)."""
     text = clean(value)
     if text is None:
         return None, None
-    number = re.sub(r"[^\d,.\-]", "", text).replace(",", ".")
-    number = re.sub(r"\.(?=.*\.)", "", number)  # 1.234,50 -> 1234.50
-    try:
-        return Decimal(number), None
-    except InvalidOperation:
+    token = _NUMBER_TOKEN.search(text)
+    number = _decimal_of(token[0].rstrip(".,")) if token else None
+    if number is None:
         return None, f"ignored unreadable {label} {text!r}"
+    if number < 0:
+        return None, f"ignored {label} {text!r}: must not be negative"
+    if places is not None and _decimal_places(number.normalize()) > places:
+        return None, f"ignored {label} {text!r}: at most {places} decimal places"
+    if places is not None and _decimal_places(number) > places:
+        number = number.quantize(Decimal(1).scaleb(-places))  # 12.500 -> 12.50
+    return number, None
 
 
 def parse_length_cell(value: str | None, label: str) -> Parsed:
@@ -179,7 +211,7 @@ def _rating_and_scale(text: str) -> tuple[Decimal | None, Decimal, str | None]:
     if match is None and ("/" in text or "%" in text):
         return None, _RATING_MAX, f"ignored unreadable rating {text!r}"
     if match is None:
-        number, warning = parse_decimal(text, "rating")
+        number, warning = parse_decimal(text, "rating", places=None)
         return (number if isinstance(number, Decimal) else None), _RATING_MAX, warning
     scale = Decimal(100) if match[3] else _RATING_MAX
     if match[2]:

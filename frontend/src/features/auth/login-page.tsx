@@ -14,6 +14,7 @@ export function LoginPage() {
   const router = useRouter()
   const next = safeReturnTo(useSearchParams().get("next")) ?? "/"
   const { authenticated, isLoading, setupRequired } = useAuth()
+  // The one redirect: it covers an owner who is already signed in and a sign-in here (which flips `authenticated`).
   useEffect(() => {
     if (authenticated) router.replace(next)
   }, [authenticated, next, router])
@@ -27,7 +28,7 @@ export function LoginPage() {
           <Skeleton className="h-48 w-full" />
         ) : (
           <PaperCard padding="lg" corners={["tr", "bl"]}>
-            <LoginForm onSuccess={() => router.replace(next)} />
+            <LoginForm />
           </PaperCard>
         )}
         <p className="mt-4 text-center text-sm text-muted-foreground">Browsing needs no account. Only the owner can change the library.</p>

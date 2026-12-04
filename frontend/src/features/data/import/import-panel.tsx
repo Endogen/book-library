@@ -162,7 +162,7 @@ function ImportStep({ runner }: { runner: Runner }) {
   if (state.phase === "importing") {
     return (
       <div className="grid grid-cols-1 gap-3">
-        <UploadProgressBlock progress={state.progress} label="Importing" onCancel={cancel} />
+        <UploadProgressBlock progress={state.progress} label="Importing" onCancel={cancel} cancellableWhileProcessing={false} />
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner /> Keep this page open until the import finishes.
         </p>

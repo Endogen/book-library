@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { ApiError } from "./api/errors"
-import { sizeProblem, uploadFile, uploadLimit, type UploadProgress } from "./upload"
+import { sizeProblem, uploadFile, type UploadProgress } from "./upload"
 
 type Reply = { status: number; body?: unknown } | "network"
 
@@ -96,7 +96,6 @@ describe("uploadFile", () => {
   it("learns the server limit from a 413", async () => {
     const { make } = fakeXhrFactory([{ status: 413, body: { error: { code: "payload_too_large", message: "Too large", details: { max_bytes: 5_000_000 } } } }])
     await expect(uploadFile({ path: "/books/1/files", file: blob(), createXhr: make })).rejects.toMatchObject({ status: 413 })
-    expect(uploadLimit()).toBe(5_000_000)
     expect(sizeProblem(blob(6_000_000))).toContain("limit")
   })
 

@@ -2,21 +2,22 @@
 
 import json
 import uuid
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from mcp import Client
 from mcp.shared.exceptions import MCPError
 
-from tests.mcp.support import connect
+from tests.mcp.support import connect, text_block
 
 PROMPTS = {"catalogue_new_books", "reading_recommendations", "collection_audit", "valuation_report"}
 
 
-async def read_json(client: Client, uri: str):
+async def read_json(client: Client, uri: str) -> Any:
     contents = (await client.read_resource(uri)).contents
     assert contents[0].mime_type == "application/json"
-    return json.loads(contents[0].text)
+    return json.loads(text_block(contents[0]))
 
 
 async def test_static_resources_and_the_book_template_are_listed(app: FastAPI, token: str) -> None:
@@ -100,7 +101,7 @@ async def test_prompts_render_workflows_that_name_the_real_tools(
     async with connect(app, token) as client:
         rendered = await client.get_prompt(name, arguments)
         tools = {t.name for t in (await client.list_tools()).tools}
-    text = rendered.messages[0].content.text
+    text = text_block(rendered.messages[0].content)
     for word in must_mention:
         assert word in text, (name, word)
     mentioned = {w for w in tools if w in text}

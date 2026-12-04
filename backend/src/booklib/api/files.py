@@ -7,10 +7,9 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.api.deps import AuthDep, SessionDep, SessionFactoryDep
-from booklib.api.http import content_disposition, etag_matches
+from booklib.api.http import content_disposition, etag_matches, parse_range
 from booklib.schemas.book import BookFileMeta
 from booklib.services import files
-from booklib.services.http_range import parse_range
 
 router = APIRouter(prefix="/files", tags=["files"])
 

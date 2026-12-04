@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense } from "@/components/suspense"
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
 import { bookMetadata } from "@/features/book/server"

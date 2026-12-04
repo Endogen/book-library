@@ -1,8 +1,7 @@
 """Provider settings: stored in ``provider_settings``, merged with the in-code registry.
 
-Public helpers for other layers (lookup / live price / MCP):
-``enabled_providers``, ``default_provider_key``, ``get_runtime_config`` (includes secrets;
-never expose its result through the API).
+Helpers for other layers (lookup / live price / MCP): ``load_states`` (its configs include
+secrets; never expose them through the API), ``usable``, ``default_provider_key``.
 """
 
 from dataclasses import dataclass
@@ -168,24 +167,11 @@ async def update_provider(
     return _view(new)
 
 
-async def enabled_providers(
-    session: AsyncSession, registry: ProviderRegistry
-) -> list[ProviderState]:
-    """Active (enabled + configured) providers: the default first, then by priority."""
-    active = [s for s in await load_states(session, registry) if s.active]
-    return sorted(active, key=lambda s: not s.is_default)
+def usable(states: list[ProviderState], capability: Capability) -> list[ProviderState]:
+    """Active (enabled + configured) providers that offer ``capability``, in the given order."""
+    return [s for s in states if s.active and capability in s.provider.capabilities]
 
 
 async def default_provider_key(session: AsyncSession, registry: ProviderRegistry) -> str | None:
     default = next((s for s in await load_states(session, registry) if s.is_default), None)
     return default.provider.key if default else None
-
-
-async def get_runtime_config(
-    session: AsyncSession, registry: ProviderRegistry, key: str
-) -> dict[str, Any]:
-    """Full config including secrets, for provider implementations only."""
-    for state in await load_states(session, registry):
-        if state.provider.key == key:
-            return dict(state.config)
-    raise NotFoundError(f"Unknown provider '{key}'", code="provider_not_found")

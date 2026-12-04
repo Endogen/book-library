@@ -46,9 +46,9 @@ def _position(plan: Plan, item: SortItem) -> int:
 
 
 def _order_by(plan: Plan) -> list[ColumnElement]:
-    clauses = []
+    clauses: list[ColumnElement] = []
     for item in effective_sort(plan):
-        column = literal_column(str(_position(plan, item)))
+        column: ColumnElement = literal_column(str(_position(plan, item)))
         clauses.append((column.desc() if item.desc else column.asc()).nulls_last())
     return clauses
 

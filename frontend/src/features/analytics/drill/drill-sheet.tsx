@@ -10,15 +10,13 @@ import { useAnalyticsBooks } from "@/lib/api/analytics"
 import type { BookSummary } from "@/lib/api/schemas"
 import { drilldownHref } from "@/lib/filters/group"
 import { cn } from "@/lib/utils"
-import { scopeFilter, type DrillScope } from "../model/drill"
+import type { DrillScope } from "../model/drill"
 import type { BookListRequest } from "../widgets/host"
 
 const PAGE = 20
 
-/** Link into the collection for a scope; the date range is carried when the collection URL can express it. */
+/** Link into the collection for a scope. The collection has no date filters, so a date range in force is dropped (and said so). */
 export function collectionHrefFor(scope: DrillScope): { href: string | null; rangeDropped: boolean } {
-  const full = drilldownHref(scopeFilter(scope))
-  if (full) return { href: full, rangeDropped: false }
   return { href: drilldownHref(scope.filter), rangeDropped: scope.dateRange !== null }
 }
 

@@ -60,11 +60,12 @@ interface BodyProps {
   choices?: CoverChoice[]
   queue: QueuedFile[]
   onQueue: (queue: QueuedFile[]) => void
+  onUploading: (uploading: boolean) => void
   onLookupBarcode?: (code: string) => void
 }
 
 /** Content of each accordion section; lives inside the form so it can watch the title for the cover fallback. */
-function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, onLookupBarcode }: BodyProps) {
+function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, onUploading, onLookupBarcode }: BodyProps) {
   const title = useWatch<BookFormValues, "title">({ name: "title" })
   const authors = useWatch<BookFormValues, "authors">({ name: "authors" })
   const bodies: Record<SectionId, ReactNode> = {
@@ -72,7 +73,7 @@ function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, 
     collector: <CollectorSection />,
     live: <LiveSection book={book} />,
     cover: <CoverField value={cover} onChange={onCover} title={title} authors={authors} choices={choices} />,
-    files: <FilesSection bookId={book?.id} existing={book?.files} queue={queue} onQueueChange={onQueue} />,
+    files: <FilesSection bookId={book?.id} existing={book?.files} queue={queue} onQueueChange={onQueue} onUploadingChange={onUploading} />,
     dimensions: <DimensionsSection />,
   }
   return bodies[id]
@@ -80,12 +81,16 @@ function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, 
 
 const submitLabelFor = (mode: "create" | "edit", custom?: string): string => custom ?? (mode === "create" ? "Add to library" : "Save changes")
 
-function statusLine(mode: "create" | "edit", saving: string | null | undefined, dirty: boolean, filled: boolean): string {
+function statusLine(mode: "create" | "edit", saving: string | null | undefined, dirty: boolean, filled: boolean, uploading: boolean): string {
   if (saving) return saving
+  if (uploading) return "Uploading a digital copy…"
   if (dirty) return "Unsaved changes"
   if (mode === "edit") return "No changes yet"
   return filled ? "Ready to save" : ""
 }
+
+/** Save waits for a save in progress and for uploads; on the edit page it also needs something to save. */
+const submitBlocked = (mode: "create" | "edit", pending: boolean, uploading: boolean, dirty: boolean): boolean => pending || uploading || (mode === "edit" && !dirty)
 
 /** Shared by the add wizard and the edit page: sectioned, validated, guarded, mobile-first. */
 export function BookForm(props: BookFormProps) {
@@ -95,10 +100,12 @@ export function BookForm(props: BookFormProps) {
   const [cover, setCover] = useState<CoverState>(initialCover)
   const [baselineCover] = useState(initialCover)
   const [queue, setQueue] = useState<QueuedFile[]>([])
+  // An upload in flight (edit page) is not a form change, but leaving would kill it: the guard covers it and Save waits.
+  const [uploading, setUploading] = useState(false)
 
   const watched = useWatch({ control: form.control })
   const dirty = form.formState.isDirty || !sameCover(cover, baselineCover) || queue.length > 0
-  const { dialog, release } = useUnsavedGuard(dirty)
+  const { dialog, release } = useUnsavedGuard(dirty || uploading)
   const { draft, restore, discard } = useFormDraft(form, draftKey, watched)
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
@@ -118,12 +125,12 @@ export function BookForm(props: BookFormProps) {
         <form onSubmit={submit} noValidate aria-label={mode === "create" ? "New book" : "Edit book"} className="space-y-5">
           {draft && <DraftBanner draft={draft} onRestore={restore} onDiscard={discard} />}
           {failure && <SubmitFailure failure={failure} />}
-          <Sections ids={sectionsFor(mode)} open={open} onOpenChange={setOpen} render={(id) => <SectionBody id={id} mode={mode} book={book} cover={cover} onCover={setCover} choices={coverChoices} queue={queue} onQueue={setQueue} onLookupBarcode={onLookupBarcode} />} />
+          <Sections ids={sectionsFor(mode)} open={open} onOpenChange={setOpen} render={(id) => <SectionBody id={id} mode={mode} book={book} cover={cover} onCover={setCover} choices={coverChoices} queue={queue} onQueue={setQueue} onUploading={setUploading} onLookupBarcode={onLookupBarcode} />} />
           {footer}
           <ActionBar
-            status={statusLine(mode, saving, dirty, hasContent(form.getValues()))}
+            status={statusLine(mode, saving, dirty, hasContent(form.getValues()), uploading)}
             pending={pending}
-            submitDisabled={pending || (mode === "edit" && !dirty)}
+            submitDisabled={submitBlocked(mode, pending, uploading, dirty)}
             submitLabel={submitLabelFor(mode, submitLabel)}
             onCancel={onCancel}
           />

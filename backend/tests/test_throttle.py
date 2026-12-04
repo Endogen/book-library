@@ -86,3 +86,13 @@ def test_the_cap_evicts_the_least_recently_failed_key() -> None:
 def test_the_cap_must_be_positive() -> None:
     with pytest.raises(ValueError):
         LoginThrottle(5, 60, max_keys=0)
+
+
+def test_reserve_counts_the_attempt_before_it_is_verified() -> None:
+    throttle = LoginThrottle(2, 60)
+    throttle.reserve("a")
+    throttle.reserve("a")
+    with pytest.raises(TooManyRequests):
+        throttle.reserve("a")
+    throttle.reset("a")  # a success clears the reservations
+    throttle.reserve("a")

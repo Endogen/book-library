@@ -134,8 +134,30 @@ export const dateWindowSchema = z.object({ from: z.string(), to: z.string() })
 export const dateRangeSchema = z.union([z.enum(DATE_PRESETS), dateWindowSchema])
 export type DateRange = z.infer<typeof dateRangeSchema>
 
-export const bucketOverrideSchema = z.union([z.object({ size: z.number().positive() }), z.object({ edges: z.array(z.number()).min(2) })])
-export type BucketOverride = z.infer<typeof bucketOverrideSchema>
+/** Pydantic serialises `Decimal` as a string ("50"); accept a number or a numeric string and read it as a number. */
+const decimalValue = z
+  .union([z.number(), z.string().trim().min(1).transform(Number)])
+  .pipe(z.number().refine(Number.isFinite, "must be a finite number"))
+
+/** Custom bucketing of a numeric dimension, as the UI writes and keeps it: a fixed `size` or explicit `edges`. */
+export type BucketOverride = { size: number } | { edges: number[] }
+
+/** The backend's `BucketOverride` on the wire: exactly one of `size`/`edges`, Decimals as strings, the other key `null`. */
+const bucketOverrideWire = z
+  .object({
+    size: decimalValue.refine((v) => v > 0, "must be greater than 0").nullish(),
+    edges: z.array(decimalValue).min(2).max(50).nullish(),
+  })
+  .refine((o) => (o.size == null) !== (o.edges == null), "provide exactly one of 'size' or 'edges'")
+  .transform((o): BucketOverride => (o.size != null ? { size: o.size } : { edges: o.edges ?? [] }))
+
+/**
+ * Reads the wire form (`{"size": "50", "edges": null}`) into a `BucketOverride` (`{size: 50}`), which is also what a
+ * request sends back. Typed by the normalised shape so callers write numbers; the wire form is still accepted.
+ */
+export const bucketOverrideSchema = z
+  .custom<BucketOverride>((v) => bucketOverrideWire.safeParse(v).success, "provide exactly one of 'size' (> 0) or 'edges' (2 to 50 numbers)")
+  .transform((v) => bucketOverrideWire.parse(v))
 
 export const sortSpecSchema = z.object({ by: z.string(), dir: z.enum(["asc", "desc"]).nullish() })
 export type SortSpec = z.infer<typeof sortSpecSchema>
@@ -148,7 +170,7 @@ export const analyticsQuerySchema = z.object({
   date_range: dateRangeSchema.nullish(),
   date_field: z.string().optional(),
   sort: z.array(sortSpecSchema).default([]),
-  limit: z.number().int().positive().max(1000).optional(),
+  limit: z.number().int().positive().optional(),
   compare: z.enum(COMPARE_MODES).nullish(),
   bucket_overrides: z.record(z.string(), bucketOverrideSchema).default({}),
   gap_fill: z.boolean().optional(),
@@ -294,9 +316,6 @@ export const WIDGET_TYPES = [
 ] as const
 export type WidgetType = (typeof WIDGET_TYPES)[number]
 
-/** Widgets without a query: they render from `viz` alone. */
-export const QUERYLESS_WIDGETS: readonly WidgetType[] = ["insight", "text"]
-
 export const layoutSchema = z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int() })
 export type Layout = z.infer<typeof layoutSchema>
 
@@ -355,5 +374,3 @@ export function toWidgetInput(w: Widget): Widget {
   const base = { id: w.id, type: w.type, title: w.title, description: w.description ?? null, viz: w.viz, layout: w.layout }
   return (w.query ? { ...base, query: w.query } : base) as Widget
 }
-
-export const dashboardOrderSchema = z.array(dashboardSchema)

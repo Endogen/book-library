@@ -164,7 +164,7 @@ Errors are plain sentences saying what was wrong and which tool to call next.
 | `add_book` | Create from fields you know (only `title` required; optional `cover_url`; physical size as `height_mm`, `width_mm`, `thickness_mm`) | write |
 | `update_book` | Partial update; `clear_fields` empties fields (also single sizes such as `thickness_mm`; the other two sizes are kept) | write, destructive |
 | `delete_book` | Deletes only with `confirm=true`; otherwise previews what would go | write, destructive |
-| `add_tags` / `remove_tags` | Bulk tag edits on one or many books, per-book results | write |
+| `add_tags` / `remove_tags` | Bulk tag edits on one or many books, per-book results; case-insensitive, one transaction, the same service as `POST /api/v1/books/bulk/tags` | write |
 | `set_categories` | Replace the category list of one or many books | write, destructive |
 | `set_reading_status` | unread/reading/read/abandoned with consistent dates | write |
 | `rate_book` | Personal rating 0-5, `null` removes | write |
@@ -243,6 +243,9 @@ Deleted 'Crime and punishment' by Фёдор Достоевский
 
 - **HTTP** is part of the normal backend (`cd backend && uv run booklib`, or docker compose); nothing extra to start.
   Behind a reverse proxy forward `/mcp` and `/llms.txt` unbuffered and set `BOOKLIB_PUBLIC_URL`.
+  `create_app` assembles all of it: the REST routes (including `GET /api/v1/export/download`, the
+  route behind `export_collection` links), `/llms.txt` with the documented OpenAPI schema, and the
+  MCP server at `/mcp`. The REST and MCP packages never import each other.
 - **stdio** needs only `BOOKLIB_DATABASE_URL`; run the backend (or `alembic upgrade head`) once so the schema exists.
   stdout is reserved for the protocol, logs go to stderr.
 - The HTTP transport is stateless (every request stands alone), so it works with several workers and

@@ -2,10 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { FileText, Loader2, Trash2, Upload, X } from "lucide-react"
-import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react"
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { booksApi } from "@/lib/api/resources"
-import { qk } from "@/lib/api/keys"
+import { invalidateBooks } from "@/lib/api/hooks"
 import type { BookFileMeta } from "@/lib/api/schemas/book"
 import { formatBytes } from "@/lib/format"
 import { isAbort, sizeProblem, uploadFile } from "@/lib/upload"
@@ -34,6 +34,8 @@ interface FilesSectionProps {
   /** Create mode: files wait here until the book has been saved. */
   queue?: QueuedFile[]
   onQueueChange?: (queue: QueuedFile[]) => void
+  /** Tells the form while an upload is running, so leaving the page (or saving) cannot silently kill it. */
+  onUploadingChange?: (uploading: boolean) => void
 }
 
 function Dropzone({ onFiles }: { onFiles: (files: File[]) => void }) {
@@ -94,9 +96,11 @@ function Row({ icon, name, meta, action, progress, error }: { icon?: React.React
 }
 
 /** Digital copies: queued until save when creating, uploaded immediately (with progress and cancel) when editing. */
-export function FilesSection({ bookId, existing = [], queue = [], onQueueChange }: FilesSectionProps) {
+export function FilesSection({ bookId, existing = [], queue = [], onQueueChange, onUploadingChange }: FilesSectionProps) {
   const qc = useQueryClient()
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const uploading = transfers.some((t) => !t.error)
+  useEffect(() => onUploadingChange?.(uploading), [uploading, onUploadingChange])
   const [removing, setRemoving] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const counter = useRef(0)
@@ -110,7 +114,7 @@ export function FilesSection({ bookId, existing = [], queue = [], onQueueChange 
     try {
       await uploadFile({ path: `/books/${bookId}/files`, file, signal: controller.signal, onProgress: (p) => patch(key, { fraction: p.fraction }) })
       setTransfers((all) => all.filter((t) => t.key !== key))
-      await qc.invalidateQueries({ queryKey: qk.books.all })
+      await invalidateBooks(qc)
     } catch (error) {
       if (isAbort(error)) setTransfers((all) => all.filter((t) => t.key !== key))
       else patch(key, { fraction: null, error: error instanceof Error ? error.message : "Upload failed" })
@@ -131,7 +135,7 @@ export function FilesSection({ bookId, existing = [], queue = [], onQueueChange 
     setProblem(null)
     try {
       await booksApi.removeFile(file.id)
-      await qc.invalidateQueries({ queryKey: qk.books.all })
+      await invalidateBooks(qc)
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "The file could not be removed.")
     } finally {

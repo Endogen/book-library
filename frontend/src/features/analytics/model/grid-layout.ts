@@ -83,10 +83,30 @@ export function addItem(items: GridItem[], item: GridItem): GridItem[] {
 
 export const bottomOf = (items: GridItem[]): number => items.reduce((m, i) => Math.max(m, i.y + i.h), 0)
 
-/** Re-lays items out in the given order, left to right, wrapping rows (used by the touch/stack editor). */
+/** First free slot for `item` at or after the cursor in reading order (row `y`, then column `x`). */
+function slotFrom(item: GridItem, placed: GridItem[], cursor: { x: number; y: number }): GridItem {
+  const w = Math.min(item.w, COLS)
+  for (let y = cursor.y; y < cursor.y + 10_000; y++) {
+    for (let x = y === cursor.y ? cursor.x : 0; x + w <= COLS; x++) {
+      const candidate = { ...item, w, x, y }
+      if (!collidesAny(candidate, placed)) return candidate
+    }
+  }
+  return { ...item, w, x: 0, y: bottomOf(placed) }
+}
+
+/**
+ * Re-lays items out in the given order, left to right, wrapping rows (used by the touch/stack editor). The cursor
+ * never moves backwards, so a later item cannot backfill a gap before an earlier one and the order is kept.
+ */
 export function flow(order: GridItem[]): GridItem[] {
   const placed: GridItem[] = []
-  for (const item of order) placed.push(addItem(placed, item).at(-1) as GridItem)
+  let cursor = { x: 0, y: 0 }
+  for (const item of order) {
+    const slot = slotFrom(item, placed, cursor)
+    placed.push(slot)
+    cursor = { x: slot.x + slot.w, y: slot.y }
+  }
   return placed
 }
 

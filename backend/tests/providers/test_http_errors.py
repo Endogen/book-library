@@ -1,6 +1,8 @@
 """Every httpx failure becomes a ``ProviderError`` with a clear, secret-free message (never the
 catch-all "Unexpected provider failure")."""
 
+from collections.abc import Callable
+
 import httpx
 import pytest
 
@@ -10,7 +12,7 @@ GB = "https://www.googleapis.com/books/v1/volumes"
 BARCODE = "/api/v1/lookup/barcode/"
 
 
-def fails_with(error: Exception):
+def fails_with(error: Exception) -> Callable[[httpx.Request], httpx.Response]:
     def handler(request: httpx.Request) -> httpx.Response:
         raise error
 

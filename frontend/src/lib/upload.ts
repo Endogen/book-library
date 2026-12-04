@@ -8,8 +8,6 @@ export const DEFAULT_MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 let knownLimit = DEFAULT_MAX_UPLOAD_BYTES
 
-export const uploadLimit = () => knownLimit
-
 /** Remembers a limit reported by the server (413 details, or settings if they ever carry it). */
 export function rememberUploadLimit(bytes: number): void {
   if (Number.isFinite(bytes) && bytes > 0) knownLimit = bytes

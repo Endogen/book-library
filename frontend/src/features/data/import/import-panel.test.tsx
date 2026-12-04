@@ -125,6 +125,37 @@ describe("ImportPanel progress", () => {
     act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 200, total: 200 }))
     expect(screen.getByText(/upload complete/i)).toBeInTheDocument()
   })
+
+  it("keeps Cancel while the server works on a dry run, but drops it once the real import's upload is through", async () => {
+    const user = userEvent.setup()
+    const xhr = installFakeXhr()
+    renderWithProviders(<ImportPanel kind="codex" />)
+    await choose(user, archive())
+    await user.click(screen.getByRole("button", { name: /preview the import/i }))
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 200, total: 200 }))
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument()
+    act(() => xhr.last().reply(200, dryRun()))
+
+    await user.click(await screen.findByRole("button", { name: /import 2 books/i }))
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 200 }))
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument()
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 200, total: 200 }))
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument()
+  })
+
+  it("still refreshes the library when a real import is aborted while the server works on it", async () => {
+    const user = userEvent.setup()
+    const xhr = installFakeXhr()
+    const { client, unmount } = renderWithProviders(<ImportPanel kind="codex" />)
+    await choose(user, archive())
+    await user.click(screen.getByRole("button", { name: /preview the import/i }))
+    act(() => xhr.last().reply(200, dryRun()))
+    await user.click(await screen.findByRole("button", { name: /import 2 books/i }))
+    act(() => xhr.last().upload.onprogress?.({ lengthComputable: true, loaded: 200, total: 200 }))
+    const invalidate = vi.spyOn(client, "invalidateQueries")
+    unmount()
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["books"] }))
+  })
 })
 
 describe("ImportPanel leaving the page", () => {

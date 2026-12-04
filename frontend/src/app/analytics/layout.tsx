@@ -1,4 +1,5 @@
-import { Suspense, type ReactNode } from "react"
+import type { ReactNode } from "react"
+import { Suspense } from "@/components/suspense"
 import "@/features/analytics/analytics.css"
 import { AnalyticsShell } from "@/features/analytics"
 

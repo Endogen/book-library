@@ -47,6 +47,16 @@ class MarcRecord:
         )
         return [value for value in values if value]
 
+    def fields(self, tag: str) -> list[dict[str, str]]:
+        """Every ``tag`` field as ``{code: first cleaned value}``, in document order."""
+        found = []
+        for field in self._datafields(tag):
+            values: dict[str, str] = {}
+            for sub in field.iterfind(f"{SLIM}subfield"):
+                values.setdefault(sub.get("code") or "", clean(sub.text))
+            found.append(values)
+        return found
+
     def first(self, tag: str, code: str, ind2: str | None = None) -> str | None:
         found = self.subfields(tag, code, ind2)
         return found[0] if found else None

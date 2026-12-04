@@ -21,6 +21,20 @@ function clickedHref(event: MouseEvent): string | null {
   return anchor ? internalHref(anchor) : null
 }
 
+/** Marks the extra history entry the guard pushes, so it is only ever popped while it is still the current one. */
+const GUARD_KEY = "__codexUnsavedGuard"
+
+/** One extra entry with the same URL, so the back button lands on it and can be intercepted. */
+function pushGuardEntry() {
+  window.history.pushState({ ...window.history.state, [GUARD_KEY]: true }, "", window.location.href)
+}
+
+/** Removes the guard entry again, but only while it is on top: anything pushed since must not be undone. */
+function popGuardEntry() {
+  const state: unknown = window.history.state
+  if (state && typeof state === "object" && GUARD_KEY in state) window.history.back()
+}
+
 /** Wires the three ways of leaving a page (tab close, in-app link, back button) to `ask` while `guarded.current`. */
 function installGuard(guarded: { current: boolean }, ask: (href: string | null) => void): () => void {
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -39,7 +53,7 @@ function installGuard(guarded: { current: boolean }, ask: (href: string | null) 
   const onPopState = () => {
     if (!guarded.current) return
     // Undo the back step, then ask.
-    window.history.pushState(window.history.state, "", window.location.href)
+    pushGuardEntry()
     ask(null)
   }
   window.addEventListener("beforeunload", onBeforeUnload)
@@ -62,6 +76,7 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; release: (
   const [pending, setPending] = useState<{ href: string | null } | null>(null)
   const guarded = useRef(dirty)
   const pushed = useRef(false)
+  const released = useRef(false)
 
   useEffect(() => {
     guarded.current = dirty
@@ -70,15 +85,23 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; release: (
   useEffect(() => {
     if (!dirty) return
     if (!pushed.current) {
-      // One extra history entry so the back button can be intercepted.
-      window.history.pushState(window.history.state, "", window.location.href)
+      pushGuardEntry()
       pushed.current = true
     }
     return installGuard(guarded, (href) => setPending({ href }))
   }, [dirty])
 
+  // Clean again (a typed character deleted): drop the guard entry, or Cancel/Back would first step onto it and seem
+  // to do nothing. Not after release(): the save has already started its own navigation, which replaces the entry.
+  useEffect(() => {
+    if (dirty || !pushed.current || released.current) return
+    pushed.current = false
+    popGuardEntry()
+  }, [dirty])
+
   const release = useCallback(() => {
     guarded.current = false
+    released.current = true
   }, [])
 
   const leave = () => {
@@ -94,7 +117,7 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; release: (
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="font-display">Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>You have changes that are not saved yet. They will be lost if you leave this page.</AlertDialogDescription>
+          <AlertDialogDescription>You have changes that are not saved yet, or a file that is still uploading. They will be lost if you leave this page.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep editing</AlertDialogCancel>

@@ -1,9 +1,7 @@
-"""Process-wide provider registry with a ``register()`` plug-in API.
+"""A set of providers keyed by ``Provider.key``.
 
-    from booklib.providers.registry import register
-    register(OpenLibraryProvider())
-
-Registration order is the tie-breaker when priorities are equal.
+``create_app`` builds one per app from ``providers.builtin.build_builtin_registry``; tests inject
+their own. Registration order is the tie-breaker when priorities are equal.
 """
 
 from booklib.providers.base import Provider
@@ -23,10 +21,3 @@ class ProviderRegistry:
 
     def all(self) -> list[Provider]:
         return list(self._providers.values())
-
-
-default_registry = ProviderRegistry()
-
-
-def register(provider: Provider, *, replace: bool = False) -> None:
-    default_registry.register(provider, replace=replace)

@@ -61,6 +61,44 @@ describe("selection store", () => {
     expect([...store.getState().selected].sort()).toEqual(["a", "b"])
   })
 
+  it("select matching chooses the whole result, and loading more pages keeps it", () => {
+    const store = setup()
+    store.setScope("tag=x")
+    store.selectMatching(["a", "b", "c", "d", "e", "f", "g"], "tag=x")
+    expect(store.getState().selected.size).toBe(7)
+    store.setOrder([...ids, "f"])
+    expect(store.getState().selected.size).toBe(7)
+    store.toggle("g")
+    expect(store.getState().selected.has("g")).toBe(false)
+  })
+
+  it("ignores a whole result that arrives for filters already left", () => {
+    const store = setup()
+    store.setScope("tag=x")
+    store.setScope("tag=y")
+    store.selectMatching(["a", "b", "z"], "tag=x")
+    expect(store.getState().selected.size).toBe(0)
+  })
+
+  it("a new scope forgets the unloaded part of the whole result but keeps what is still loaded", () => {
+    const store = setup()
+    store.setScope("tag=x")
+    store.selectMatching(["a", "b", "z"], "tag=x")
+    store.setScope("tag=y")
+    expect([...store.getState().selected].sort()).toEqual(["a", "b"])
+    store.setOrder(["b"])
+    expect([...store.getState().selected]).toEqual(["b"])
+  })
+
+  it("clear forgets the whole result too", () => {
+    const store = setup()
+    store.selectMatching(["a", "z"], "")
+    store.clear()
+    store.setOrder(["a", "z"])
+    expect(store.getState().selected.size).toBe(0)
+    expect(store.getState().matching).toBeNull()
+  })
+
   it("setActive(false) clears; setActive(true) keeps empty selection", () => {
     const store = setup()
     store.setActive(true)

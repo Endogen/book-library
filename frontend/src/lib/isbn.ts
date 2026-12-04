@@ -1,6 +1,6 @@
 /**
  * ISBN / EAN helpers for the add flow. Mirrors the backend (`services/isbn.py`): the owner can type
- * hyphens or spaces, ISBN-10 and UPC-A are promoted to EAN-13, and the checksum decides validity.
+ * hyphens, spaces or an "ISBN-13:" label, ISBN-10 and UPC-A are promoted to EAN-13, and the checksum decides validity.
  * Pure functions, no I/O.
  */
 
@@ -23,8 +23,11 @@ export interface BarcodeCheck {
 
 const SEPARATORS = /[\s\-‐-―]/g
 
+/** An "ISBN", "ISBN-13", "isbn:" label; the same pattern as the backend's `_PREFIX`, also replaced only once. */
+const PREFIX = /\s*[Ii][Ss][Bb][Nn](?:-?1[03](?=[\s:]))?\s*:?/
+
 export function cleanBarcode(raw: string): string {
-  return raw.replace(SEPARATORS, "").toUpperCase()
+  return raw.replace(PREFIX, "").replace(SEPARATORS, "").toUpperCase()
 }
 
 export function ean13CheckDigit(first12: string): number {
@@ -41,12 +44,6 @@ export function isbn10CheckDigit(first9: string): string {
 }
 
 export const isValidEan13 = (value: string) => /^\d{13}$/.test(value) && ean13CheckDigit(value.slice(0, 12)) === Number(value[12])
-export const isValidEan8 = (value: string) => {
-  if (!/^\d{8}$/.test(value)) return false
-  let sum = 0
-  for (let i = 0; i < 7; i++) sum += Number(value[i]) * (i % 2 ? 1 : 3)
-  return (10 - (sum % 10)) % 10 === Number(value[7])
-}
 export const isValidIsbn10 = (value: string) => /^\d{9}[\dX]$/.test(value) && isbn10CheckDigit(value.slice(0, 9)) === value[9]
 
 export function isbn10ToIsbn13(isbn10: string): string {
@@ -98,9 +95,4 @@ export function checkBarcode(raw: string): BarcodeCheck {
     return ok(promoted.value, cleaned, promoted.isbn10 ?? isbn13ToIsbn10(promoted.value))
   }
   return diagnose(cleaned)
-}
-
-/** Digits the keyboard-wedge/scanner path may feed: accept only plausible product codes. */
-export function isScannableCode(value: string): boolean {
-  return checkBarcode(value).valid || isValidEan8(value)
 }

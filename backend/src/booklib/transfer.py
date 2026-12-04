@@ -30,7 +30,9 @@ from booklib.exporting.export import ExportOptions
 from booklib.exporting.importer import ImportOptions
 from booklib.exporting.reader import ArchiveLimits
 from booklib.exporting.sources.columns import parse_mapping
-from booklib.providers.registry import default_registry
+from booklib.providers.builtin import build_builtin_registry
+from booklib.providers.http import ProviderHttp
+from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.transfer import Strategy
 from booklib.services import transfer
 
@@ -72,10 +74,14 @@ def _manifest_of(path: Path) -> str:
         return archive.read("manifest.json").decode()
 
 
-async def _export(args: argparse.Namespace, factory: async_sessionmaker[AsyncSession]) -> int:
+async def _export(
+    args: argparse.Namespace,
+    factory: async_sessionmaker[AsyncSession],
+    registry: ProviderRegistry,
+) -> int:
     ids = tuple(dict.fromkeys(uuid.UUID(i) for i in args.ids)) if args.ids else None
     options = ExportOptions(ids, not args.no_files, not args.no_images)
-    source = await transfer.export_archive(factory, default_registry, options)
+    source = await transfer.export_archive(factory, registry, options)
     with source:
         _atomic_copy(source, args.path)
     print(_manifest_of(args.path))
@@ -88,15 +94,16 @@ def _report(result_json: str, errors: int, strict: bool) -> int:
 
 
 async def _import(
-    args: argparse.Namespace, factory: async_sessionmaker[AsyncSession], settings: Settings
+    args: argparse.Namespace,
+    factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    registry: ProviderRegistry,
 ) -> int:
     options = ImportOptions(Strategy(args.strategy), args.dry_run, args.include_settings)
     limits = ArchiveLimits.from_settings(settings)
     with args.path.open("rb") as source:
         async with factory() as session:
-            result = await transfer.import_archive(
-                session, source, options, limits, default_registry
-            )
+            result = await transfer.import_archive(session, source, options, limits, registry)
     return _report(result.model_dump_json(indent=2), len(result.errors), args.strict)
 
 
@@ -117,16 +124,20 @@ async def run(argv: Sequence[str] | None = None, settings: Settings | None = Non
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     factory = make_session_factory(engine)
+    # The providers' config schemas decide which settings travel; no request is ever sent.
+    http = ProviderHttp()
+    registry = build_builtin_registry(http)
     try:
         if args.command == "export":
-            return await _export(args, factory)
+            return await _export(args, factory, registry)
         if args.command == "import":
-            return await _import(args, factory, settings)
+            return await _import(args, factory, settings, registry)
         return await _import_csv(args, factory)
     except (AppError, OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"error: {_describe(error)}", file=sys.stderr)
         return 2
     finally:
+        await http.aclose()
         await engine.dispose()
 
 

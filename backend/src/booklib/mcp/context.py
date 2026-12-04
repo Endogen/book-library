@@ -11,7 +11,9 @@ __all__ = ["Context", "caller_for", "runtime_of", "viewer_for"]
 
 def runtime_of(ctx: Context) -> McpRuntime:
     """The application runtime (it is the server's lifespan state)."""
-    return ctx.request_context.lifespan_context
+    runtime = ctx.request_context.lifespan_context  # a bare `Context` types it as a dict
+    assert isinstance(runtime, McpRuntime)
+    return runtime
 
 
 def caller_for(ctx: Context) -> Caller:

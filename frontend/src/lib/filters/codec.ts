@@ -143,17 +143,20 @@ function put(query: QueryParams, key: string, value: QueryParams[string] | reado
   if (!empty) query[key] = value as QueryParams[string]
 }
 
-/** Query for `GET /books` (and the analytics drill-down, which shares the contract). */
-export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
+/** Filters and sort without paging: `GET /books/ids` (every match), and the base of `toApiQuery`. */
+export function toSortedFilterQuery(filters: BookFilters): QueryParams {
   const query: QueryParams = {}
   put(query, "q", filters.q)
   for (const key of MULTI_KEYS) put(query, key, filters[key])
   for (const key of FLAG_FIELDS) put(query, key, filters[key])
   for (const key of NUMBER_FIELDS) put(query, key, filters[key])
   query.sort = filters.sort ?? DEFAULT_SORT
-  query.limit = paging.limit
-  query.offset = paging.offset
   return query
+}
+
+/** Query for `GET /books` (and the analytics drill-down, which shares the contract). */
+export function toApiQuery(filters: BookFilters, paging: Paging): QueryParams {
+  return { ...toSortedFilterQuery(filters), limit: paging.limit, offset: paging.offset }
 }
 
 export interface FilterChip {

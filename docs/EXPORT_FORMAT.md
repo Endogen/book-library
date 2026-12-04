@@ -150,7 +150,10 @@ manifest. Failures are HTTP 422 with code `invalid_archive`, `unsupported_format
 `archive_integrity_error` (upload above the limit: 413 `payload_too_large`). Nothing is written. With
 `include_settings`, `provider_settings.json`, `settings.json` and `dashboards.json` are parsed in this same step, before the
 first book: one that is not valid JSON or is too large fails the whole import with 422 `invalid_archive`. A valid
-document of the wrong shape (or a row the settings screen would refuse) is ignored, not an error.
+document of the wrong shape (or a row the settings screen would refuse) is ignored, not an error. A `dashboards.json` row is
+checked like `POST /dashboards` checks its body (known widget types and catalog keys, no unknown keys, valid grid) and
+skipped when it fails, so a restored dashboard can never break `GET /dashboards`; each skipped row is listed in `errors`
+(line 0, "dashboards.json: dashboard N ('name') not restored: ..."), so `--strict` notices it.
 
 **Records.** `books.jsonl` is streamed line by line (lines over 4 MiB are rejected). A bad line (invalid JSON,
 wrong type, out-of-range value, unknown enum...) is reported as `errors: [{line, message}]` and skipped; the rest
@@ -195,8 +198,9 @@ above; line numbers are CSV line numbers. Delimiter (`,` `;` tab) and encoding (
 detected. Generic headers are matched case/`_`/`-` insensitively against aliases (English and some German):
 `title, authors (split on ; | & or newline), isbn/isbn13/ean/barcode, publisher, year/published (also month-name dates),
 pages (`312`, `1,024` and `312.0` all read as whole numbers), rating (0 = unrated, decimal comma ok), tags/shelves, categories/genre, status/shelf (read, reading,
-unread, to-read, abandoned, dnf...), date started, date read, notes, language, series, series number, binding/format,
-price (+ currency symbol), purchase date, shop, condition, location, summary, date added`, plus the physical size as
+unread, to-read, abandoned, dnf...), date started, date read, notes, language, series, series number (the first number: `Vol. 3` is 3, `1 of 3` is 1), binding/format,
+price (+ currency symbol; `1,234.50` and `1.234,50` are grouped thousands, `12,50` a decimal comma; a negative price or
+one with more than two decimals is dropped with a warning), purchase date, shop, condition, location, summary, date added`, plus the physical size as
 `height`, `width`, `thickness` (alias `depth`, `spine`; a bare number is millimetres, or write the unit: `19,8 cm`,
 `5.1 in`) and/or one `dimensions`/`size` cell such as `24 x 16 x 3.2 cm` (height x width x thickness, the unit is
 required; the separate columns win). Unknown status/dates/ISBNs

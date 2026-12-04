@@ -1,5 +1,7 @@
 """Normalisation rules every provider relies on (pure functions) and the shared HTTP cache."""
 
+from typing import Any
+
 import httpx
 import pytest
 
@@ -15,6 +17,7 @@ from booklib.providers.normalise import (
     page_count,
     published_date,
 )
+from booklib.schemas.candidate import BookCandidate
 from tests.providers.support import FakeWeb
 
 
@@ -134,19 +137,25 @@ def test_money_parses_decimal_strings_and_rejects_nonsense() -> None:
     assert money("NaN") is None
 
 
+def made(**fields: Any) -> BookCandidate:
+    candidate = make_candidate("p", **fields)
+    assert candidate is not None
+    return candidate
+
+
 def test_candidate_needs_a_title_and_normalises_codes() -> None:
     assert make_candidate("p", title="  ") is None
-    candidate = make_candidate("p", title=" T ", isbn10="0140449132", language="ger")
+    candidate = made(title=" T ", isbn10="0140449132", language="ger")
     assert candidate.title == "T"
     assert candidate.barcode == "9780140449136"  # ISBN-10 upgraded
     assert candidate.isbn10 == "0140449132"
     assert candidate.language == "de"
-    assert make_candidate("p", title="T", barcode="123").barcode is None  # invalid code dropped
+    assert made(title="T", barcode="123").barcode is None  # invalid code dropped
 
 
 def test_currency_is_only_kept_together_with_a_price() -> None:
-    assert make_candidate("p", title="T", currency="EUR").currency is None
-    priced = make_candidate("p", title="T", list_price="9", currency="EUR")
+    assert made(title="T", currency="EUR").currency is None
+    priced = made(title="T", list_price="9", currency="EUR")
     assert (str(priced.list_price), priced.currency) == ("9.00", "EUR")
 
 

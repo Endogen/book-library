@@ -3,6 +3,8 @@
 import { scalePoint, type ScaleLinear, type ScalePoint } from "d3-scale"
 import { area as d3area, curveMonotoneX, line as d3line, stack as d3stack } from "d3-shape"
 import { useId, useMemo, useState } from "react"
+import { ValueGrid } from "@/components/codex/ChartAxes"
+import { categoryMark } from "../model/chart-data"
 import { axisLabel, fitText, isIntegerData, labelEvery, linearScale, textWidth } from "./axis"
 import { ChartViewport, type Size } from "./kit"
 import { MarkGroup, type TipHelpers } from "./mark"
@@ -78,18 +80,7 @@ function geometry(props: Inner): Geo {
 type Paint = { geo: Geo; props: Inner; uid: string }
 
 function Grid({ geo, props }: Paint) {
-  return (
-    <>
-      {geo.ticks.map((t) => (
-        <g key={t}>
-          <line x1={geo.left} x2={geo.left + geo.innerW} y1={geo.y(t)} y2={geo.y(t)} stroke="var(--chart-grid)" strokeWidth={1} />
-          <text x={geo.left - 6} y={geo.y(t)} textAnchor="end" dominantBaseline="central" className="fill-muted-foreground text-[11px]" style={{ fontVariantNumeric: "tabular-nums" }}>
-            {props.fmt(0, t, true)}
-          </text>
-        </g>
-      ))}
-    </>
-  )
+  return <ValueGrid ticks={geo.ticks} y={geo.y} left={geo.left} width={geo.innerW} format={(t) => props.fmt(0, t, true)} />
 }
 
 function Gradients({ geo, props, uid }: Paint) {
@@ -183,13 +174,13 @@ function Plot(props: Inner) {
     <svg width={size.width} height={size.height} role="img" aria-label={props.label} className="block" onPointerLeave={() => setHover(null)}>
       <Gradients {...paint} />
       <Grid {...paint} />
-      {data.categories.map((_, c) => (interaction?.selected?.has(data.rows[0]?.[c] ?? -2) ? <rect key={c} x={(x(c) ?? 0) - step / 2} y={top} width={step} height={innerH} fill="var(--chart-1)" opacity={0.1} /> : null))}
+      {data.categories.map((_, c) => (interaction?.selected?.has(categoryMark(data, c)) ? <rect key={c} x={(x(c) ?? 0) - step / 2} y={top} width={step} height={innerH} fill="var(--chart-1)" opacity={0.1} /> : null))}
       <Lines {...paint} />
       <Dots {...paint} hover={hover} />
       {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={top} y2={top + innerH} stroke="var(--chart-axis)" strokeWidth={1} strokeDasharray="2 3" />}
       <Labels {...paint} />
       {data.categories.map((cat, c) => (
-        <MarkGroup key={cat.key} row={data.rows[0]?.[c] ?? -2} label={`${cat.label}: ${data.series.map((s, i) => `${s.label} ${fmt(i, data.values[i][c])}`).join(", ")}`} interaction={interaction} tabbable={c === 0} helpers={helpers} content={tipFor(props, c, interaction?.onMark ? CLICK_HINT : undefined)}>
+        <MarkGroup key={cat.key} row={categoryMark(data, c)} label={`${cat.label}: ${data.series.map((s, i) => `${s.label} ${fmt(i, data.values[i][c])}`).join(", ")}`} interaction={interaction} tabbable={c === 0} helpers={helpers} content={tipFor(props, c, interaction?.onMark ? CLICK_HINT : undefined)}>
           <rect x={(x(c) ?? 0) - step / 2} y={top} width={step} height={innerH} fill="transparent" onPointerEnter={() => setHover(c)} onFocus={() => setHover(c)} />
         </MarkGroup>
       ))}

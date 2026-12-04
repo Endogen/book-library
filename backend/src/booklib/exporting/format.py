@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -10,9 +10,10 @@ from booklib.models.enums import Availability, FileKind
 from booklib.schemas.book import BookCreate
 from booklib.schemas.types import CurrencyCode, Money, OutMoney
 
-FORMAT_NAME = "codex-library"
+FORMAT_NAME: Final = "codex-library"
 FORMAT_VERSION = 1  # major version: only breaking changes bump it, additions never do
 SUPPORTED_VERSIONS = frozenset({FORMAT_VERSION})
+Scope = Literal["all", "selection"]  # the whole library, or chosen books
 
 MANIFEST = "manifest.json"
 BOOKS = "books.jsonl"
@@ -75,7 +76,7 @@ class Manifest(BaseModel):
     version: int | str  # major number; "1.2" style strings are tolerated
     exported_at: AwareDatetime
     generator: str
-    scope: Literal["all", "selection"] = "all"
+    scope: Scope = "all"
     counts: Counts
     include_files: bool = True
     include_images: bool = True

@@ -91,7 +91,8 @@ def keyword(
 
 def _field_parameter(spec: FieldSpec, *, required: bool) -> inspect.Parameter:
     kind = spec.type if required else spec.type | None
-    annotation = Annotated[kind, Field(description=spec.description)]
+    # The type is only known at runtime: this builds a signature for the MCP SDK to read.
+    annotation = Annotated[kind, Field(description=spec.description)]  # type: ignore[valid-type]
     return keyword(spec.name, annotation, inspect.Parameter.empty if required else None)
 
 
@@ -107,6 +108,7 @@ def with_fields(
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         fields = [_field_parameter(spec, required=spec.name in required) for spec in specs]
         parameters = [*lead, *fields, *tail]
+        # Functions do carry __signature__ (inspect reads it), typeshed's Callable does not.
         fn.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
             parameters, return_annotation=CallToolResult
         )

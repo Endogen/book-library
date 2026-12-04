@@ -6,10 +6,10 @@ Reused by the list endpoint and (via ``build_conditions``) by the analytics dril
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, exists, func, select
 
 from booklib.models import Book, BookFile
-from booklib.schemas.book_filters import BookFilters, BookListQuery
+from booklib.schemas.book_filters import BookFilters, BookSortQuery
 from booklib.services import book_search
 
 
@@ -58,7 +58,7 @@ def build_conditions(filters: BookFilters) -> list[ColumnElement[bool]]:
     return conditions
 
 
-_SORT_COLUMNS: dict[str, Callable[[], ColumnElement]] = {
+_SORT_COLUMNS: dict[str, Callable[[], SQLColumnExpression[Any]]] = {
     "title": lambda: func.lower(Book.title),
     "author": lambda: func.lower(Book.authors[1]),
     "added": lambda: Book.created_at,
@@ -70,7 +70,7 @@ _SORT_COLUMNS: dict[str, Callable[[], ColumnElement]] = {
 }
 
 
-def _primary_order(query: BookListQuery) -> ColumnElement | None:
+def _primary_order(query: BookSortQuery) -> ColumnElement | None:
     key = query.sort or ("relevance" if query.q else "title")
     name = key.lstrip("-")
     if name == "relevance":
@@ -80,7 +80,7 @@ def _primary_order(query: BookListQuery) -> ColumnElement | None:
     return (column.desc() if key.startswith("-") else column.asc()).nulls_last()
 
 
-def order_by(query: BookListQuery) -> list[ColumnElement]:
+def order_by(query: BookSortQuery) -> list[SQLColumnExpression[Any]]:
     """Requested ordering with NULLs always last and a stable (title, id) tiebreak."""
     primary = _primary_order(query)
     tiebreak = [func.lower(Book.title), Book.id]

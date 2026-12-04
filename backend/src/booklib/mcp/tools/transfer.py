@@ -10,7 +10,6 @@ from pydantic import Field
 from booklib.exporting.export import ExportOptions, download_name
 from booklib.exporting.importer import ImportOptions
 from booklib.exporting.sources.columns import parse_mapping
-from booklib.mcp import export_links
 from booklib.mcp.args import parse_book_id
 from booklib.mcp.caller import BASE_URL_KEY
 from booklib.mcp.context import Context, caller_for, runtime_of
@@ -18,7 +17,7 @@ from booklib.mcp.registry import tool
 from booklib.mcp.reply import ActionableError, reply
 from booklib.mcp.runtime import McpRuntime
 from booklib.schemas.transfer import CsvFlavour, ImportResult, Strategy
-from booklib.services import transfer
+from booklib.services import export_links, transfer
 
 MAX_CSV_BYTES = 1024 * 1024
 PREVIEW_ROWS = 20
@@ -29,7 +28,9 @@ def _base_url(ctx: Context) -> str | None:
     return request.scope.get(BASE_URL_KEY) if request is not None else None
 
 
-async def _selection(rt: McpRuntime, ids: list[str] | None, files: bool, images: bool):
+async def _selection(
+    rt: McpRuntime, ids: list[str] | None, files: bool, images: bool
+) -> tuple[ExportOptions, export_links.Estimate]:
     options = ExportOptions(
         None if ids is None else tuple(dict.fromkeys(parse_book_id(i) for i in ids)),
         files,

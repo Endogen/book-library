@@ -18,8 +18,8 @@ export interface DashboardEditor {
   canUndo: boolean
   canRedo: boolean
   enter: () => void
-  /** Saves anything pending, then leaves edit mode. */
-  exit: () => Promise<void>
+  /** Saves anything pending, then leaves edit mode; stays in edit mode (status `error`) and resolves `false` when the save failed. */
+  exit: () => Promise<boolean>
   /** Applies an edit; edits sharing a `coalesce` key (typing a title) undo as one step. */
   edit: (update: (d: Dashboard) => Dashboard, coalesce?: string) => void
   undo: () => void
@@ -37,20 +37,22 @@ export function useDashboardEditor(server: Dashboard): DashboardEditor {
   const [status, setStatus] = useState<SaveStatus>("idle")
   const [saver] = useState(
     () =>
-      new Saver<Dashboard>(async (draft) => {
-        const saved = await dashboardsApi.update(draft.id, toDashboardInput({ ...draft, name: draft.name.trim() || "Untitled dashboard", global_filter: prune(draft.global_filter) }))
+      new Saver<Dashboard>(async (draft, options) => {
+        const input = toDashboardInput({ ...draft, name: draft.name.trim() || "Untitled dashboard", global_filter: prune(draft.global_filter) })
+        const saved = await dashboardsApi.update(draft.id, input, options)
         qc.setQueryData<Dashboard[]>(qk.dashboards.all, (list) => list?.map((d) => (d.id === saved.id ? saved : d)))
         qc.setQueryData(qk.dashboards.detail(saved.id), saved)
       }, setStatus),
   )
 
-  useEffect(() => () => saver.dispose(), [saver])
-
-  // Leaving the page with unsaved work: flush best-effort.
+  // Leaving the dashboard (unmount) or the page with unsaved work: save it now instead of dropping the debounced edit.
   useEffect(() => {
-    const onHide = () => void saver.flush()
+    const onHide = () => void saver.flush({ keepalive: true })
     window.addEventListener("pagehide", onHide)
-    return () => window.removeEventListener("pagehide", onHide)
+    return () => {
+      window.removeEventListener("pagehide", onHide)
+      void saver.flush()
+    }
   }, [saver])
 
   const push = useCallback(
@@ -63,9 +65,10 @@ export function useDashboardEditor(server: Dashboard): DashboardEditor {
 
   const enter = useCallback(() => setHistory(History.init(server)), [server])
   const exit = useCallback(async () => {
-    await saver.flush()
+    if (!(await saver.flush())) return false
     setHistory(null)
     setStatus("idle")
+    return true
   }, [saver])
 
   const edit = useCallback(

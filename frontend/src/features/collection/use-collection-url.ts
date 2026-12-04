@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useMemo } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { PREVIEW_PARAM } from "@/features/book"
 import { applyFilters, parseFilters, type BookFilters } from "@/lib/filters/codec"
 
@@ -27,7 +27,7 @@ export function useCollectionFilters() {
   return { filters, setFilters, update, params: key }
 }
 
-/** True when the current preview was opened by an in-app push (so closing can go back). */
+/** True when the current preview was opened by an in-app push (so closing can go back). Reset whenever no preview is open. */
 let openedByPush = false
 
 /** `?book=<id>` preview state: open pushes history, close pops it (or replaces on deep links). */
@@ -36,6 +36,11 @@ export function usePreviewParam() {
   const pathname = usePathname()
   const router = useRouter()
   const id = params.get(PREVIEW_PARAM)
+
+  // Closed some other way (the browser's Back): the pushed entry is gone, so a later deep-linked preview must not go back.
+  useEffect(() => {
+    if (!id) openedByPush = false
+  }, [id])
 
   const open = useCallback(
     (bookId: string) => {

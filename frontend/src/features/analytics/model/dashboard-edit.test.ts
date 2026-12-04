@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Dashboard, Widget } from "@/lib/api/schemas/analytics"
-import { appendWidget, duplicateName, duplicateWidget, growWidget, moveWidget, nudgeWidget, patchWidget, removeWidget, reorderWidget, resizeWidget, sameContent, shiftIn, stepWidth, uniqueName } from "./dashboard-edit"
+import { appendWidget, duplicateName, duplicateWidget, growWidget, moveWidget, nudgeWidget, removeWidget, reorderWidget, resizeWidget, sameContent, shiftIn, stepWidth, uniqueName } from "./dashboard-edit"
 
 const w = (id: string, x: number, y: number, ww = 4, h = 3, type: Widget["type"] = "bar"): Widget => ({ id, type, title: id, viz: {}, layout: { x, y, w: ww, h } })
 const pos = (ws: Widget[]) => Object.fromEntries(ws.map((x) => [x.id, [x.layout.x, x.layout.y, x.layout.w, x.layout.h]]))
@@ -42,6 +42,14 @@ describe("reorderWidget", () => {
     expect(pos(next).b[1]).toBe(0)
     expect(pos(next).a[1]).toBe(3)
   })
+  it("changes the reading order even when a narrow widget sits beside a wide one", () => {
+    const order = (ws: Widget[]) => [...ws].sort((p, q) => p.layout.y - q.layout.y || p.layout.x - q.layout.x).map((x) => x.id)
+    const list = [w("a", 0, 0, 8), w("c", 8, 0, 4), w("b", 0, 3, 6)]
+    expect(order(reorderWidget(list, "b", -1))).toEqual(["a", "b", "c"])
+    expect(order(reorderWidget(list, "c", 1))).toEqual(["a", "b", "c"])
+    const wide = [w("a", 0, 0, 8), w("c", 8, 0, 4), w("b", 0, 3, 8)]
+    expect(order(reorderWidget(wide, "b", -1))).toEqual(["a", "b", "c"])
+  })
   it("is a no-op at the ends", () => {
     const list = [w("a", 0, 0, 12), w("b", 0, 3, 12)]
     expect(pos(reorderWidget(list, "a", -1))).toEqual(pos(list))
@@ -71,10 +79,6 @@ describe("remove, duplicate, append, patch", () => {
   })
   it("appends into the first free slot", () => {
     expect(pos(appendWidget([w("a", 0, 0, 6)], w("n", 0, 0, 6))).n.slice(0, 2)).toEqual([6, 0])
-  })
-  it("patches one widget only", () => {
-    const next = patchWidget(base, "b", { title: "New" })
-    expect(next.map((x) => x.title)).toEqual(["a", "New"])
   })
 })
 

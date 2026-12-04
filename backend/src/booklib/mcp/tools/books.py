@@ -41,6 +41,7 @@ LIST_FILTERS = (
 )
 SHOWN_TITLES = 5
 Include = Literal["files", "price_history"]
+# Literal of a runtime tuple (the MCP schema enum); mypy needs literal values spelled out.
 Clearable = Literal[*CLEARABLE]  # type: ignore[valid-type]
 
 

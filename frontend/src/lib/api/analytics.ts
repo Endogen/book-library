@@ -60,9 +60,10 @@ export const analyticsApi = {
 
 export const dashboardsApi = {
   list: (signal?: AbortSignal) => api.get("/dashboards", { schema: dashboardsSchema, signal }),
-  get: (id: string, signal?: AbortSignal) => api.get(`/dashboards/${encodeURIComponent(id)}`, { schema: dashboardSchema, signal }),
   create: (input: DashboardInput) => api.post("/dashboards", input, { schema: dashboardSchema }),
-  update: (id: string, input: DashboardInput) => api.put(`/dashboards/${encodeURIComponent(id)}`, input, { schema: dashboardSchema }),
+  /** `keepalive` lets the request outlive the page (autosave on `pagehide`). */
+  update: (id: string, input: DashboardInput, options: { keepalive?: boolean } = {}) =>
+    api.put(`/dashboards/${encodeURIComponent(id)}`, input, { schema: dashboardSchema, init: { keepalive: options.keepalive ?? false } }),
   remove: (id: string) => api.delete(`/dashboards/${encodeURIComponent(id)}`),
   reorder: (ids: string[]) => api.put("/dashboards/order", { ids }, { schema: dashboardsSchema }),
   restoreDefaults: () => api.post("/dashboards/restore-defaults", {}, { schema: dashboardsSchema }),
@@ -81,7 +82,7 @@ export function useAnalyticsCatalog(options: { enabled?: boolean } = {}) {
  * page asks the catalog first and does not send the request. The owner needs no check.
  */
 export function useQueryAccess(query: AnalyticsQuery): { checking: boolean; blockedBy: string[] } {
-  const { authenticated } = useAuth()
+  const { authenticated, isLoading } = useAuth()
   const catalog = useQuery({
     queryKey: qk.analytics.catalog,
     queryFn: ({ signal }) => analyticsApi.catalog(signal),
@@ -89,6 +90,8 @@ export function useQueryAccess(query: AnalyticsQuery): { checking: boolean; bloc
     enabled: !authenticated,
     select: (c: AnalyticsCatalog) => ownerOnlyKeysIn(c, query),
   })
+  // Until the session is known the viewer may be the owner: neither block nor run (an owner would flash "owner only").
+  if (isLoading) return { checking: true, blockedBy: [] }
   if (authenticated) return { checking: false, blockedBy: [] }
   return { checking: catalog.isPending, blockedBy: catalog.data ?? [] }
 }
@@ -128,8 +131,6 @@ export function useSaveGoals() {
 }
 
 export const useDashboards = () => useQuery({ queryKey: qk.dashboards.all, queryFn: ({ signal }) => dashboardsApi.list(signal), staleTime: STALE })
-export const useDashboard = (id: string | undefined) =>
-  useQuery({ queryKey: qk.dashboards.detail(id ?? ""), queryFn: ({ signal }) => dashboardsApi.get(id ?? "", signal), enabled: !!id, staleTime: STALE })
 
 export function useCreateDashboard() {
   const qc = useQueryClient()

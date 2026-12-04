@@ -1,5 +1,9 @@
-"""Tidying: bulk tag / category edits, facets, duplicate detection."""
+"""Tidying: bulk tag / category edits, facets, duplicate detection.
 
+Tag edits run through ``services.book_bulk.edit_tags``, the same service as
+``POST /api/v1/books/bulk/tags``."""
+
+import uuid
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
@@ -17,28 +21,14 @@ from booklib.mcp.reply import reply
 from booklib.mcp.runtime import McpRuntime
 from booklib.models import Book
 from booklib.schemas.book import BookUpdate
-from booklib.services import books, facets
+from booklib.services import book_bulk, books, facets
 
 Patch = Callable[[Book], dict[str, Any]]
 FacetKind = Literal["tags", "categories", "authors", "languages", "publishers"]
+NOT_FOUND = "Book not found"
 TagList = Annotated[
     list[str], Field(min_length=1, max_length=50, description="Tags, e.g. ['to-lend', 'signed']")
 ]
-
-
-def merge_tags(current: list[str], additions: list[str]) -> list[str]:
-    """Add ``additions`` (case-insensitively new ones only), keeping the existing order."""
-    known = {tag.casefold() for tag in current}
-    fresh: dict[str, str] = {}
-    for tag in additions:
-        if tag.casefold() not in known:
-            fresh.setdefault(tag.casefold(), tag)
-    return [*current, *fresh.values()]
-
-
-def drop_tags(current: list[str], removals: list[str]) -> list[str]:
-    gone = {tag.casefold() for tag in removals}
-    return [tag for tag in current if tag.casefold() not in gone]
 
 
 async def _apply_one(session: AsyncSession, raw_id: str, make_patch: Patch) -> dict[str, Any]:
@@ -75,14 +65,42 @@ def _bulk_reply(verb: str, results: list[dict[str, Any]]) -> CallToolResult:
     return reply(f"{verb} {done} of {len(results)} books{note}", changed=done, results=results)
 
 
+def _tag_result(book: Book) -> dict[str, Any]:
+    return {"ok": True, "title": book.title, "tags": book.tags, "categories": book.categories}
+
+
+def _parse_ids(raw_ids: list[str]) -> tuple[dict[str, uuid.UUID], dict[str, dict[str, Any]]]:
+    """Valid ids by their raw spelling, and a failure for every invalid one."""
+    valid: dict[str, uuid.UUID] = {}
+    failed: dict[str, dict[str, Any]] = {}
+    for raw_id in dict.fromkeys(raw_ids):
+        try:
+            valid[raw_id] = parse_book_id(raw_id)
+        except ToolError as error:
+            failed[raw_id] = {"ok": False, "error": str(error)}
+    return valid, failed
+
+
+async def edit_tags(
+    rt: McpRuntime, raw_ids: list[str], add: list[str], remove: list[str]
+) -> list[dict[str, Any]]:
+    """One transaction through ``services.book_bulk`` (the rule REST uses too). Results keep the
+    request order and report invalid or unknown ids without stopping the others."""
+    valid, outcome = _parse_ids(raw_ids)
+    async with rt.session() as session:
+        edited = await book_bulk.edit_tags(session, list(valid.values()), add, remove)
+    found = {result.book.id: _tag_result(result.book) for result in edited.outcomes}
+    for raw_id, book_id in valid.items():
+        outcome[raw_id] = found.get(book_id, {"ok": False, "error": NOT_FOUND})
+    return [{"id": raw_id, **outcome[raw_id]} for raw_id in dict.fromkeys(raw_ids)]
+
+
 @tool("Add tags to books", idempotent=True)
 async def add_tags(ctx: Context, book_ids: BookIdsArg, tags: TagList) -> CallToolResult:
     """Add tags to one or many books at once; existing tags are kept, duplicates ignored
     (case-insensitive). Use for "tag these 5 books 'to-lend'". Each book is reported
     separately (`results[i].ok`), so unknown ids do not stop the others."""
-    results = await apply_each(
-        runtime_of(ctx), book_ids, lambda book: {"tags": merge_tags(book.tags, tags)}
-    )
+    results = await edit_tags(runtime_of(ctx), book_ids, add=tags, remove=[])
     return _bulk_reply(f"Added {', '.join(tags)} to", results)
 
 
@@ -90,9 +108,7 @@ async def add_tags(ctx: Context, book_ids: BookIdsArg, tags: TagList) -> CallToo
 async def remove_tags(ctx: Context, book_ids: BookIdsArg, tags: TagList) -> CallToolResult:
     """Remove tags from one or many books (case-insensitive); tags a book does not have are
     ignored. Returns the remaining tags per book."""
-    results = await apply_each(
-        runtime_of(ctx), book_ids, lambda book: {"tags": drop_tags(book.tags, tags)}
-    )
+    results = await edit_tags(runtime_of(ctx), book_ids, add=[], remove=tags)
     return _bulk_reply(f"Removed {', '.join(tags)} from", results)
 
 

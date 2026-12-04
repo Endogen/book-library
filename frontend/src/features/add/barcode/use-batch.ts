@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useReducer, useRef } from "react"
 import { isApiError } from "@/lib/api/errors"
-import { qk } from "@/lib/api/keys"
+import { invalidateBooks } from "@/lib/api/hooks"
 import { lookupApi } from "@/lib/api/resources"
 import { batchReducer, loadTray, saveTray, savable, type BatchAction } from "./batch-store"
 
@@ -56,7 +56,7 @@ export function useBatch() {
         else dispatch({ type: "error", code: item.code, message: isApiError(error) ? error.message : "Could not save this book." })
       }
     }
-    await Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
+    await invalidateBooks(qc)
   }, [items, qc])
 
   return { items, dispatch, saveAll }

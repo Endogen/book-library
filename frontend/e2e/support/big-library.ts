@@ -5,8 +5,6 @@
  *
  *   test.use({ baseURL: bigLibraryURL() })
  */
-export const BIG_LIBRARY_BOOKS = 64
-
 export function bigLibraryURL(): string {
   return `http://localhost:${Number(process.env.E2E_WEB_PORT ?? 3200) + 1}`
 }

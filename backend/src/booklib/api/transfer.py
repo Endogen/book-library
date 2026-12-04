@@ -1,10 +1,17 @@
-"""Export / import endpoints (ARCHITECTURE.md section 5, format: docs/EXPORT_FORMAT.md)."""
+"""Export / import endpoints (ARCHITECTURE.md section 5, format: docs/EXPORT_FORMAT.md).
 
+Also ``GET /export/download?t=``, the signed link the MCP tool ``export_collection`` hands out
+(signing and checking live in ``services/export_links.py``).
+"""
+
+import asyncio
 import json
-from typing import Annotated
+from collections.abc import AsyncIterator
+from typing import IO, Annotated
 
 from fastapi import APIRouter, Form, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.api.deps import (
     AuthDep,
@@ -12,18 +19,46 @@ from booklib.api.deps import (
     SessionDep,
     SessionFactoryDep,
     SettingsDep,
+    SpentExportLinksDep,
 )
-from booklib.api.http import archive_response, content_disposition
+from booklib.api.http import CHUNK, content_disposition
 from booklib.errors import PayloadTooLarge, ValidationFailed
-from booklib.exporting.export import ExportOptions
+from booklib.exporting.export import ExportOptions, download_name
 from booklib.exporting.importer import ImportOptions
 from booklib.exporting.reader import ArchiveLimits
 from booklib.exporting.sources.columns import parse_mapping
 from booklib.exporting.sources.csv_source import template_csv
+from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.transfer import CsvFlavour, ExportRequest, ImportResult, Strategy
-from booklib.services import transfer
+from booklib.services import export_links, transfer
 
 router = APIRouter(tags=["transfer"])
+
+
+async def _stream_and_close(source: IO[bytes]) -> AsyncIterator[bytes]:
+    try:
+        while chunk := await asyncio.to_thread(source.read, CHUNK):
+            yield chunk
+    finally:
+        source.close()
+
+
+async def archive_response(
+    factory: async_sessionmaker[AsyncSession], registry: ProviderRegistry, options: ExportOptions
+) -> StreamingResponse:
+    """The ``.codex`` archive of ``options`` as a download (the owner's export routes and the
+    signed link)."""
+    source = await transfer.export_archive(factory, registry, options)
+    size = source.seek(0, 2)
+    source.seek(0)
+    headers = {
+        "Content-Disposition": content_disposition(download_name(), attachment=True),
+        "Content-Length": str(size),
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(
+        _stream_and_close(source), media_type="application/zip", headers=headers
+    )
 
 
 @router.post("/export", dependencies=[AuthDep], response_class=StreamingResponse)
@@ -113,3 +148,28 @@ async def csv_template() -> Response:
         "Content-Disposition": content_disposition("codex-import-template.csv", attachment=True)
     }
     return Response(template_csv(), media_type="text/csv; charset=utf-8", headers=headers)
+
+
+@router.get(
+    "/export/download",
+    response_class=StreamingResponse,
+    summary="Download an export through a signed, short-lived link",
+    description=(
+        "Serves the `.codex` archive described by a link that the MCP tool `export_collection` "
+        "created. The signed token in `t` is the credential (no cookie or bearer needed), it "
+        "carries the selection and expires after `BOOKLIB_EXPORT_LINK_TTL_S` seconds (default "
+        "600). It works once, and only while the API token that created it is live. 401 "
+        "`unauthorized` when the token is wrong, expired, already used or its issuer revoked."
+    ),
+)
+async def download_export(
+    t: Annotated[str, Query(description="Signed token from export_collection")],
+    session: SessionDep,
+    settings: SettingsDep,
+    factory: SessionFactoryDep,
+    registry: ProviderRegistryDep,
+    spent: SpentExportLinksDep,
+) -> StreamingResponse:
+    # No AuthDep: the signed link is the credential (export_links.verify checks it).
+    options = await export_links.verify(session, settings, t, spent)
+    return await archive_response(factory, registry, options)

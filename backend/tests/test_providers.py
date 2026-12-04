@@ -9,9 +9,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from booklib.providers.base import Capability, ConfigField
+from booklib.providers.base import Capability, ConfigField, ProviderConfig
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.candidate import BookCandidate
 from booklib.services import providers as provider_service
+from booklib.services.lookup import select_states
 
 API = "/api/v1/providers"
 
@@ -25,13 +27,15 @@ class FakeProvider:
     config_schema: tuple[ConfigField, ...] = ()
     calls: list[str] = field(default_factory=list)
 
-    async def lookup_barcode(self, code: str, config: dict[str, str]) -> None:
+    async def lookup_barcode(self, code: str, config: ProviderConfig) -> None:
         return None
 
-    async def search_text(self, title: str, author: str | None, config: dict[str, str]) -> list:
+    async def search_text(
+        self, title: str, author: str | None, config: ProviderConfig
+    ) -> list[BookCandidate]:
         return []
 
-    async def fetch_price(self, code: str, config: dict[str, str]) -> None:
+    async def fetch_price(self, code: str, config: ProviderConfig) -> None:
         return None
 
 
@@ -140,8 +144,8 @@ async def test_secrets_are_stored_but_never_returned(
     assert "SECRET-123" not in response.text
     assert "SECRET-123" not in (await anonymous.get(API)).text
 
-    runtime = await provider_service.get_runtime_config(session, registry, "alpha")
-    assert runtime == {"api_key": "SECRET-123", "marketplace": "amazon.de"}
+    states = {s.provider.key: s for s in await provider_service.load_states(session, registry)}
+    assert states["alpha"].config == {"api_key": "SECRET-123", "marketplace": "amazon.de"}
 
 
 async def test_config_updates_merge_and_null_clears(
@@ -210,8 +214,9 @@ async def test_runtime_helpers_for_the_lookup_layer(
 ) -> None:
     await auth.put(f"{API}/gamma", json={"priority": 1})
     await auth.put(f"{API}/beta", json={"is_default": True})
-    enabled = await provider_service.enabled_providers(session, registry)
+    enabled, concurrent = await select_states(session, registry, None, Capability.metadata)
     assert [p.provider.key for p in enabled] == ["beta", "gamma"]  # default first, then priority
+    assert not concurrent
     assert await provider_service.default_provider_key(session, registry) == "beta"
 
 

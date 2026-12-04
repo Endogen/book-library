@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
+import { ownsArrowKeys } from "@/lib/typing-target"
 
 /** Toolbar visibility: shown on activity, hidden after a pause, pinned while a panel is open. */
 export function useAutoHide(pinned: boolean, delay = 3400) {
@@ -90,8 +91,6 @@ export function actionForKey(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKe
   return KEYMAP[e.key] ?? null
 }
 
-const TEXT_INPUT = /^(INPUT|TEXTAREA|SELECT)$/
-
 /** Keyboard control of the reader. Ignored while typing and while a dialog (panel, popover) owns the keyboard. */
 export function useReaderKeys(actions: ReaderKeyActions, enabled: boolean) {
   const ref = useRef(actions)
@@ -102,7 +101,8 @@ export function useReaderKeys(actions: ReaderKeyActions, enabled: boolean) {
     if (!enabled) return
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
-      if (target && (TEXT_INPUT.test(target.tagName) || target.isContentEditable)) return
+      // Typing (comboboxes included), and inputs and sliders that move with the arrows, keep their keys.
+      if (ownsArrowKeys(target)) return
       // Buttons and links use Space/Enter themselves; page turning with Space is for the page, not a focused control.
       if (e.key === " " && target && target.closest("button, a, [role=slider], [role=radio], summary")) return
       const action = actionForKey(e)

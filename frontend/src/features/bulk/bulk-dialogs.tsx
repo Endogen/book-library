@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import type { BookSummary } from "@/lib/api/schemas"
 import { pluralize } from "@/lib/format"
 import { deletePolicy, parseTagInput } from "./bulk-ops"
 import { useBulkDelete, useBulkTagging } from "./use-bulk-actions"
@@ -22,12 +21,13 @@ import { useBulkDelete, useBulkTagging } from "./use-bulk-actions"
 interface TagDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  books: BookSummary[]
-  /** Called after a fully successful edit (the bar clears the selection). */
+  /** Every selected book, loaded or not: the server applies the edit. */
+  ids: readonly string[]
+  /** Called after a successful edit (the bar clears the selection). */
   onDone: () => void
 }
 
-export function BulkTagDialog({ open, onOpenChange, books, onDone }: TagDialogProps) {
+export function BulkTagDialog({ open, onOpenChange, ids, onDone }: TagDialogProps) {
   const [value, setValue] = useState("")
   const inputId = useId()
   const tags = parseTagInput(value)
@@ -38,7 +38,7 @@ export function BulkTagDialog({ open, onOpenChange, books, onDone }: TagDialogPr
     onDone()
   })
   const run = (mode: "add" | "remove") => {
-    if (tags.length > 0) tagging.mutate({ books, ...(mode === "add" ? { add: tags } : { remove: tags }) })
+    if (tags.length > 0) tagging.mutate({ ids, ...(mode === "add" ? { add: tags } : { remove: tags }) })
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -48,7 +48,7 @@ export function BulkTagDialog({ open, onOpenChange, books, onDone }: TagDialogPr
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Tag {pluralize(books.length, "book")}</DialogTitle>
+          <DialogTitle>Tag {pluralize(ids.length, "book")}</DialogTitle>
           <DialogDescription>Separate several tags with commas. Adding keeps a book&apos;s other tags.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-2">
@@ -76,7 +76,7 @@ export function BulkTagDialog({ open, onOpenChange, books, onDone }: TagDialogPr
 interface DeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  ids: string[]
+  ids: readonly string[]
   onDone: () => void
 }
 

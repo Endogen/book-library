@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { drillScope, scopeFilter } from "./drill"
+import { collectionHrefFor } from "../drill/drill-sheet"
+import { drillScope } from "./drill"
 
 const rule = (field: string, value: unknown) => ({ op: "and" as const, children: [{ field, op: "eq" as const, value }] })
 
@@ -17,12 +18,16 @@ describe("drillScope", () => {
   })
 })
 
-describe("scopeFilter", () => {
-  it("turns the resolved range into a between rule", () => {
-    const s = drillScope({ date_range: "ytd" }, rule("a", 1), { field: "added_at", from: "2026-01-01", to: "2026-06-01" })
-    const flat = JSON.stringify(scopeFilter(s))
-    expect(flat).toContain('"op":"between"')
-    expect(flat).toContain("2026-06-01")
+describe("collectionHrefFor", () => {
+  const fiction = rule("category", "Fiction")
+  it("links a widget-filtered mark into the collection (widget filter and mark rules flatten into one AND)", () => {
+    expect(collectionHrefFor(drillScope({ filter: { op: "and", children: [{ field: "read_status", op: "in", value: ["read"] }] } }, fiction, null))).toEqual({
+      href: "/?category=Fiction&read_status=read",
+      rangeDropped: false,
+    })
   })
-  it("leaves the filter alone without a range", () => expect(scopeFilter(drillScope({}, rule("a", 1), null)).children).toHaveLength(1))
+  it("drops a date range the collection cannot express, and says so", () => {
+    const scope = drillScope({ date_range: "ytd" }, fiction, { field: "added_at", from: "2026-01-01", to: "2026-06-01" })
+    expect(collectionHrefFor(scope)).toEqual({ href: "/?category=Fiction", rangeDropped: true })
+  })
 })

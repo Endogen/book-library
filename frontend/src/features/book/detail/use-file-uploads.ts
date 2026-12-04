@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useRef, useState } from "react"
 import { toast } from "sonner"
-import { qk } from "@/lib/api/keys"
+import { invalidateBooks } from "@/lib/api/hooks"
 import { isAbort, uploadFile } from "@/lib/upload"
 
 export interface UploadItem {
@@ -35,7 +35,7 @@ export function useFileUploads(bookId: string) {
           await uploadFile({ path: `/books/${encodeURIComponent(bookId)}/files`, file, signal: controller.signal, onProgress: (p) => patch(key, { fraction: p.fraction }) })
           patch(key, { status: "done", fraction: 1 })
           // the whole books prefix: list rows and the "has a digital copy" filter carry `has_file` too
-          await qc.invalidateQueries({ queryKey: qk.books.all })
+          await invalidateBooks(qc)
           toast.success("Digital copy added", { description: file.name })
         } catch (error) {
           if (isAbort(error)) setItems((list) => list.filter((it) => it.key !== key))

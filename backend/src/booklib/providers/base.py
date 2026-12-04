@@ -1,8 +1,8 @@
 """Provider contract.
 
-Real providers (openlibrary, googlebooks, ...) live in sibling modules and call
-``booklib.providers.registry.register(...)``. This package only defines the plug-in surface
-the settings API and the lookup layer rely on.
+Real providers (openlibrary, googlebooks, ...) live in sibling modules and are listed in
+``providers.builtin``. This module only defines the surface the settings API and the lookup
+layer rely on.
 """
 
 from collections.abc import Mapping, Sequence
@@ -52,11 +52,21 @@ def secret_values(schema: Sequence[ConfigField], config: ProviderConfig) -> list
 
 @runtime_checkable
 class Provider(Protocol):
-    key: str
-    name: str
-    default_priority: int
-    capabilities: frozenset[Capability]
-    config_schema: Sequence[ConfigField]
+    # Read-only members: the built-in providers declare them as class variables.
+    @property
+    def key(self) -> str: ...
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def default_priority(self) -> int: ...
+
+    @property
+    def capabilities(self) -> frozenset[Capability]: ...
+
+    @property
+    def config_schema(self) -> Sequence[ConfigField]: ...
 
     async def lookup_barcode(self, code: str, config: ProviderConfig) -> BookCandidate | None: ...
 

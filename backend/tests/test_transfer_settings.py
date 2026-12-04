@@ -3,6 +3,7 @@
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 import pytest
@@ -10,8 +11,10 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from booklib.providers.base import Capability, ConfigField
+from booklib.exporting.settings_io import check_dashboards
+from booklib.providers.base import Capability, ConfigField, ProviderConfig
 from booklib.providers.registry import ProviderRegistry
+from booklib.schemas.candidate import BookCandidate
 from tests.helpers import create_book
 from tests.transfer_support import API, export_all, import_archive, import_ok, open_archive
 
@@ -26,13 +29,15 @@ class FakeProvider:
     capabilities: frozenset[Capability] = frozenset({Capability.metadata})
     config_schema: tuple[ConfigField, ...] = field(default_factory=tuple)
 
-    async def lookup_barcode(self, code: str, config: dict[str, str]) -> None:
+    async def lookup_barcode(self, code: str, config: ProviderConfig) -> None:
         return None
 
-    async def search_text(self, title: str, author: str | None, config: dict[str, str]) -> list:
+    async def search_text(
+        self, title: str, author: str | None, config: ProviderConfig
+    ) -> list[BookCandidate]:
         return []
 
-    async def fetch_price(self, code: str, config: dict[str, str]) -> None:
+    async def fetch_price(self, code: str, config: ProviderConfig) -> None:
         return None
 
 
@@ -59,7 +64,7 @@ async def configured(app: FastAPI, auth: httpx.AsyncClient) -> AsyncIterator[htt
     yield auth
 
 
-def documents(content: bytes) -> dict[str, object]:
+def documents(content: bytes) -> dict[str, Any]:
     archive = open_archive(content)
     return {n: json.loads(archive.read(n)) for n in archive.namelist() if n.endswith(".json")}
 
@@ -139,6 +144,15 @@ async def test_dry_run_reports_settings_without_writing(
     assert (await configured.get(f"{API}/settings")).json()["currency"] == "EUR"
 
 
+NOTE_WIDGET = {
+    "type": "text",
+    "id": "note",
+    "layout": {"x": 0, "y": 0, "w": 4, "h": 2},
+    "viz": {"markdown": "Hello"},
+}
+BAD_IDS = [f"2222222{n}-2222-4222-8222-222222222222" for n in range(3)]
+
+
 @pytest.fixture
 async def dashboards_table(engine: AsyncEngine) -> AsyncIterator[None]:
     """The analytics module owns ``dashboards``; make sure a compatible one exists for the test."""
@@ -172,7 +186,7 @@ async def test_dashboards_travel_when_the_table_exists(
     async with engine.begin() as conn:
         await conn.execute(
             text("INSERT INTO dashboards (id, name, definition) VALUES (:i, 'Mine', :d)"),
-            {"i": dash_id, "d": json.dumps({"widgets": [{"type": "kpi"}]})},
+            {"i": dash_id, "d": json.dumps({"widgets": [NOTE_WIDGET]})},
         )
     content = await export_all(auth)
     exported = documents(content)["dashboards.json"]
@@ -189,9 +203,41 @@ async def test_dashboards_travel_when_the_table_exists(
                 text("SELECT name, definition FROM dashboards WHERE id = :i"), {"i": dash_id}
             )
         ).one()
-    assert row.name == "Mine" and row.definition == {"widgets": [{"type": "kpi"}]}
+    assert row.name == "Mine" and row.definition["widgets"][0]["viz"] == NOTE_WIDGET["viz"]
     again = await import_ok(auth, content, include_settings=True)
     assert again["settings_imported"]["dashboards"] == 0  # idempotent
+
+
+async def test_a_dashboard_row_the_api_would_refuse_is_not_restored(
+    auth: httpx.AsyncClient, anonymous: httpx.AsyncClient
+) -> None:
+    """A restored row must never break the public dashboards list: rows that fail the same
+    validation as the dashboards API are skipped (the valid ones are still restored)."""
+    from tests.transfer_support import build_archive
+
+    meta = {"created_at": "2026-01-01T00:00:00+00:00", "updated_at": "2026-01-01T00:00:00+00:00"}
+    rows = [
+        {"id": BAD_IDS[0], "name": "Bad widget", "position": 98, **meta,
+         "definition": {"widgets": [{"type": "no-such-widget"}]}},
+        {"id": BAD_IDS[1], "name": "Unknown key", "position": 99, **meta,
+         "definition": {"widgets": [], "colour": "red"}},
+        {"id": BAD_IDS[2], "name": "Good", "position": 97, **meta,
+         "definition": {"widgets": [NOTE_WIDGET]}},
+    ]  # fmt: skip
+    archive = build_archive(
+        [{"title": "Fine"}], extra={"dashboards.json": json.dumps(rows).encode()}
+    )
+    result = await import_ok(auth, archive, include_settings=True)
+    assert result["settings_imported"]["dashboards"] == 1
+    reported = [e["message"] for e in result["errors"]]
+    assert len(reported) == 2 and "'Bad widget'" in reported[0] and "'Unknown key'" in reported[1]
+    listing = await anonymous.get(f"{API}/dashboards")
+    assert listing.status_code == 200, listing.text
+    names = {d["name"] for d in listing.json()}
+    assert "Good" in names and not names & {"Bad widget", "Unknown key"}
+    valid, refused = check_dashboards(rows)
+    assert [row["name"] for row in valid] == ["Good"]
+    assert "no-such-widget" in refused[0].message and "colour" in refused[1].message
 
 
 async def test_invalid_settings_documents_are_ignored(auth: httpx.AsyncClient) -> None:

@@ -3,6 +3,7 @@
 import json
 import logging
 
+import httpx2
 import pytest
 from fastapi import FastAPI
 
@@ -10,7 +11,7 @@ from tests.mcp.conftest import AppFactory, new_token
 from tests.mcp.support import URL, call, connect, http_client, payload, rpc
 
 
-def _code(response) -> int | None:
+def _code(response: httpx2.Response) -> int | None:
     return response.json().get("error", {}).get("code")
 
 
@@ -59,11 +60,12 @@ async def test_every_tool_call_is_logged_with_name_token_id_duration_and_outcome
         failed = await call(client, "get_book", book_id="not-a-uuid")
     assert failed.is_error
     records = [r for r in caplog.records if r.name == "booklib.mcp" and hasattr(r, "tool")]
-    by_tool = {r.tool: r for r in records}
-    assert by_tool["collection_overview"].ok is True
-    assert by_tool["get_book"].ok is False
-    assert by_tool["collection_overview"].duration_ms >= 0
-    token_ids = {r.token for r in records}
+    extras = [r.__dict__ for r in records]  # logging puts the `extra` fields there
+    by_tool = {e["tool"]: e for e in extras}
+    assert by_tool["collection_overview"]["ok"] is True
+    assert by_tool["get_book"]["ok"] is False
+    assert by_tool["collection_overview"]["duration_ms"] >= 0
+    token_ids = {e["token"] for e in extras}
     assert len(token_ids) == 1 and uuid_like(token_ids.pop())
 
 

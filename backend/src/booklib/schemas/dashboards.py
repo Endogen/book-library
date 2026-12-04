@@ -44,67 +44,67 @@ class _Widget(BaseModel):
     viz: dict[str, Any] = Field(default_factory=dict, description="Type-specific options")
 
 
-class _QueryWidget(_Widget):
+class QueryWidget(_Widget):
     query: AnalyticsQuery
 
 
-class KpiWidget(_QueryWidget):
+class KpiWidget(QueryWidget):
     type: Literal["kpi"]
 
 
-class BarWidget(_QueryWidget):
+class BarWidget(QueryWidget):
     type: Literal["bar"]
 
 
-class ColumnWidget(_QueryWidget):
+class ColumnWidget(QueryWidget):
     type: Literal["column"]
 
 
-class LineWidget(_QueryWidget):
+class LineWidget(QueryWidget):
     type: Literal["line"]
 
 
-class AreaWidget(_QueryWidget):
+class AreaWidget(QueryWidget):
     type: Literal["area"]
 
 
-class PieWidget(_QueryWidget):
+class PieWidget(QueryWidget):
     type: Literal["pie"]
 
 
-class DonutWidget(_QueryWidget):
+class DonutWidget(QueryWidget):
     type: Literal["donut"]
 
 
-class TreemapWidget(_QueryWidget):
+class TreemapWidget(QueryWidget):
     type: Literal["treemap"]
 
 
-class ScatterWidget(_QueryWidget):
+class ScatterWidget(QueryWidget):
     type: Literal["scatter"]
 
 
-class HeatmapWidget(_QueryWidget):
+class HeatmapWidget(QueryWidget):
     type: Literal["heatmap"]
 
 
-class HistogramWidget(_QueryWidget):
+class HistogramWidget(QueryWidget):
     type: Literal["histogram"]
 
 
-class RadarWidget(_QueryWidget):
+class RadarWidget(QueryWidget):
     type: Literal["radar"]
 
 
-class TableWidget(_QueryWidget):
+class TableWidget(QueryWidget):
     type: Literal["table"]
 
 
-class PivotWidget(_QueryWidget):
+class PivotWidget(QueryWidget):
     type: Literal["pivot"]
 
 
-class LeaderboardWidget(_QueryWidget):
+class LeaderboardWidget(QueryWidget):
     type: Literal["leaderboard"]
 
 

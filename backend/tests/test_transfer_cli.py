@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from booklib import transfer
@@ -56,6 +57,32 @@ async def test_export_then_dry_run_then_import_then_noop(
     assert library["Dune"]["id"] in {
         b["id"] for b in (await auth.get(f"{API}/books")).json()["items"]
     }
+
+
+async def test_settings_round_trip_through_the_cli(
+    auth: httpx.AsyncClient,
+    engine: AsyncEngine,
+    pg_url: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    body = {"priority": 7, "config": {"api_key": "sk-secret", "country": "DE"}}
+    assert (await auth.put(f"{API}/providers/googlebooks", json=body)).status_code == 200
+    settings = make_settings(pg_url)
+    target = tmp_path / "settings.codex"
+    assert await transfer.run(["export", str(target)], settings) == 0
+    capsys.readouterr()
+    archive = open_archive(target.read_bytes())
+    exported = json.loads(archive.read("provider_settings.json"))
+    (google,) = [p for p in exported if p["key"] == "googlebooks"]
+    assert google["config"] == {"country": "DE"} and google["priority"] == 7
+
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM provider_settings"))
+    assert await transfer.run(["import", str(target), "--include-settings"], settings) == 0
+    assert json.loads(capsys.readouterr().out)["settings_imported"]["provider_settings"] == 1
+    providers = {p["key"]: p for p in (await auth.get(f"{API}/providers")).json()}
+    assert providers["googlebooks"]["priority"] == 7
 
 
 async def test_export_selected_ids(

@@ -90,6 +90,9 @@ OPERATIONS: dict[str, tuple[str, str]] = {
         "Only `title` is required. A `barcode` already in the collection is refused with `409 "
         "barcode_exists` and the existing book's id in `details.book_id`.",
     ),
+    "GET /books/ids": ("List every matching book id", ""),
+    "POST /books/bulk/tags": ("Add or remove tags on many books", ""),
+    "POST /books/bulk/delete": ("Delete many books", ""),
     "GET /books/by-barcode/{barcode}": ("Find a book by barcode", ""),
     "GET /books/{book_id}": ("Get one book", "The full record of one book, `404` when unknown."),
     "PATCH /books/{book_id}": (
@@ -237,6 +240,18 @@ BODY_EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         "enable": {
             "summary": "Enable ISBNdb with its key",
             "value": {"enabled": True, "config": {"api_key": "<your key>"}},
+        }
+    },
+    "POST /books/bulk/tags": {
+        "add": {
+            "summary": "Tag two books 'to-lend'",
+            "value": {
+                "ids": [
+                    "3f2b8c1e-5d4a-4b7e-9c11-0a1b2c3d4e5f",
+                    "7a9d0c2b-1e3f-4a5b-8c6d-9e0f1a2b3c4d",
+                ],
+                "add": ["to-lend"],
+            },
         }
     },
     "POST /export": {

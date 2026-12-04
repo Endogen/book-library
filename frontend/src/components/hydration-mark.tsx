@@ -1,27 +1,26 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 
 /**
- * `<html data-hydrated>` means "every part of the page is live": the app's own root and each Suspense boundary of the
- * layout. A boundary hydrates later than the root, so a flag set by the root alone lets a click (or a test) land on
- * markup that has no handlers yet, and a modal opened then marks a header inert that React has not attached to.
+ * `<html data-hydrated>` means "every part of the page is live". Each Suspense boundary hydrates on its own, after the
+ * root, so the flag cannot come from one place: a click (or a test) acting on it early lands on server HTML with no
+ * handlers, and a modal opened then marks that HTML inert behind React's back (a hydration mismatch).
+ *
+ * So every part carries a mark: the root, and the content and fallback of every boundary (`@/components/suspense`
+ * adds them). A mark is an element in the server HTML, so a part that has not hydrated yet is visible in the document;
+ * its effect records it as live once React has attached to it. The flag is set when no mark in the document is still
+ * waiting. A boundary still streaming shows its fallback, whose mark React does not hydrate while it waits, so a page
+ * is never reported live while content is on its way.
  */
-const PARTS = ["root", "topbar", "bottomnav"] as const
-type Part = (typeof PARTS)[number]
+const live = new WeakSet<Element>()
 
-const hydrated = new Set<Part>()
-
-/** For tests: forget which parts have hydrated. */
-export function resetHydrationMarks(): void {
-  hydrated.clear()
-}
-
-/** Render once inside the part it stands for (next to the boundary's content); its effect runs when that part is live. */
-export function HydrationMark({ part }: { part: Part }) {
+export function HydrationMark() {
+  const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    hydrated.add(part)
-    if (PARTS.every((p) => hydrated.has(p))) document.documentElement.dataset.hydrated = "true"
-  }, [part])
-  return null
+    if (ref.current) live.add(ref.current)
+    const marks = document.querySelectorAll("[data-hydration-mark]")
+    if (Array.prototype.every.call(marks, (mark: Element) => live.has(mark))) document.documentElement.dataset.hydrated = "true"
+  }, [])
+  return <span ref={ref} hidden data-hydration-mark="" />
 }

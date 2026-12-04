@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
+from functools import partial
 from itertools import product
 from math import prod
 from typing import Any
@@ -49,7 +50,7 @@ def sort_rows(plan: Plan, rows: list[RawRow]) -> list[RawRow]:
     for item in reversed(effective_sort(plan)):
         present = [r for r in rows if _sort_value(plan, item, r) is not None]
         missing = [r for r in rows if _sort_value(plan, item, r) is None]
-        present.sort(key=lambda r, i=item: _sort_value(plan, i, r), reverse=item.desc)
+        present.sort(key=partial(_sort_value, plan, item), reverse=item.desc)
         rows = present + missing
     return rows
 
@@ -143,7 +144,7 @@ def render(plan: Plan, raw: list[RawRow]) -> tuple[list[dict[str, Any]], list[Fi
         }
         row.update(zip(keys, values, strict=True))
         rows.append(row)
-        drill.append(FilterGroup(op="and", children=_drill_rules(plan, dims)))
+        drill.append(FilterGroup(op="and", children=[*_drill_rules(plan, dims)]))
     return rows, drill
 
 

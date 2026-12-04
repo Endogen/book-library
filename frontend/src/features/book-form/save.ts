@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query"
+import { invalidateBooks } from "@/lib/api/hooks"
 import { qk } from "@/lib/api/keys"
 import { booksApi, lookupApi } from "@/lib/api/resources"
 import { bookSchema, imageUploadSchema, type Book, type BookInput, type BookPatch, type CandidateToImport } from "@/lib/api/schemas"
@@ -21,7 +22,7 @@ export interface SaveProgress {
 
 async function refresh(qc: QueryClient, book: Book): Promise<void> {
   qc.setQueryData(qk.books.detail(book.id), book)
-  await Promise.all([qc.invalidateQueries({ queryKey: qk.books.all }), qc.invalidateQueries({ queryKey: qk.facets })])
+  await invalidateBooks(qc)
 }
 
 interface StepOptions {

@@ -91,6 +91,7 @@ class BookCreate(BaseModel):
 class BookUpdate(BookCreate):
     """PATCH body: any subset of fields; ``title`` may be omitted but not nulled."""
 
+    # Re-declared optional on purpose (PATCH): subclassing keeps BookCreate's fields and validators.
     title: Title | None = None  # type: ignore[assignment]
 
     @field_validator("title", mode="before")
@@ -195,6 +196,6 @@ class BookPage(BaseModel):
 def dump_for_orm(data: BookCreate, *, exclude_unset: bool) -> dict[str, Any]:
     """Model -> ORM column values (nested ``Dimensions`` becomes a plain dict)."""
     values = data.model_dump(exclude_unset=exclude_unset)
-    if values.get("dimensions") is not None:
-        values["dimensions"] = data.dimensions.model_dump(exclude_none=True)  # type: ignore[union-attr]
+    if data.dimensions is not None:
+        values["dimensions"] = data.dimensions.model_dump(exclude_none=True)
     return values
