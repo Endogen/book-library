@@ -342,6 +342,10 @@ test.describe("shelf: every resting book is drawn sanely", () => {
       await page.goto("/?view=shelf")
       await hydrated(page)
       await expect(page.locator("[data-shelf-book]").first()).toBeVisible()
+      // the page holds 60 books and fetches the rest when its end scrolls into view: go there first, so the walk below sees all 64 (the first page is 60)
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await expect(page.getByText(/· showing \d+/)).toHaveCount(0) // the toolbar says "64 books · showing 60" until the last page is in
+      await page.evaluate(() => window.scrollTo(0, 0))
       await page.mouse.move(2, 2)
       const seen = new Set<string>()
       const problems = new Set<string>()
