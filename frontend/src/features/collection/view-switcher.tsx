@@ -3,7 +3,7 @@
 import { LayoutGrid, Rows3, StretchHorizontal, type LucideIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback } from "react"
+import { useCallback, useId } from "react"
 import { Kbd } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useHydrated } from "@/hooks/use-hydrated"
@@ -45,9 +45,15 @@ export function useView(serverDefault?: ViewMode) {
   return { view, setView }
 }
 
-/** Segmented list / shelf / library control. Drop it anywhere; it talks to the URL itself. */
+/**
+ * Segmented list / shelf / library control. Drop it anywhere; it talks to the URL itself.
+ * The top bar renders two (wide screens and compact, one of them hidden by CSS), and the sliding highlight is a shared layout
+ * element: both must not share one `layoutId`, or motion treats the hidden copy as the highlight's other end and fades the
+ * visible one out.
+ */
 export function ViewSwitcher({ className }: { className?: string }) {
   const { view, setView } = useView()
+  const pillId = `view-pill-${useId()}`
   return (
     <div role="group" aria-label="Collection view" className={cn("relative inline-flex border border-input bg-muted p-0.5", className)}>
       {VIEWS.map((v) => {
@@ -72,7 +78,8 @@ export function ViewSwitcher({ className }: { className?: string }) {
             >
               {active && (
                 <motion.span
-                  layoutId="view-switcher-active"
+                  layoutId={pillId}
+                  data-view-pill=""
                   transition={spring.snappy}
                   className="absolute inset-0 border border-border bg-card shadow-paper after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brass"
                 />

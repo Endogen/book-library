@@ -44,6 +44,26 @@ test.describe("switching views", () => {
     expect(problems).toEqual([])
   })
 
+  test("the chosen view keeps its highlight (box and brass underline) once the switch has settled", async ({ page, mock }) => {
+    void mock
+    await page.goto("/?view=list")
+    await hydrated(page)
+    for (const view of ["Shelf", "Library", "List", "List"] as const) {
+      await chooseView(page, view)
+      await expect(switcher(page).getByRole("button", { name: `${view} view` })).toHaveAttribute("aria-pressed", "true")
+      // The highlight slides over with a spring, which the browser's animation engine cannot see: read its opacity until it
+      // has not changed for a good number of frames, then it must be fully visible.
+      const settled = await page.waitForFunction(() => {
+        const pill = document.querySelector('[role="group"][aria-label="Collection view"] button[aria-pressed="true"] [data-view-pill]')
+        const state = window as unknown as { __pill?: { value: string; frames: number } }
+        const value = pill ? getComputedStyle(pill).opacity : "missing"
+        state.__pill = { value, frames: state.__pill?.value === value ? state.__pill.frames + 1 : 0 }
+        return state.__pill.frames >= 30 ? value : false
+      }, undefined, { polling: "raf" })
+      expect(await settled.jsonValue(), `highlight after choosing ${view}`).toBe("1")
+    }
+  })
+
   test("keys 1, 2 and 3 pick a view, unless you are typing", async ({ page, mock }) => {
     void mock
     await page.goto("/?view=library")
