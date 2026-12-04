@@ -55,6 +55,8 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npx eslint .
+      # The zod schemas generated from docs/openapi.json must be current (the backend test checks openapi.json itself).
+      - run: npm run api:check
       # The live-contract files are part of this run and skip themselves (no BOOKLIB_LIVE_URL); the next job runs them.
       - run: npx vitest run
 
