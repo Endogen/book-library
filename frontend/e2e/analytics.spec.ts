@@ -3,11 +3,9 @@ import { mockApi } from "./support/mock-api"
 import { pickOption } from "./support/select"
 import { expect, expectNoHorizontalScroll, test } from "./support/test"
 
-/** Server HTML is visible before React attaches; wait for the flag set by <Providers> before interacting. */
+/** Server HTML is visible before React attaches; wait for the flag that says every part of the page (root and the shell's Suspense boundaries) is live. */
 const hydrated = async (page: Page) => {
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true")
-  // The app shell's own Suspense boundaries hydrate a little later; opening a modal before then marks the page inert under them.
-  await page.waitForLoadState("networkidle")
 }
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768

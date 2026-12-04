@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic"
 import { ThemeProvider } from "next-themes"
-import { useEffect, type ReactNode } from "react"
+import type { ReactNode } from "react"
+import { HydrationMark } from "@/components/hydration-mark"
 import { QueryProvider } from "@/components/providers/query-provider"
 import { CommandPaletteProvider } from "@/components/shell/command-palette"
 import { Toaster } from "@/components/ui/sonner"
@@ -11,14 +12,6 @@ import { AuthUiProvider } from "@/features/auth"
 import { AppearanceRoot } from "@/features/settings"
 import { useRefetchWhenViewerChanges } from "@/lib/api/hooks"
 import { PaletteBody } from "./command-palette-body"
-
-/** Marks <html data-hydrated> once React owns the page: e2e tests (and any "is it interactive yet" check) wait for it. */
-function HydrationFlag() {
-  useEffect(() => {
-    document.documentElement.dataset.hydrated = "true"
-  }, [])
-  return null
-}
 
 /** Refetches what the server rendered for a visitor once the viewer is known to be the owner (and back on sign-out). */
 function ViewerSync() {
@@ -48,7 +41,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <AppearanceRoot>
-        <HydrationFlag />
+        <HydrationMark part="root" />
         {DemoGate ? <DemoGate>{app}</DemoGate> : app}
       </AppearanceRoot>
     </ThemeProvider>
