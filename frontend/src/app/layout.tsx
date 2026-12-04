@@ -8,10 +8,11 @@ import { AuthMenu } from "@/features/auth"
 import { ViewSwitcher } from "@/features/collection"
 import { fontVariables } from "./fonts"
 import { Providers } from "./providers"
+import { SITE_TITLE_TEMPLATE } from "./site-title"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: { default: "Codex — a personal library", template: "%s · Codex" },
+  title: { default: "Codex — a personal library", template: SITE_TITLE_TEMPLATE },
   description: "Codex is a private book collection: browse covers, shelves and ledgers, catalogue by barcode, read online.",
   applicationName: "Codex",
 }
