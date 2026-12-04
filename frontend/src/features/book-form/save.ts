@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { qk } from "@/lib/api/keys"
 import { booksApi, lookupApi } from "@/lib/api/resources"
-import { bookSchema, imageUploadSchema, type Book, type BookInput, type BookPatch } from "@/lib/api/schemas"
+import { bookSchema, imageUploadSchema, type Book, type BookInput, type BookPatch, type CandidateToImport } from "@/lib/api/schemas"
 import { uploadFile } from "@/lib/upload"
 import type { CoverState } from "./cover"
 import type { QueuedFile } from "./files-section"
@@ -33,8 +33,8 @@ interface StepOptions {
 /** Provider or pasted-address covers are fetched by the server, in the same call that creates the book. */
 function importWithRemoteCover(payload: BookInput, cover: Extract<CoverState, { kind: "remote" }>, opts: StepOptions): Promise<Book> {
   opts.progress?.("book")
-  const candidate = { title: payload.title, provider: cover.provider ?? opts.metadataSource ?? "manual", cover_url: cover.url, barcode: payload.barcode ?? null }
-  return lookupApi.importCandidate(candidate as Parameters<typeof lookupApi.importCandidate>[0], payload)
+  const candidate: CandidateToImport = { title: payload.title, provider: cover.provider ?? opts.metadataSource ?? "manual", cover_url: cover.url, barcode: payload.barcode ?? null }
+  return lookupApi.importCandidate(candidate, payload)
 }
 
 async function coverIdOf(cover: CoverState, opts: StepOptions): Promise<string | undefined> {

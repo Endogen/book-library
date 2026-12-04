@@ -69,6 +69,8 @@ export const bookCandidateSchema = bookSchema
     field_sources: z.record(z.string(), z.string()).default({}),
   })
 export type BookCandidate = z.infer<typeof bookCandidateSchema>
+/** What the import route needs of a candidate: the backend requires a title and a provider and defaults the rest. A parsed `BookCandidate` is one. */
+export type CandidateToImport = Pick<BookCandidate, "title" | "provider"> & Partial<BookCandidate>
 
 export const barcodeLookupSchema = z.object({
   code: z.string(),

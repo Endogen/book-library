@@ -16,7 +16,7 @@ import {
   textLookupSchema,
   okSchema,
   type AppSettingsUpdate,
-  type BookCandidate,
+  type CandidateToImport,
   type BookInput,
   type BookPatch,
   type CsvSource,
@@ -52,7 +52,7 @@ export const lookupApi = {
     api.get(`/lookup/barcode/${encodeURIComponent(code)}`, { query: { provider }, schema: barcodeLookupSchema }),
   text: (title: string, author: string, provider?: string) =>
     api.get("/lookup/text", { query: { title, author, provider }, schema: textLookupSchema }),
-  importCandidate: (candidate: BookCandidate, extra?: BookPatch) =>
+  importCandidate: (candidate: CandidateToImport, extra?: BookPatch) =>
     api.post("/lookup/candidate/import", { candidate, extra }, { schema: bookSchema }),
 }
 
