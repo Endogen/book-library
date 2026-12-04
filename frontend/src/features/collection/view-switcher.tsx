@@ -81,7 +81,7 @@ export function ViewSwitcher({ className }: { className?: string }) {
                   layoutId={pillId}
                   data-view-pill=""
                   transition={spring.snappy}
-                  className="absolute inset-0 border border-border bg-card shadow-paper after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brass"
+                  className="absolute inset-0 bg-card shadow-paper after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brass"
                 />
               )}
               <Icon className="relative size-4" aria-hidden="true" />

@@ -40,6 +40,14 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // The bare "cn" package does not know the theme's shadow names; @/lib/utils configures it.
+    files: ["src/**"],
+    ignores: ["src/lib/utils.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [{ name: "cn", message: "Import cn from @/lib/utils: it knows the theme's shadow names." }] }],
+    },
+  },
+  {
     // Vendored shadcn primitives: keep upstream shape, only enforce correctness.
     files: ["src/components/ui/**"],
     rules: { complexity: "off", "react-hooks/set-state-in-effect": "off" },

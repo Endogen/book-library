@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 /** Paper-toned shimmer; falls back to a flat tone under reduced motion (see globals.css). */
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {

@@ -112,7 +112,7 @@ export function DashboardView({ dashboard: server }: { dashboard: Dashboard }) {
         <DialogContent className="h-[min(86vh,52rem)] w-[min(96vw,78rem)] max-w-none sm:max-w-none">
           <DialogTitle className="sr-only">{focused?.title}</DialogTitle>
           <DialogDescription className="sr-only">Full-screen view of the widget</DialogDescription>
-          {focused && <WidgetView widget={focused} host={{ ...host, onFocus: undefined }} className="shadow-none" />}
+          {focused && <WidgetView widget={focused} host={{ ...host, onFocus: undefined }} className="border-0 bg-transparent shadow-none" />}
         </DialogContent>
       </Dialog>
     </div>

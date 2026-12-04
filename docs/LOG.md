@@ -693,3 +693,9 @@ Six parallel reviews (architecture, dead code and workarounds, backend core, bac
 - **What**: the job starts the backend with `.venv/bin/python` instead of `nohup uv run`.
 - **Why**: on 51b94ec every test passed but the job failed in setup-uv's post step: the backend, still running under `uv run`, held uv's cache lock, and the post-job cache prune timed out after 300s waiting for it.
 - **Proof**: the failed run's log (`Timeout (300s) when waiting for lock on .../setup-uv-cache/.lock`); the next CI run is the check.
+
+### Dialogs have a single frame; `cn` knows the theme's shadows
+- **What**: the shared dialog no longer draws its inner hairline (`before:inset-1 before:border`), so every dialog has one frame; the full-screen widget drops the card's border, background and shadow inside the dialog. `@/lib/utils` configures `cn` (`createCn` from `cn/config`) with the theme shadows `paper`, `lifted`, `float`, `stack`; the 25 files that imported the bare `cn` package use it, and ESLint refuses the bare import.
+- **Why**: a design experiment the owner kept: the double frame looked busy, and the full-screen widget stacked three lines. The widget's existing `shadow-none` never applied: unconfigured, `cn` kept both `shadow-paper` and `shadow-none` and the paper shadow won.
+- **Proof**: before/after screenshots of the book preview, full-screen widget, Manage dashboards and Goals (dark, desktop); a probe of the full-screen card's computed style (`box-shadow` was the paper shadow before, none after); `cn` merge checked by hand (`shadow-paper` + `shadow-none` gives `shadow-none`). tsc, ESLint, full vitest (1421 passed).
+- **Follow-up**: the view switcher's sliding highlight drops its own border too (`view-switcher.tsx`); the chosen view keeps its card fill, paper shadow and brass underline inside the group's single frame.
