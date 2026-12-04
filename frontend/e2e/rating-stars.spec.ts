@@ -142,6 +142,25 @@ test.describe("rating stars: hover preview", () => {
     await expect(page.getByTestId("rating-number").first()).toHaveText("3.0")
   })
 
+  test("the number beside the stars keeps its width when digits are not all the same width (a font without tabular figures, as on Linux)", async ({ page, mock }) => {
+    await openOwnerBook(page, mock)
+    // Georgia's figures are proportional: "1.0" is narrower than "5.0".
+    await page.addStyleTag({ content: '[data-testid="rating-number"] { font-family: Georgia, serif !important; font-variant-numeric: proportional-nums !important; }' })
+    const s = slider(page)
+    const root = page.locator("[data-rating-root]").first()
+    await Promise.all([fullyOpaque(root), restingBox(root, 0.001)])
+    const widthWithin = async (n: number, side: number) => {
+      const { x, y } = await pointOn(s, n, side)
+      await page.mouse.move(x, y, { steps: 3 })
+      await expect.poll(() => s.evaluate((el) => el.getAttribute("data-preview") ?? el.getAttribute("aria-valuenow"))).toBe(String(valueFor(n, side)))
+      await nextFrames(page, 3)
+      return (await root.boundingBox())?.width ?? 0
+    }
+    const wide = await widthWithin(5, 0.75) // 5.0
+    const narrow = await widthWithin(1, 0.75) // 1.0
+    expect(narrow, "root width at 1.0 vs 5.0").toBeCloseTo(wide, 1)
+  })
+
   test("hovering never moves or resizes anything around the stars", async ({ page, mock }) => {
     await openOwnerBook(page, mock)
     const s = slider(page)

@@ -192,7 +192,7 @@ function useRatingEditor(current: number, onChange: (value: number) => void) {
 
 function RatingNumber({ shown, previewing }: { shown: number; previewing: boolean }) {
   return (
-    <span data-testid="rating-number" aria-hidden="true" className={cn("numeric min-w-[2ch] text-xs font-semibold", shown === 0 && "invisible", previewing && "text-brass-text")}>
+    <span data-testid="rating-number" aria-hidden="true" className={cn("numeric inline-block min-w-[3ch] text-xs font-semibold", shown === 0 && "invisible", previewing && "text-brass-text")}>
       {display(shown)}
     </span>
   )
