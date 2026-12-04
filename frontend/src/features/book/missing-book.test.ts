@@ -22,6 +22,11 @@ describe("isMissingBook", () => {
     expect(await isMissingBook("nope")).toBe(true)
   })
 
+  it("is true for an id the backend cannot even parse (422), because no such book can exist", async () => {
+    answerWith(422)
+    expect(await isMissingBook("nope")).toBe(true)
+  })
+
   it("is false for a book that exists", async () => {
     answerWith(200)
     expect(await isMissingBook("b09")).toBe(false)
