@@ -2,7 +2,7 @@ import { resolve } from "node:path"
 import { ESLint } from "eslint"
 import { beforeAll, describe, expect, it } from "vitest"
 
-/** The `no-restricted-imports` boundary rules of eslint.config.mjs, run against code snippets so they cannot rot silently. */
+/** The `codex/module-boundaries` rule of eslint.config.mjs, run against code snippets so it cannot rot silently. */
 describe("ESLint module boundary rules", () => {
   let eslint: ESLint
   beforeAll(() => {
@@ -11,7 +11,7 @@ describe("ESLint module boundary rules", () => {
 
   async function restricted(file: string, code: string): Promise<boolean> {
     const [result] = await eslint.lintText(code, { filePath: resolve(process.cwd(), file) })
-    return result.messages.some((m) => m.ruleId === "no-restricted-imports")
+    return result.messages.some((m) => m.ruleId === "codex/module-boundaries")
   }
 
   it.each([
@@ -26,6 +26,20 @@ describe("ESLint module boundary rules", () => {
     ["hooks importing a feature", "src/hooks/a.ts", 'import { AuthMenu } from "@/features/auth"'],
     ["lib importing the app", "src/lib/a.ts", 'import { Providers } from "@/app/providers"'],
     ["a feature importing the app", "src/features/add/a.tsx", 'import { Providers } from "@/app/providers"'],
+    ["a feature climbing out into another feature's internals", "src/features/add/barcode/a.tsx", 'import { x } from "../../auth/auth-ui"'],
+    ["a feature climbing out of a subfolder to another feature's internals", "src/features/add/barcode/a.tsx", 'import { x } from "../../../features/auth/lib/x"'],
+    ["a feature climbing out into the app", "src/features/add/a.tsx", 'import { Providers } from "../../app/providers"'],
+    ["a route reaching into a feature's internals by relative path", "src/app/books/page.tsx", 'import { x } from "../../features/auth/auth-ui"'],
+    ["lib climbing out into the app by relative path", "src/lib/api/a.ts", 'import { Providers } from "../../app/providers"'],
+    ["hooks climbing out into a feature by relative path", "src/hooks/a.ts", 'import { AuthMenu } from "../features/auth"'],
+    ["a root-level file reaching into a feature's internals by relative path", "src/proxy.ts", 'import { x } from "./features/auth/auth-ui"'],
+    ["a test outside src reaching into a feature's internals by relative path", "e2e/a.spec.ts", 'import { x } from "../src/features/auth/auth-ui"'],
+    ["a route importing a feature's internals dynamically", "src/app/page.tsx", 'const load = () => import("@/features/auth/auth-ui")'],
+    ["a feature importing another feature's internals dynamically", "src/features/add/a.tsx", 'const load = () => import("../auth/auth-ui")'],
+    ["a feature importing the app dynamically", "src/features/add/a.tsx", 'const load = () => import("@/app/providers")'],
+    ["lib importing a feature dynamically", "src/lib/a.ts", 'export const load = () => import("@/features/auth")'],
+    ["a feature requiring another feature's internals", "src/features/add/a.ts", 'const x = require("@/features/auth/auth-ui")'],
+    ["a feature re-exporting everything from another feature's internals", "src/features/add/a.ts", 'export * from "../auth/auth-ui"'],
   ])("forbids %s", async (_name, file, code) => {
     expect(await restricted(file, code)).toBe(true)
   })
