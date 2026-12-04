@@ -142,6 +142,12 @@ class IsbndbProvider(HttpProvider):
         self, title: str, author: str | None, config: ProviderConfig
     ) -> list[BookCandidate]:
         # A "title" column would hide the author, so with one the query searches every column.
+        # NOT verified against ISBNdb's official reference: isbndb.com answers automated fetches
+        # with 403 and no API key was at hand. What third-party sources and the FAQ summary say:
+        # `column` is optional (default: every column; title, author, date_published, subjects
+        # narrow it), `page`/`pageSize` paginate, and the query text is the path segment. The
+        # request shape is pinned in tests/providers/test_isbndb.py; if the live API disagrees,
+        # change both. `language` and `shouldMatchAll` exist but are deliberately not sent.
         params: dict[str, str | int] = {"page": 1, "pageSize": 20}
         if not author:
             params["column"] = "title"

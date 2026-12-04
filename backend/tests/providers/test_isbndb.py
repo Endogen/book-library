@@ -153,3 +153,21 @@ async def test_text_search_with_an_author_looks_for_both(
     )
     assert len(response.json()["results"][0]["candidates"]) == 2
     assert "column" not in route.calls[0].url.params  # a title-only column would hide the author
+
+
+async def test_text_search_request_shape_is_pinned(auth: httpx.AsyncClient, web: FakeWeb) -> None:
+    """The shape of ``GET /books/{query}`` as third parties describe it (not checked live)."""
+    plain = web.on(f"{API}/books/Crime and Punishment", file="isbndb_search_crime.json")
+    both = web.on(f"{API}/books/Crime and Punishment Dostoevsky", file="isbndb_search_crime.json")
+    await enable(auth)
+    for extra in ({}, {"author": "Dostoevsky"}):
+        params = {"title": "Crime and Punishment", "provider": "isbndb", **extra}
+        assert (await auth.get("/api/v1/lookup/text", params=params)).status_code == 200
+    title_only, with_author = plain.calls[0], both.calls[0]
+    assert dict(title_only.url.params) == {"page": "1", "pageSize": "20", "column": "title"}
+    assert dict(with_author.url.params) == {"page": "1", "pageSize": "20"}
+    for request in (title_only, with_author):
+        assert request.method == "GET"
+        assert request.headers["Authorization"] == KEY  # the key is a header, never in the URL
+        assert KEY not in str(request.url)
+    assert with_author.url.raw_path.startswith(b"/books/Crime%20and%20Punishment%20Dostoevsky?")
