@@ -18,6 +18,7 @@ from booklib.providers.builtin import build_builtin_registry
 from booklib.providers.http import ProviderHttp
 from booklib.providers.registry import ProviderRegistry
 from booklib.services.bootstrap import bootstrap
+from booklib.services.image_cleanup_task import image_cleanup_task
 from booklib.services.live_prices import price_refresh_task
 from booklib.services.remote_fetch import RemoteFetcher
 from booklib.services.thumbnail_cache import ThumbnailCache
@@ -34,8 +35,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.auth = await bootstrap(session_factory, settings)
-        async with price_refresh_task(
-            session_factory, lambda: app.state.provider_registry, settings
+        async with (
+            price_refresh_task(session_factory, lambda: app.state.provider_registry, settings),
+            image_cleanup_task(session_factory, settings),
         ):
             yield
         await provider_http.aclose()

@@ -97,7 +97,7 @@ starting point; the web app's standalone build itself is checked locally (`NEXT_
 Metadata providers, API keys, columns and tokens are set in the app under **Settings**. Environment variables are listed in `.env.example`.
 Open Library works with no key. Google Books effectively needs a key. Amazon's PA-API is deprecated by Amazon and may not work.
 
-Housekeeping: deleting a book or replacing its cover leaves the old image in the database. Run `cd backend && uv run python -m booklib.cleanup_images` now and then (daily from cron is fine; `--dry-run` only reports, `--grace-minutes N` keeps recent uploads, default 60) to remove images no book uses.
+Housekeeping: deleting a book or replacing its cover leaves the old image in the database. Run `cd backend && uv run python -m booklib.cleanup_images` now and then (daily from cron is fine; `--dry-run` only reports, `--grace-minutes N` keeps recent uploads, default 60) to remove images no book uses. Or let the app do it: set `BOOKLIB_IMAGE_CLEANUP_INTERVAL_MINUTES` (e.g. `1440` for daily; `0` = off, the default) and `BOOKLIB_IMAGE_CLEANUP_GRACE_MINUTES` (default 60); with several workers only one sweeps at a time.
 
 ## Tests
 
