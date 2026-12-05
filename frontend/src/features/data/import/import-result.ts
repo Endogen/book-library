@@ -18,6 +18,8 @@ export interface ImportSummary {
   /** Importing would change nothing. */
   nothingToDo: boolean
   settingsNote: string | null
+  /** What happened to the wishlist a whole-library archive carried. */
+  wishlistNote: string | null
 }
 
 function conditionalHeadline(r: ImportResult): string {
@@ -41,6 +43,8 @@ function nothingChangedHeadline(r: ImportResult): string {
 }
 
 function headlineFor(r: ImportResult): string {
+  // Only wishes change: the wishlist note below the headline says what.
+  if (r.imported + r.updated === 0 && changeCount(r) > 0) return "Every book is in the library already."
   if (r.imported + r.updated === 0) return nothingChangedHeadline(r)
   return r.dry_run ? conditionalHeadline(r) : pastHeadline(r)
 }
@@ -78,9 +82,24 @@ function settingsNoteFor(r: ImportResult): string | null {
   return parts.length ? `${r.dry_run ? "Would also restore" : "Also restored"} ${join(parts)}.` : null
 }
 
+function wishlistNoteFor(r: ImportResult): string | null {
+  const w = r.wishlist
+  if (!w) return null
+  const verbs = r.dry_run ? ["would add", "would update", "would skip"] : ["added", "updated", "skipped"]
+  const parts = [w.imported, w.updated, w.skipped].flatMap((n, i) => (n > 0 ? [`${verbs[i]} ${n}`] : []))
+  if (parts.length === 0) return null
+  const [first, ...rest] = parts
+  return `Wishlist: ${[first, ...rest.map((p) => p.replace(/^would /, ""))].join(", ")}.`
+}
+
+/** Books or wishes added or updated: an import that changes nothing is not worth confirming. */
+export function changeCount(result: ImportResult): number {
+  return result.imported + result.updated + (result.wishlist?.imported ?? 0) + (result.wishlist?.updated ?? 0)
+}
+
 export function summariseImport(result: ImportResult): ImportSummary {
-  const nothingToDo = result.imported + result.updated === 0
-  return { headline: headlineFor(result), tone: toneFor(result), tiles: tilesFor(result), nothingToDo, settingsNote: settingsNoteFor(result) }
+  const nothingToDo = changeCount(result) === 0
+  return { headline: headlineFor(result), tone: toneFor(result), tiles: tilesFor(result), nothingToDo, settingsNote: settingsNoteFor(result), wishlistNote: wishlistNoteFor(result) }
 }
 
 export interface PreviewRow {

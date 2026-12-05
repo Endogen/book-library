@@ -595,21 +595,6 @@ export const zLineIssue = z.object({
 });
 
 /**
- * ImportResult
- */
-export const zImportResult = z.object({
-    conflicts: z.array(zImportConflict).optional().default([]),
-    dry_run: z.boolean().optional().default(false),
-    errors: z.array(zLineIssue).optional().default([]),
-    imported: z.int().optional().default(0),
-    items_preview: z.array(zItemPreview).nullish(),
-    settings_imported: z.record(z.string(), z.int()).nullish(),
-    skipped: z.int().optional().default(0),
-    updated: z.int().optional().default(0),
-    warnings: z.array(zLineIssue).optional().default([])
-});
-
-/**
  * LiveBlock
  *
  * The book's current live-price fields (see ``books.live_*``).
@@ -1859,4 +1844,212 @@ export const zValidationError = z.object({
  */
 export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
+});
+
+/**
+ * WishAcquire
+ *
+ * "Mark as bought": the purchase; every book field comes from the wished item.
+ */
+export const zWishAcquire = z.object({
+    bought_at: z.string().max(500).nullish(),
+    buy_currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+    buy_date: z.iso.date().nullish(),
+    buy_price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    extra: zBookUpdate.nullish()
+});
+
+/**
+ * WishMatch
+ */
+export const zWishMatch = z.object({
+    authors: z.array(z.string()),
+    barcode: z.string().nullable(),
+    id: z.uuid(),
+    match: z.enum(['barcode', 'title']),
+    title: z.string()
+});
+
+/**
+ * WishMatches
+ */
+export const zWishMatches = z.object({
+    owned: z.array(zWishMatch),
+    wished: z.array(zWishMatch)
+});
+
+/**
+ * WishPriority
+ *
+ * Declared most wanted first: the database enum sorts in this order.
+ */
+export const zWishPriority = z.enum([
+    'high',
+    'medium',
+    'low'
+]);
+
+/**
+ * WishCreate
+ */
+export const zWishCreate = z.object({
+    authors: z.array(z.string()).max(200).optional().default([]),
+    barcode: z.string().nullish(),
+    binding: zBinding.nullish(),
+    categories: z.array(z.string()).max(200).optional().default([]),
+    cover_image_id: z.uuid().nullish(),
+    cover_url: z.string().min(8).max(2000).nullish(),
+    isbn10: z.string().nullish(),
+    language: z.string().regex(/^[a-z]{2}$/).nullish(),
+    list_currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+    list_price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    metadata_source: z.string().max(500).nullish(),
+    notes: z.string().max(20000).nullish(),
+    page_count: z.int().gte(0).lte(100000).nullish(),
+    priority: zWishPriority.optional().default('medium'),
+    published_date: z.string().regex(/^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$/).nullish(),
+    publisher: z.string().max(500).nullish(),
+    series_index: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    series_name: z.string().max(500).nullish(),
+    subtitle: z.string().max(500).nullish(),
+    summary: z.string().max(20000).nullish(),
+    target_currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+    target_price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    title: z.string().min(1).max(500)
+});
+
+/**
+ * WishOut
+ */
+export const zWishOut = z.object({
+    authors: z.array(z.string()),
+    barcode: z.string().nullable(),
+    binding: zBinding.nullable(),
+    categories: z.array(z.string()),
+    cover_image_id: z.uuid().nullable(),
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    isbn10: z.string().nullable(),
+    language: z.string().nullable(),
+    list_currency: z.string().nullable(),
+    list_price: z.number().nullable(),
+    live_availability: zAvailability.nullable(),
+    live_checked_at: z.iso.datetime().nullable(),
+    live_currency: z.string().nullable(),
+    live_price: z.number().nullable(),
+    live_source: z.string().nullable(),
+    live_url: z.string().nullable(),
+    metadata_source: z.string().nullable(),
+    notes: z.string().nullable(),
+    owned_book_id: z.uuid().nullish(),
+    page_count: z.int().nullable(),
+    priority: zWishPriority,
+    published_date: z.string().nullable(),
+    publisher: z.string().nullable(),
+    series_index: z.number().nullable(),
+    series_name: z.string().nullable(),
+    subtitle: z.string().nullable(),
+    summary: z.string().nullable(),
+    target_currency: z.string().nullable(),
+    target_price: z.number().nullable(),
+    title: z.string(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * WishLiveRefresh
+ */
+export const zWishLiveRefresh = z.object({
+    answered: z.array(zProviderAnswer),
+    failed: z.array(zProviderFailure),
+    item: zWishOut,
+    no_data: z.array(z.string())
+});
+
+/**
+ * WishPage
+ */
+export const zWishPage = z.object({
+    items: z.array(zWishOut),
+    limit: z.int(),
+    offset: z.int(),
+    total: z.int()
+});
+
+/**
+ * WishUpdate
+ *
+ * PATCH body: any subset of fields; ``title`` may be omitted but not nulled.
+ */
+export const zWishUpdate = z.object({
+    authors: z.array(z.string()).max(200).optional().default([]),
+    barcode: z.string().nullish(),
+    binding: zBinding.nullish(),
+    categories: z.array(z.string()).max(200).optional().default([]),
+    cover_image_id: z.uuid().nullish(),
+    isbn10: z.string().nullish(),
+    language: z.string().regex(/^[a-z]{2}$/).nullish(),
+    list_currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+    list_price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    metadata_source: z.string().max(500).nullish(),
+    notes: z.string().max(20000).nullish(),
+    page_count: z.int().gte(0).lte(100000).nullish(),
+    priority: zWishPriority.nullish(),
+    published_date: z.string().regex(/^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$/).nullish(),
+    publisher: z.string().max(500).nullish(),
+    series_index: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    series_name: z.string().max(500).nullish(),
+    subtitle: z.string().max(500).nullish(),
+    summary: z.string().max(20000).nullish(),
+    target_currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+    target_price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    title: z.string().min(1).max(500).nullish()
+});
+
+/**
+ * WishlistImportCounts
+ *
+ * What happened to the archive's wishlist (``wishlist.jsonl``).
+ */
+export const zWishlistImportCounts = z.object({
+    imported: z.int().optional().default(0),
+    skipped: z.int().optional().default(0),
+    updated: z.int().optional().default(0)
+});
+
+/**
+ * ImportResult
+ */
+export const zImportResult = z.object({
+    conflicts: z.array(zImportConflict).optional().default([]),
+    dry_run: z.boolean().optional().default(false),
+    errors: z.array(zLineIssue).optional().default([]),
+    imported: z.int().optional().default(0),
+    items_preview: z.array(zItemPreview).nullish(),
+    settings_imported: z.record(z.string(), z.int()).nullish(),
+    skipped: z.int().optional().default(0),
+    updated: z.int().optional().default(0),
+    warnings: z.array(zLineIssue).optional().default([]),
+    wishlist: zWishlistImportCounts.nullish()
 });

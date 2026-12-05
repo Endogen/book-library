@@ -40,6 +40,7 @@ export function ResultSummary({ result }: { result: ImportResult }) {
         ))}
       </dl>
       {summary.settingsNote && <p className="text-sm">{summary.settingsNote}</p>}
+      {summary.wishlistNote && <p className="text-sm">{summary.wishlistNote}</p>}
     </section>
   )
 }

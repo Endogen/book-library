@@ -19,14 +19,23 @@ and category spellings). To add books: add_book_by_barcode for one ISBN or
 batch_add_books_by_barcode for many; it never guesses (ambiguous or unknown codes come back with
 instructions) and never adds a barcode twice. For numbers use analytics_query (see
 analytics_catalog for keys; its description has examples), for what is notable get_insights, for
-what needs fixing get_data_quality_report. Tools that change data need an API token; delete_book
-only deletes with confirm=true, so show the user what would be deleted first. Replies start with
-a one-line summary followed by compact JSON."""
+what needs fixing get_data_quality_report. Books the owner wants but does not own yet are on the
+wishlist (list_wishlist, add_to_wishlist; mark_wishlist_item_bought once bought), which is
+owner-only. Tools that change data need an API token; delete_book and remove_from_wishlist only
+act with confirm=true, so show the user what would go first. Replies start with a one-line
+summary followed by compact JSON."""
 
 
 def load_tools() -> None:
     """Importing the tool modules registers them (import for side effects)."""
-    from booklib.mcp.tools import analytics, books, lookup, organise, transfer  # noqa: F401
+    from booklib.mcp.tools import (  # noqa: F401
+        analytics,
+        books,
+        lookup,
+        organise,
+        transfer,
+        wishlist,
+    )
 
 
 def tool_summaries() -> list[tuple[str, str]]:

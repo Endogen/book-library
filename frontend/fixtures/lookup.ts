@@ -329,7 +329,7 @@ export function createLookupRoutes(ctx: LookupContext) {
   }
 
   const coverImage = (id: string): MockResponse => {
-    const slug = id.replace(/^(cover:|mock-covers\/)/, "")
+    const slug = id.replace(/^(cover:|cover-|mock-covers\/)/, "")
     const names: Record<string, [string, string]> = {
       "piranesi-ol": ["Piranesi", "Susanna Clarke"],
       "piranesi-gb": ["Piranesi", "Susanna Clarke"],
@@ -339,6 +339,10 @@ export function createLookupRoutes(ctx: LookupContext) {
       "tfa-ol": ["Things Fall Apart", "Chinua Achebe"],
       "sh5-ol": ["Slaughterhouse-Five", "Kurt Vonnegut"],
       "lhod-ol": ["The Left Hand of Darkness", "Ursula K. Le Guin"],
+      "wish-gormenghast": ["The Gormenghast Novels", "Mervyn Peake"],
+      "wish-waves": ["The Waves", "Virginia Woolf"],
+      "wish-solaris": ["Solaris", "Stanisław Lem"],
+      "wish-wolf-hall": ["Wolf Hall", "Hilary Mantel"],
     }
     const [title, author] = names[slug] ?? ["Uploaded cover", "Codex"]
     const colour = hslToHex(slugColour(slug))

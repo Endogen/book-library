@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 from booklib.models.enums import Availability, FileKind
 from booklib.schemas.book import BookCreate
 from booklib.schemas.types import CurrencyCode, Money, OutMoney
+from booklib.schemas.wishlist import WishFields
 
 FORMAT_NAME: Final = "codex-library"
 FORMAT_VERSION = 1  # major version: only breaking changes bump it, additions never do
@@ -17,6 +18,7 @@ Scope = Literal["all", "selection"]  # the whole library, or chosen books
 
 MANIFEST = "manifest.json"
 BOOKS = "books.jsonl"
+WISHLIST = "wishlist.jsonl"  # whole-collection exports only
 PROVIDER_SETTINGS = "provider_settings.json"
 SETTINGS = "settings.json"
 DASHBOARDS = "dashboards.json"
@@ -37,6 +39,8 @@ _IMAGE_REF = re.compile(rf"^{IMAGE_DIR}/({_SHA256})$")
 Sha256 = Annotated[str, StringConstraints(pattern=f"^{_SHA256}$")]
 ImageRef = Annotated[str, StringConstraints(pattern=f"^{IMAGE_DIR}/{_SHA256}$")]
 SourceText = Annotated[str, StringConstraints(min_length=1, max_length=500)]
+LiveSource = Annotated[str, StringConstraints(max_length=500)]
+LiveUrl = Annotated[str, StringConstraints(max_length=2000)]
 
 
 def image_ref(sha256: str) -> str:
@@ -67,6 +71,7 @@ class Counts(BaseModel):
     books: int = Field(ge=0)
     images: int = Field(ge=0)
     files: int = Field(ge=0)
+    wishlist: int = Field(default=0, ge=0)  # added later: older archives lack it (no wishes)
 
 
 class Manifest(BaseModel):
@@ -124,10 +129,30 @@ class BookRecord(BookCreate):
     live_price: OutMoney | None = None
     live_currency: CurrencyCode = None
     live_availability: Availability | None = None
-    live_source: Annotated[str, StringConstraints(max_length=500)] | None = None
-    live_url: Annotated[str, StringConstraints(max_length=2000)] | None = None
+    live_source: LiveSource | None = None
+    live_url: LiveUrl | None = None
     live_checked_at: AwareDatetime | None = None
     created_at: AwareDatetime | None = None
     updated_at: AwareDatetime | None = None
     price_history: list[PricePointRecord] = []
     files: list[FileRecord] = []
+
+
+class WishRecord(WishFields):
+    """One line of ``wishlist.jsonl``: the wish's editable fields (validated like the wishlist
+    editor's) plus identity, latest live quote, timestamps and the archive reference of the
+    cover. Unknown fields are ignored so newer exports stay importable."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: uuid.UUID | None = None
+    cover_image_id: uuid.UUID | None = Field(default=None, exclude=True)  # use cover_image
+    cover_image: ImageRef | None = None
+    live_price: OutMoney | None = None
+    live_currency: CurrencyCode = None
+    live_availability: Availability | None = None
+    live_source: LiveSource | None = None
+    live_url: LiveUrl | None = None
+    live_checked_at: AwareDatetime | None = None
+    created_at: AwareDatetime | None = None
+    updated_at: AwareDatetime | None = None

@@ -1,4 +1,5 @@
-"""One table of editable book fields drives the signatures of ``add_book`` and ``update_book``.
+"""One table of editable book fields drives the signatures of ``add_book`` and ``update_book``
+(and, with the wish's own fields, of ``add_to_wishlist`` and ``update_wishlist_item``).
 
 The tools take flat, typed, documented arguments (not a nested object); the table keeps the two
 tools identical without copy-pasted parameter lists. The values are validated by the same
@@ -14,7 +15,8 @@ from typing import Annotated, Any
 from mcp_types import CallToolResult
 from pydantic import Field
 
-from booklib.models.enums import Binding, Condition, Rarity, ReadStatus
+from booklib.mcp.reply import ActionableError
+from booklib.models.enums import Binding, Condition, Rarity, ReadStatus, WishPriority
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,27 @@ def fold_dimensions(
     return folded
 
 
+def field_values(arguments: dict[str, Any]) -> dict[str, Any]:
+    """The fields that were given (an omitted argument arrives as None); the cover URL is not a
+    stored field but an image to download."""
+    return {k: v for k, v in arguments.items() if v is not None and k != "cover_url"}
+
+
+def patch_of(arguments: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """An update's arguments (with ``clear_fields``) -> (values to store, cover URL to fetch)."""
+    clear = {name: None for name in arguments.pop("clear_fields", None) or []}
+    if "cover_url" in clear:  # the cover is stored as an image reference, not as a URL
+        clear["cover_image_id"] = clear.pop("cover_url")
+    cover_url = arguments.get("cover_url")
+    patch = {**field_values(arguments), **clear}
+    if not patch and not cover_url:
+        raise ActionableError(
+            "Nothing to change: no fields were given",
+            next_step="pass at least one field to set, or clear_fields to empty some",
+        )
+    return patch, cover_url
+
+
 def keyword(
     name: str, annotation: Any, default: Any = inspect.Parameter.empty
 ) -> inspect.Parameter:
@@ -124,10 +147,12 @@ def with_book_fields(
     lead: Sequence[inspect.Parameter] = (),
     tail: Sequence[inspect.Parameter] = (),
     title_required: bool,
+    specs: Sequence[FieldSpec] = BOOK_FIELDS,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Every editable book field (``add_book`` / ``update_book``)."""
+    """Every editable book field (``add_book`` / ``update_book``); ``specs=WISH_FIELDS`` for the
+    wishlist tools."""
     required = {"title"} if title_required else set()
-    return with_fields(BOOK_FIELDS, lead=lead, tail=tail, required=required)
+    return with_fields(specs, lead=lead, tail=tail, required=required)
 
 
 EXTRA_NAMES = ("tags", "read_status", "location", "notes", "buy_price", "buy_currency")
@@ -139,3 +164,33 @@ def with_extra_fields(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """The few fields worth setting while cataloguing (``add_book_by_barcode`` and friends)."""
     return with_fields(EXTRA_FIELDS, lead=lead, tail=tail)
+
+
+# The wished book's metadata (the columns a wish shares with a book) plus the wish's own fields.
+WISH_BOOK_NAMES = (
+    "title",
+    "subtitle",
+    "authors",
+    "barcode",
+    "isbn10",
+    "publisher",
+    "published_date",
+    "language",
+    "page_count",
+    "summary",
+    "series_name",
+    "series_index",
+    "categories",
+    "binding",
+    "cover_url",
+)
+WISH_FIELDS: tuple[FieldSpec, ...] = (
+    *(spec for spec in BOOK_FIELDS if spec.name in WISH_BOOK_NAMES),
+    FieldSpec("priority", WishPriority, "How much it is wanted: high, medium (default) or low"),
+    FieldSpec("target_price", float, "The most the owner would pay"),
+    FieldSpec("target_currency", str, "ISO 4217 currency of target_price, upper case, e.g. 'EUR'"),
+    FieldSpec("list_price", float, "Publisher / shop list price"),
+    FieldSpec("list_currency", str, "ISO 4217 currency of list_price, e.g. 'EUR'"),
+    FieldSpec("notes", str, "Why it is wanted, which edition, where to look (private)"),
+)
+WISH_CLEARABLE = tuple(spec.name for spec in WISH_FIELDS if spec.name not in ("title", "priority"))

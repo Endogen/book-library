@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils"
 import { Brand } from "./brand"
 import { useCommandPalette } from "./command-palette"
 import { GlobalSearch } from "./global-search"
-import { NAV_ITEMS, isActive } from "./nav"
+import { isActive, navItemsFor } from "./nav"
 import { ThemeToggle } from "./theme-toggle"
 
-function DesktopNav({ pathname }: { pathname: string }) {
+function DesktopNav({ pathname, authenticated }: { pathname: string; authenticated: boolean }) {
   return (
     <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-      {NAV_ITEMS.map((item) => {
+      {navItemsFor(authenticated).map((item) => {
         const active = isActive(item, pathname)
         return (
           <Link
@@ -68,7 +68,7 @@ export function TopBar({ authMenu, viewSwitcher, compactViewSwitcher }: TopBarPr
     <header className="safe-pt sticky top-0 z-40 border-b border-border bg-background/90 shadow-[0_1px_0_rgb(var(--shadow-rgb)/0.04)] backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
       <div className="mx-auto flex h-14 max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Brand />
-        <DesktopNav pathname={pathname} />
+        <DesktopNav pathname={pathname} authenticated={authenticated} />
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
           <GlobalSearch className="min-w-0 flex-1 md:w-44 md:flex-none lg:w-60 xl:w-72" />
           {onCollection && viewSwitcher}

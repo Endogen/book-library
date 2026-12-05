@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { BookOpen, LogIn, LogOut, Monitor, Moon, Plus, Sun } from "lucide-react"
+import { BookmarkPlus, BookOpen, LogIn, LogOut, Monitor, Moon, Plus, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/api/hooks"
 import { booksApi } from "@/lib/api/resources"
 import { qk } from "@/lib/api/keys"
 import { emptyFilters } from "@/lib/filters/codec"
-import { NAV_ITEMS } from "@/components/shell/nav"
+import { navItemsFor } from "@/components/shell/nav"
 import type { PaletteBodyProps } from "@/components/shell/command-palette"
 
 export function useBookResults(text: string) {
@@ -74,7 +74,7 @@ export function PaletteBody({ onDone }: PaletteBodyProps) {
         )}
         <QuickQueryGroup text={text} onGo={go} />
         <CommandGroup heading="Go to">
-          {NAV_ITEMS.map((item) => (
+          {navItemsFor(authenticated).map((item) => (
             <CommandItem key={item.href} value={`go ${item.label}`} onSelect={() => go(item.href)}>
               <item.icon aria-hidden="true" />
               {item.label}
@@ -83,6 +83,11 @@ export function PaletteBody({ onDone }: PaletteBodyProps) {
           {authenticated && (
             <CommandItem value="go add a book" onSelect={() => go("/add")}>
               <Plus aria-hidden="true" /> Add a book
+            </CommandItem>
+          )}
+          {authenticated && (
+            <CommandItem value="go add to wishlist wanted book" onSelect={() => go("/wishlist?add=isbn")}>
+              <BookmarkPlus aria-hidden="true" /> Add to wishlist
             </CommandItem>
           )}
         </CommandGroup>

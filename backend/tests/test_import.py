@@ -19,11 +19,14 @@ from tests.transfer_support import (
     book_lines,
     build_archive,
     build_rich_library,
+    build_wishlist,
     export_all,
     import_archive,
     import_ok,
+    jsonl,
     open_archive,
     snapshot_library,
+    snapshot_wishlist,
     wipe_library,
 )
 
@@ -431,3 +434,170 @@ async def test_a_record_the_database_rejects_is_reported_and_the_rest_goes_on(
     assert (result["imported"], len(result["errors"])) == (1, 1)
     assert result["errors"][0]["line"] == 1
     assert await count_books(auth) == 1
+
+
+# --- the wishlist (wishlist.jsonl of a whole-collection export) --------------------------------
+
+WISHED = ean13("978000000001")
+OWNED = ean13("978000000002")
+
+
+def wish_record(title: str = "Wanted", **fields: Any) -> dict[str, Any]:
+    return {"id": str(uuid.uuid4()), "title": title, "authors": ["Some Author"], **fields}
+
+
+def with_wishes(wishes: list[dict[str, Any]], books: list[dict[str, Any]] | None = None) -> bytes:
+    return build_archive(books or [], extra={"wishlist.jsonl": jsonl(wishes)})
+
+
+async def wishlist_items(http: httpx.AsyncClient) -> dict[str, dict[str, Any]]:
+    page = (await http.get(f"{API}/wishlist", params={"limit": 1000})).json()
+    return {item["title"]: item for item in page["items"]}
+
+
+async def test_round_trip_restores_the_wishlist_with_its_covers(
+    auth: httpx.AsyncClient, session: AsyncSession, engine: AsyncEngine
+) -> None:
+    await build_rich_library(auth, session)
+    await build_wishlist(auth, session)
+    before = await snapshot_wishlist(auth)
+    archive = await export_all(auth)
+    await wipe_library(engine)
+    assert await snapshot_wishlist(auth) == {}
+
+    result = await import_ok(auth, archive)
+
+    assert result["wishlist"] == {"imported": 3, "updated": 0, "skipped": 0}
+    assert result["errors"] == result["warnings"] == result["conflicts"] == []
+    after = await snapshot_wishlist(auth)
+    assert after == before  # ids, timestamps, prices, live quote and the cover's bytes
+    assert any(item["cover_image_id"] for item in after.values())
+    second = open_archive(await export_all(auth))
+    assert second.read("wishlist.jsonl") == open_archive(archive).read("wishlist.jsonl")
+
+
+async def test_importing_the_wishlist_twice_changes_nothing(
+    auth: httpx.AsyncClient, session: AsyncSession, engine: AsyncEngine
+) -> None:
+    await build_wishlist(auth, session)
+    archive = await export_all(auth)
+    await wipe_library(engine)
+    await import_ok(auth, archive)
+    state = await snapshot_wishlist(auth)
+    images = await _scalar(session, "SELECT count(*) FROM images")
+    for strategy in ("skip", "update"):
+        result = await import_ok(auth, archive, strategy=strategy)
+        assert result["wishlist"] == {"imported": 0, "updated": 0, "skipped": 3}, strategy
+        assert result["conflicts"] == result["errors"] == result["warnings"] == []
+        assert await snapshot_wishlist(auth) == state
+    assert await _scalar(session, "SELECT count(*) FROM images") == images
+
+
+async def test_a_wish_whose_barcode_is_owned_is_skipped_with_a_warning(
+    auth: httpx.AsyncClient,
+) -> None:
+    await create_book(auth, title="Owned before", barcode=OWNED)
+    archive = with_wishes(
+        [
+            wish_record("Bought with this archive", barcode=WISHED),
+            wish_record("Owned before", barcode=OWNED),
+            wish_record("Still wanted"),
+        ],
+        books=[record("Bought with this archive", barcode=WISHED)],
+    )
+    for dry_run in (True, False):
+        result = await import_ok(auth, archive, dry_run=dry_run)
+        assert result["imported"] == 1
+        assert result["wishlist"] == {"imported": 1, "updated": 0, "skipped": 2}
+        warned = [w for w in result["warnings"] if w["message"].startswith("wishlist.jsonl")]
+        assert [w["line"] for w in warned] == [1, 2]
+        assert WISHED in warned[0]["message"] and "already owned" in warned[0]["message"]
+        assert result["errors"] == []
+    assert list(await wishlist_items(auth)) == ["Still wanted"]
+
+
+async def test_old_archives_without_a_wishlist_import_as_before(auth: httpx.AsyncClient) -> None:
+    result = await import_ok(auth, build_archive([record()]))
+    assert result["imported"] == 1
+    assert result["wishlist"] is None
+
+
+async def test_wishes_match_by_id_then_barcode_then_title_and_first_author(
+    auth: httpx.AsyncClient,
+) -> None:
+    by_code = (await auth.post(f"{API}/wishlist", json={"title": "A", "barcode": WISHED})).json()
+    by_title = (
+        await auth.post(f"{API}/wishlist", json={"title": "Émile", "authors": ["Rousseau"]})
+    ).json()
+    archive = with_wishes(
+        [
+            wish_record("A", id=by_code["id"]),
+            wish_record("A renamed", barcode=WISHED),
+            wish_record("emile", authors=["ROUSSEAU"]),
+            wish_record("Brand new"),
+        ]
+    )
+    result = await import_ok(auth, archive)
+    assert result["wishlist"] == {"imported": 1, "updated": 0, "skipped": 3}
+    assert set(await wishlist_items(auth)) == {"A", "Émile", "Brand new"}
+    titles = {c["existing_id"]: c["title"] for c in result["conflicts"]}
+    assert titles[by_code["id"]] == "A renamed" and titles[by_title["id"]] == "emile"
+
+
+async def test_wishlist_strategies_follow_the_book_merge_rules(auth: httpx.AsyncClient) -> None:
+    item = (
+        await auth.post(
+            f"{API}/wishlist",
+            json={"title": "Dune", "priority": "low", "notes": "keep", "target_price": 10},
+        )
+    ).json()
+    incoming = wish_record(
+        "Dune",
+        id=item["id"],
+        authors=[],
+        priority="high",
+        notes=None,
+        target_price=25,
+        target_currency="EUR",
+        updated_at=NEW,
+    )
+    skipped = await import_ok(auth, with_wishes([incoming]))
+    assert skipped["wishlist"] == {"imported": 0, "updated": 0, "skipped": 1}
+    assert "wishlist" in skipped["conflicts"][0]["reason"]
+    assert (await wishlist_items(auth))["Dune"]["priority"] == "low"
+
+    updated = await import_ok(auth, with_wishes([incoming]), strategy="update")
+    assert updated["wishlist"] == {"imported": 0, "updated": 1, "skipped": 0}
+    after = (await wishlist_items(auth))["Dune"]
+    assert (after["priority"], after["target_price"], after["target_currency"]) == (
+        "high",
+        25.0,
+        "EUR",
+    )
+    assert after["notes"] == "keep"  # an empty incoming value never overwrites
+    assert after["updated_at"].startswith("2099-01-01")
+
+
+async def test_bad_wishlist_lines_are_reported_and_the_rest_imported(
+    auth: httpx.AsyncClient,
+) -> None:
+    lines = jsonl([wish_record("Fine")]) + b'{"title": ""}\nnot json\n'
+    result = await import_ok(auth, build_archive([], extra={"wishlist.jsonl": lines}))
+    assert result["wishlist"] == {"imported": 1, "updated": 0, "skipped": 0}
+    assert [e["line"] for e in result["errors"]] == [2, 3]
+    assert all(e["message"].startswith("wishlist.jsonl") for e in result["errors"])
+
+
+async def test_a_wishlist_that_does_not_match_the_manifest_rejects_the_archive(
+    auth: httpx.AsyncClient,
+) -> None:
+    lines = jsonl([wish_record()])
+    archive = build_archive(
+        [],
+        manifest={"entries": {"wishlist.jsonl": {"sha256": "0" * 64, "size": len(lines)}}},
+        extra={"wishlist.jsonl": lines},
+    )
+    response = await import_archive(auth, archive)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "archive_integrity_error"
+    assert await wishlist_items(auth) == {}

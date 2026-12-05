@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import IO, Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from booklib.config import Settings
 from booklib.errors import ValidationFailed
@@ -141,11 +141,13 @@ def describe(error: ValidationError) -> str:
     return "; ".join(parts)
 
 
-def parse_record(number: int, line: bytes | None) -> fmt.BookRecord | LineIssue:
+def parse_record[R: BaseModel](
+    number: int, line: bytes | None, model: type[R], what: str = "a book record"
+) -> R | LineIssue:
     if line is None:
-        return LineIssue(line=number, message="line is too long to be a book record")
+        return LineIssue(line=number, message=f"line is too long to be {what}")
     try:
-        return fmt.BookRecord.model_validate_json(line, strict=True)
+        return model.model_validate_json(line, strict=True)
     except ValidationError as error:
         return LineIssue(line=number, message=describe(error))
 
@@ -216,24 +218,42 @@ class ArchiveReader:
 
     # --- integrity ---
 
-    def verify_books(self) -> None:
-        """Hash ``books.jsonl`` against the manifest before trusting a single record."""
-        expected = self.manifest.entries.get(fmt.BOOKS)
+    def verify_records(self) -> None:
+        """Hash ``books.jsonl`` (and ``wishlist.jsonl``) against the manifest before trusting a
+        single record."""
+        for name in (fmt.BOOKS, fmt.WISHLIST):
+            if name in self.names:
+                self._verify(name)
+
+    def _verify(self, name: str) -> None:
+        expected = self.manifest.entries.get(name)
         digest, size = hashlib.sha256(), 0
-        with self._entry(fmt.BOOKS) as stream:
+        with self._entry(name) as stream:
             while chunk := stream.read(_MIB):
                 digest.update(chunk)
                 size += len(chunk)
         if expected and (expected.sha256 != digest.hexdigest() or expected.size != size):
-            raise ArchiveIntegrityError(f"{fmt.BOOKS} does not match the manifest hash")
+            raise ArchiveIntegrityError(f"{name} does not match the manifest hash")
 
     # --- records ---
 
-    def records(self) -> Iterator[tuple[int, fmt.BookRecord | LineIssue]]:
-        with self._entry(fmt.BOOKS) as stream:
+    def _lines[R: BaseModel](
+        self, name: str, model: type[R], what: str
+    ) -> Iterator[tuple[int, R | LineIssue]]:
+        with self._entry(name) as stream:
             for number, line in numbered_lines(stream, self.limits.max_line_bytes):
                 if line is None or line.strip():
-                    yield number, parse_record(number, line)
+                    yield number, parse_record(number, line, model, what)
+
+    def records(self) -> Iterator[tuple[int, fmt.BookRecord | LineIssue]]:
+        return self._lines(fmt.BOOKS, fmt.BookRecord, "a book record")
+
+    def wishes(self) -> Iterator[tuple[int, fmt.WishRecord | LineIssue]] | None:
+        """The wishlist records, or None when the archive carries no wishlist (a selection, or
+        an archive written before wishlists existed)."""
+        if fmt.WISHLIST not in self.names:
+            return None
+        return self._lines(fmt.WISHLIST, fmt.WishRecord, "a wishlist record")
 
     # --- assets (called from worker threads, one at a time) ---
 

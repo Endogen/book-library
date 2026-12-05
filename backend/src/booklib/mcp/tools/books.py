@@ -12,8 +12,10 @@ from booklib.mcp.args import BookIdArg, OneOrMany, as_list, parse_book_id
 from booklib.mcp.book_fields import (
     CLEARABLE,
     DIMENSION_FIELDS,
+    field_values,
     fold_dimensions,
     keyword,
+    patch_of,
     with_book_fields,
 )
 from booklib.mcp.context import Context, runtime_of, viewer_for
@@ -224,14 +226,10 @@ async def get_book(
 # ---------------------------------------------------------------------------- create / edit
 
 
-async def _cover_id(rt: McpRuntime, session: AsyncSession, url: str) -> Any:
+async def store_cover(rt: McpRuntime, session: AsyncSession, url: str) -> Any:
     """Download a cover through the SSRF-safe fetcher and store it (deduplicated)."""
     data = await rt.fetcher.fetch(url, max_bytes=rt.settings.max_upload_bytes)
     return (await images.store_image(session, data)).id
-
-
-def _field_values(arguments: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in arguments.items() if v is not None and k != "cover_url"}
 
 
 async def _with_dimensions(
@@ -255,10 +253,10 @@ async def add_book(ctx: Context, **fields: Any) -> CallToolResult:
     cover. Returns the created book (`book`, with its new `id`)."""
     rt = runtime_of(ctx)
     cover_url = fields.get("cover_url")
-    data = BookCreate.model_validate(fold_dimensions(_field_values(fields)))
+    data = BookCreate.model_validate(fold_dimensions(field_values(fields)))
     async with rt.session() as session:
         if cover_url:
-            data.cover_image_id = await _cover_id(rt, session, cover_url)
+            data.cover_image_id = await store_cover(rt, session, cover_url)
         created = await books.book_detail(session, await books.create_book(session, data), OWNER)
     return reply(f"Added '{created.title}' (id {created.id})", book=present.full(created, set()))
 
@@ -288,19 +286,10 @@ async def update_book(ctx: Context, **arguments: Any) -> CallToolResult:
     set_reading_status / rate_book for status and rating. Returns the updated book."""
     rt = runtime_of(ctx)
     book_id = parse_book_id(arguments.pop("book_id"))
-    clear = {name: None for name in arguments.pop("clear_fields", None) or []}
-    if "cover_url" in clear:  # the cover is stored as an image reference, not as a URL
-        clear["cover_image_id"] = clear.pop("cover_url")
-    cover_url = arguments.get("cover_url")
-    patch = {**_field_values(arguments), **clear}
-    if not patch and not cover_url:
-        raise ActionableError(
-            "Nothing to change: no fields were given",
-            next_step="pass at least one field to set, or clear_fields to empty some",
-        )
+    patch, cover_url = patch_of(arguments)
     async with rt.session() as session:
         if cover_url:
-            patch["cover_image_id"] = await _cover_id(rt, session, cover_url)
+            patch["cover_image_id"] = await store_cover(rt, session, cover_url)
         patch = await _with_dimensions(session, book_id, patch)
         updated = await books.update_book(session, book_id, BookUpdate.model_validate(patch))
         detail = await books.book_detail(session, updated, OWNER)

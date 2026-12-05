@@ -1,7 +1,10 @@
 import type { SelectOption } from "@/components/ui/select"
 import type { AppSettings, AppSettingsUpdate } from "@/lib/api/schemas"
 import { normaliseColumns } from "@/lib/book-columns"
+import { currencyOptions, withCurrent } from "@/lib/currencies"
 import { moveItem } from "../providers/provider-rules"
+
+export { currencyOptions }
 
 /** The default view is not part of this draft: its cards save on click (see `default-view.tsx`). */
 export interface LibraryDraft {
@@ -39,7 +42,6 @@ export function moveColumn(columns: readonly string[], key: string, delta: -1 | 
   return moveItem(columns, from, to)
 }
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK"] as const
 export const LOCALES = [
   { value: "en", label: "English" },
   { value: "de", label: "Deutsch" },
@@ -50,12 +52,6 @@ export const LOCALES = [
   { value: "pt", label: "Português" },
 ] as const
 
-/** Keeps a saved value selectable even when it is not in the short list. */
-export function withCurrent<T extends string>(options: readonly T[], current: string): string[] {
-  return options.includes(current as T) ? [...options] : [current, ...options]
-}
-
-export const currencyOptions = (current: string): SelectOption[] => withCurrent(CURRENCIES, current).map((value) => ({ value, label: value }))
 
 export const localeOptions = (current: string): SelectOption[] =>
   withCurrent(

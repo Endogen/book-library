@@ -15,11 +15,13 @@ from tests.transfer_support import (
     API,
     book_lines,
     build_rich_library,
+    build_wishlist,
     export_all,
     import_archive,
     manifest_of,
     open_archive,
     sha256,
+    wish_lines,
 )
 
 BOOK_FIELDS = {
@@ -30,6 +32,13 @@ BOOK_FIELDS = {
     "is_first_edition", "read_status", "started_date", "read_date", "location", "lent_to", "notes",
     "live_price", "live_currency", "live_availability", "live_source", "live_url",
     "live_checked_at", "metadata_source", "created_at", "updated_at", "price_history", "files",
+}  # fmt: skip
+WISH_FIELDS = {
+    "id", "title", "subtitle", "authors", "barcode", "isbn10", "publisher", "published_date",
+    "language", "page_count", "summary", "series_name", "series_index", "categories", "binding",
+    "cover_image", "metadata_source", "priority", "notes", "target_price", "target_currency",
+    "list_price", "list_currency", "live_price", "live_currency", "live_availability",
+    "live_source", "live_url", "live_checked_at", "created_at", "updated_at",
 }  # fmt: skip
 
 
@@ -64,7 +73,7 @@ async def test_manifest_describes_the_archive(
     assert manifest["scope"] == "all"
     assert manifest["include_files"] is True
     assert manifest["include_images"] is True
-    assert manifest["counts"] == {"books": 7, "images": 2, "files": 3}
+    assert manifest["counts"] == {"books": 7, "images": 2, "files": 3, "wishlist": 0}
     assert manifest["generator"].startswith("codex-backend/")
     assert datetime.fromisoformat(manifest["exported_at"]).tzinfo is not None
     for name, entry in manifest["entries"].items():
@@ -116,7 +125,7 @@ async def test_selection_export_has_the_same_format(
     selected = open_archive(await export_all(auth, ids=ids))
     manifest = manifest_of(selected)
     assert manifest["scope"] == "selection"
-    assert manifest["counts"] == {"books": 3, "images": 2, "files": 3}
+    assert manifest["counts"] == {"books": 3, "images": 2, "files": 3, "wishlist": 0}
     assert {r["id"] for r in book_lines(selected)} == set(ids)
     shared = [n for n in selected.namelist() if n.startswith(("images/", "files/"))]
     assert all(whole.read(name) == selected.read(name) for name in shared)
@@ -127,6 +136,44 @@ async def test_selection_export_has_the_same_format(
     whole_record = next(r for r in book_lines(whole) if r["id"] == ids[0])
     selected_record = next(r for r in book_lines(selected) if r["id"] == ids[0])
     assert whole_record == selected_record
+
+
+async def test_whole_export_carries_the_wishlist_with_its_covers(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await build_rich_library(auth, session)
+    wishes = await build_wishlist(auth, session)
+    archive = open_archive(await export_all(auth))
+    manifest = manifest_of(archive)
+    assert manifest["counts"] == {"books": 7, "images": 3, "files": 3, "wishlist": 3}
+    assert "wishlist.jsonl" in manifest["entries"]
+    records = {record["id"]: record for record in wish_lines(archive)}
+    assert set(records) == {item["id"] for item in wishes.values()}
+    wanted = records[wishes["Children of Dune"]["id"]]
+    assert set(wanted) == WISH_FIELDS
+    assert (wanted["priority"], wanted["target_price"], wanted["notes"]) == (
+        "high",
+        30.0,
+        "the first edition",
+    )
+    assert (wanted["live_price"], wanted["live_source"]) == (28.5, "abebooks")
+    assert re.fullmatch(r"images/[0-9a-f]{64}", wanted["cover_image"])
+    assert f"{wanted['cover_image']}.png" in archive.namelist()
+    assert records[wishes["Middlemarch"]["id"]]["cover_image"] is None
+    assert [r["title"] for r in wish_lines(archive)] == list(wishes)  # oldest first
+
+
+async def test_selection_exports_and_image_less_exports_leave_wish_covers_out(
+    auth: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    library = await build_rich_library(auth, session)
+    await build_wishlist(auth, session)
+    selected = open_archive(await export_all(auth, ids=[library["Dune"]["id"]]))
+    assert "wishlist.jsonl" not in selected.namelist()
+    assert manifest_of(selected)["counts"]["wishlist"] == 0
+    plain = open_archive(await export_all(auth, include_images=False))
+    assert all(record["cover_image"] is None for record in wish_lines(plain))
+    assert manifest_of(plain)["counts"]["wishlist"] == 3
 
 
 async def test_get_export_with_ids_matches_post(
@@ -175,7 +222,7 @@ async def test_include_flags_drop_binary_entries(
     manifest = manifest_of(archive)
     assert manifest["include_files"] is False
     assert manifest["include_images"] is False
-    assert manifest["counts"] == {"books": 7, "images": 0, "files": 0}
+    assert manifest["counts"] == {"books": 7, "images": 0, "files": 0, "wishlist": 0}
     assert all(r["files"] == [] and r["cover_image"] is None for r in book_lines(archive))
 
 
@@ -196,8 +243,9 @@ async def test_export_is_deterministic(auth: httpx.AsyncClient, session: AsyncSe
 
 async def test_empty_library_exports_an_empty_archive(auth: httpx.AsyncClient) -> None:
     archive = open_archive(await export_all(auth))
-    assert manifest_of(archive)["counts"] == {"books": 0, "images": 0, "files": 0}
+    assert manifest_of(archive)["counts"] == {"books": 0, "images": 0, "files": 0, "wishlist": 0}
     assert archive.read("books.jsonl") == b""
+    assert archive.read("wishlist.jsonl") == b""
 
 
 async def test_pdf_and_epub_are_stored_not_recompressed(

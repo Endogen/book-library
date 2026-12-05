@@ -1,5 +1,6 @@
 import type { CsvSource, ImportResult, ImportStrategy } from "@/lib/api/schemas"
 import type { UploadProgress } from "@/lib/upload"
+import { changeCount } from "./import-result"
 
 /**
  * Import wizard state. The dry run is MANDATORY: `canConfirm` is only true for a preview of the
@@ -77,4 +78,4 @@ export function reduceFlow(state: FlowState, action: FlowAction): FlowState {
 export const canPreview = (s: FlowState) => s.file !== null && (s.phase === "ready" || s.phase === "previewed")
 
 export const canConfirm = (s: FlowState) =>
-  s.phase === "previewed" && s.preview !== null && s.preview.imported + s.preview.updated > 0
+  s.phase === "previewed" && s.preview !== null && changeCount(s.preview) > 0

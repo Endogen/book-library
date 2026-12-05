@@ -34,6 +34,11 @@ EXPECTED_TOOLS = {
     "get_goals",
     "export_collection",
     "import_books_from_csv_text",
+    "list_wishlist",
+    "add_to_wishlist",
+    "update_wishlist_item",
+    "remove_from_wishlist",
+    "mark_wishlist_item_bought",
 }
 
 

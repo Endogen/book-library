@@ -51,3 +51,11 @@ class FileKind(StrEnum):
     html = "html"
     cbz = "cbz"
     other = "other"
+
+
+class WishPriority(StrEnum):
+    """Declared most wanted first: the database enum sorts in this order."""
+
+    high = "high"
+    medium = "medium"
+    low = "low"

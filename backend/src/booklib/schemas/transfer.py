@@ -46,6 +46,14 @@ class ItemPreview(BaseModel):
     action: Literal["import", "update", "skip"]
 
 
+class WishlistImportCounts(BaseModel):
+    """What happened to the archive's wishlist (``wishlist.jsonl``)."""
+
+    imported: int = 0
+    updated: int = 0
+    skipped: int = 0  # unchanged, differing under strategy 'skip', or already owned (a warning)
+
+
 class ImportResult(BaseModel):
     imported: int = 0
     skipped: int = 0
@@ -56,3 +64,9 @@ class ImportResult(BaseModel):
     dry_run: bool = False
     items_preview: list[ItemPreview] | None = None  # dry runs only (first 500 records)
     settings_imported: dict[str, int] | None = None
+    wishlist: WishlistImportCounts | None = Field(
+        default=None,
+        description="Set when the archive carries a wishlist (whole-collection exports). "
+        "Rejected or caveated wishes are in `errors` / `warnings` (messages start with "
+        "'wishlist.jsonl: ', lines count in that file), differing ones in `conflicts`",
+    )

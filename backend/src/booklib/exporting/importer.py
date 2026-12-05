@@ -25,10 +25,11 @@ from booklib.exporting import merge
 from booklib.exporting.matching import LibraryIndex
 from booklib.exporting.reader import AssetUnavailable
 from booklib.exporting.records import (
-    book_attributes,
+    IMAGE_REFS,
     insert_values,
     latest,
     record_attributes,
+    row_attributes,
 )
 from booklib.models import Book, BookFile, Image, PriceHistory
 from booklib.schemas.transfer import (
@@ -97,7 +98,11 @@ class Children:
 # --- small helpers ---------------------------------------------------------------------------
 
 
-def _warn(run: Run, line: int, message: str) -> None:
+def _kind(record: fmt.BookRecord | fmt.WishRecord) -> str:
+    return "wishlist item" if isinstance(record, fmt.WishRecord) else "book"
+
+
+def warn(run: Run, line: int, message: str) -> None:
     run.result.warnings.append(LineIssue(line=line, message=message))
 
 
@@ -115,7 +120,7 @@ def _note(run: Run, line: int, record: fmt.BookRecord, action: Action) -> None:
         )
 
 
-async def _commit_if_due(run: Run, extra_bytes: int = 0) -> None:
+async def commit_if_due(run: Run, extra_bytes: int = 0) -> None:
     if run.options.dry_run:
         return
     run.weight += 1 + extra_bytes // _MIB
@@ -136,16 +141,16 @@ async def _image_id(run: Run, line: int, ref: str | None, what: str) -> uuid.UUI
         data = await asyncio.to_thread(run.assets.read_image, ref)
         meta = await image_service.store_image(run.session, data)
     except AssetUnavailable as error:
-        _warn(run, line, f"{what} {ref} not imported: {error}")
+        warn(run, line, f"{what} {ref} not imported: {error}")
         return None
     except ValidationFailed as error:
-        _warn(run, line, f"{what} {ref} not imported: {error.message}")
+        warn(run, line, f"{what} {ref} not imported: {error.message}")
         return None
     run.images[ref] = meta.id
     return meta.id
 
 
-async def _image_columns(run: Run, line: int, refs: dict[str, str | None]) -> dict[str, Any]:
+async def image_columns(run: Run, line: int, refs: dict[str, str | None]) -> dict[str, Any]:
     """``{"cover_image": ref}`` -> ``{"cover_image_id": id}`` for the images that are stored."""
     columns = {}
     for field_name, ref in refs.items():
@@ -155,10 +160,13 @@ async def _image_columns(run: Run, line: int, refs: dict[str, str | None]) -> di
     return columns
 
 
-async def _image_refs_of_book(session: AsyncSession, book: Book) -> dict[str, str | None]:
+async def image_refs_of(
+    session: AsyncSession, row: Any, names: tuple[str, ...] = IMAGE_REFS
+) -> dict[str, str | None]:
+    """``{"cover_image": "images/<sha>"}`` of a stored row (a book, or a wish's cover)."""
     refs: dict[str, str | None] = {}
-    for name in ("cover_image", "spine_image"):
-        image_id = getattr(book, f"{name}_id")
+    for name in names:
+        image_id = getattr(row, f"{name}_id")
         sha = await session.scalar(select(Image.sha256).where(Image.id == image_id))
         refs[name] = fmt.image_ref(sha) if sha else None
     return refs
@@ -255,7 +263,7 @@ async def _load_file(run: Run, line: int, ref: fmt.FileRecord) -> bytes | None:
     try:
         return await asyncio.to_thread(run.assets.read_file, ref.path, ref.sha256)
     except AssetUnavailable as error:
-        _warn(run, line, f"file {ref.filename!r} not imported: {error}")
+        warn(run, line, f"file {ref.filename!r} not imported: {error}")
         return None
 
 
@@ -269,7 +277,7 @@ async def _store_file(
     try:
         row = _file_row(book_id, ref, data, taken)
     except ValidationFailed as error:
-        _warn(run, line, f"file {ref.filename!r} not imported: {error.message}")
+        warn(run, line, f"file {ref.filename!r} not imported: {error.message}")
         return 0
     run.session.add(row)
     await run.session.flush()
@@ -289,18 +297,20 @@ async def _add_children(run: Run, line: int, book_id: uuid.UUID, children: Child
 # --- create ---------------------------------------------------------------------------------
 
 
-def _id_collision(run: Run, record: fmt.BookRecord) -> ImportConflict | None:
-    if record.id is None or not run.index.is_id_collision(record.id, record.barcode):
+def id_collision(
+    index: LibraryIndex, record: fmt.BookRecord | fmt.WishRecord
+) -> ImportConflict | None:
+    if record.id is None or not index.is_id_collision(record.id, record.barcode):
         return None
     return ImportConflict(
         title=record.title,
-        reason="id belongs to a different book (other barcode); imported with a new id",
+        reason=f"id belongs to a different {_kind(record)} (other barcode); imported with a new id",
         existing_id=record.id,
     )
 
 
 async def _insert_book(run: Run, line: int, book_id: uuid.UUID, record: fmt.BookRecord) -> int:
-    columns = await _image_columns(
+    columns = await image_columns(
         run, line, {"cover_image": record.cover_image, "spine_image": record.spine_image}
     )
     async with run.session.begin_nested():
@@ -318,7 +328,7 @@ def _unique_points(record: fmt.BookRecord) -> list[fmt.PricePointRecord]:
 
 
 async def _create(run: Run, line: int, record: fmt.BookRecord) -> Action:
-    if (conflict := _id_collision(run, record)) is not None:
+    if (conflict := id_collision(run.index, record)) is not None:
         run.result.conflicts.append(conflict)
     book_id = run.index.fresh_id(record.id)
     size = 0
@@ -326,7 +336,7 @@ async def _create(run: Run, line: int, record: fmt.BookRecord) -> Action:
         size = await _insert_book(run, line, book_id, record)
     run.index.add(book_id, record.barcode, record.title, record.authors)
     run.result.imported += 1
-    await _commit_if_due(run, size)
+    await commit_if_due(run, size)
     return "import"
 
 
@@ -336,7 +346,7 @@ async def _create(run: Run, line: int, record: fmt.BookRecord) -> Action:
 async def _load_existing(session: AsyncSession, book_id: uuid.UUID) -> tuple[Book, dict[str, Any]]:
     book = await session.get(Book, book_id, populate_existing=True)
     assert book is not None, "the index only knows books that exist"
-    return book, book_attributes(book) | await _image_refs_of_book(session, book)
+    return book, row_attributes(book) | await image_refs_of(session, book)
 
 
 async def _skip(run: Run, record: fmt.BookRecord, book_id: uuid.UUID) -> Action:
@@ -356,33 +366,50 @@ async def _skip(run: Run, record: fmt.BookRecord, book_id: uuid.UUID) -> Action:
     return "skip"
 
 
-def _drop_barcode_clash(
-    run: Run, record: fmt.BookRecord, book_id: uuid.UUID, changes: dict[str, Any]
+def drop_barcode_clash(
+    run: Run,
+    index: LibraryIndex,
+    record: fmt.BookRecord | fmt.WishRecord,
+    row_id: uuid.UUID,
+    changes: dict[str, Any],
 ) -> None:
-    owner = run.index.barcodes.get(changes.get("barcode") or "")
-    if owner is None or owner == book_id:
+    """A barcode is unique: an update never takes one another row of ``index`` already has."""
+    owner = index.barcodes.get(changes.get("barcode") or "")
+    if owner is None or owner == row_id:
         return
     changes.pop("barcode", None)
     changes.pop("isbn10", None)
     run.result.conflicts.append(
         ImportConflict(
             title=record.title,
-            reason=f"barcode {record.barcode} belongs to another book; kept the existing one",
+            reason=f"barcode {record.barcode} belongs to another {_kind(record)}; "
+            "kept the existing one",
             existing_id=owner,
         )
     )
 
 
+async def image_changes(run: Run, line: int, changes: dict[str, Any]) -> dict[str, Any]:
+    """``changes`` with image references replaced by the stored images' id columns. Images are
+    stored before the row's savepoint, so a rolled-back row never strands a cached image id."""
+    refs = {name: changes.pop(name) for name in merge.IMAGE_FIELDS if name in changes}
+    return {**changes, **await image_columns(run, line, refs)}
+
+
+async def write_update(
+    session: AsyncSession, model: Any, row_id: uuid.UUID, values: dict[str, Any], newest: datetime
+) -> None:
+    if values:
+        values["updated_at"] = newest  # explicit, so the column's onupdate does not bump it
+        await session.execute(update(model).where(model.id == row_id).values(**values))
+
+
 async def _apply_update(
     run: Run, line: int, book: Book, changes: dict[str, Any], children: Children, newest: datetime
 ) -> int:
-    refs = {name: changes.pop(name) for name in merge.IMAGE_FIELDS if name in changes}
-    columns = await _image_columns(run, line, refs)
+    values = await image_changes(run, line, changes)
     async with run.session.begin_nested():
-        values = {**changes, **columns}
-        if values:
-            values["updated_at"] = newest  # explicit, so the column's onupdate does not bump it
-            await run.session.execute(update(Book).where(Book.id == book.id).values(**values))
+        await write_update(run.session, Book, book.id, values, newest)
         size = await _add_children(run, line, book.id, children)
         await run.session.flush()
     return size
@@ -392,7 +419,7 @@ async def _merge_into(run: Run, line: int, record: fmt.BookRecord, book_id: uuid
     book, existing = await _load_existing(run.session, book_id)
     newer = merge.is_newer(record.updated_at, book.updated_at)
     changes = merge.plan_merge(existing, record_attributes(record), incoming_newer=newer)
-    _drop_barcode_clash(run, record, book_id, changes)
+    drop_barcode_clash(run, run.index, record, book_id, changes)
     children = await _children_to_add(run.session, book_id, record)
     if not changes and not children:
         run.result.skipped += 1
@@ -408,7 +435,7 @@ async def _merge_into(run: Run, line: int, record: fmt.BookRecord, book_id: uuid
         changes.get("authors", existing["authors"]),
     )
     run.result.updated += 1
-    await _commit_if_due(run, size)
+    await commit_if_due(run, size)
     return "update"
 
 
@@ -428,14 +455,34 @@ async def _handle(run: Run, line: int, record: fmt.BookRecord) -> None:
     try:
         action = await _import_one(run, line, record)
     except (IntegrityError, DataError) as error:  # this record only; its savepoint rolled back
-        run.result.errors.append(LineIssue(line=line, message=_database_message(error)))
+        run.result.errors.append(LineIssue(line=line, message=database_message(error)))
         return
     _note(run, line, record, action)
 
 
-def _database_message(error: IntegrityError | DataError) -> str:
+def database_message(error: IntegrityError | DataError) -> str:
     detail = str(error.orig).splitlines()[0] if error.orig else "database rejected the record"
     return f"record could not be stored: {detail}"
+
+
+async def begin(session: AsyncSession, assets: AssetSource, options: ImportOptions) -> Run:
+    result = ImportResult(dry_run=options.dry_run, items_preview=[] if options.dry_run else None)
+    return Run(session, options, assets, await LibraryIndex.load(session), result)
+
+
+async def apply_records(run: Run, records: Any) -> None:
+    """``records`` yields ``(line, BookRecord | LineIssue)``; bad lines are reported, not fatal."""
+    for line, item in records:
+        if isinstance(item, LineIssue):
+            run.result.errors.append(item)
+        else:
+            await _handle(run, line, item)
+
+
+async def finish(run: Run) -> ImportResult:
+    if not run.options.dry_run:
+        await run.session.commit()
+    return run.result
 
 
 async def import_records(
@@ -444,14 +491,7 @@ async def import_records(
     assets: AssetSource,
     options: ImportOptions,
 ) -> ImportResult:
-    """``records`` yields ``(line, BookRecord | LineIssue)``; bad lines are reported, not fatal."""
-    result = ImportResult(dry_run=options.dry_run, items_preview=[] if options.dry_run else None)
-    run = Run(session, options, assets, await LibraryIndex.load(session), result)
-    for line, item in records:
-        if isinstance(item, LineIssue):
-            result.errors.append(item)
-        else:
-            await _handle(run, line, item)
-    if not options.dry_run:
-        await session.commit()
-    return result
+    """Books only (CSV sources); ``services.transfer`` runs the same steps plus the wishlist."""
+    run = await begin(session, assets, options)
+    await apply_records(run, records)
+    return await finish(run)

@@ -6,11 +6,11 @@
 * the live price block is taken (or kept) as a unit, by its ``live_checked_at``.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from booklib.exporting.format import BookRecord
+from booklib.exporting.format import BookRecord, WishRecord
 from booklib.models.enums import ReadStatus
 
 LIVE_FIELDS = (
@@ -25,6 +25,7 @@ IMAGE_FIELDS = ("cover_image", "spine_image")
 NOT_MERGED = {"id", "created_at", "updated_at", "price_history", "files", *LIVE_FIELDS}
 NOT_MERGED |= {"cover_image_id", "spine_image_id"}
 MERGE_FIELDS = tuple(name for name in BookRecord.model_fields if name not in NOT_MERGED)
+WISH_MERGE_FIELDS = tuple(name for name in WishRecord.model_fields if name not in NOT_MERGED)
 _DEFAULTS: dict[str, Any] = {
     "is_signed": False,
     "is_first_edition": False,
@@ -60,11 +61,16 @@ def _live_changes(existing: Mapping[str, Any], incoming: Mapping[str, Any]) -> d
 
 
 def plan_merge(
-    existing: Mapping[str, Any], incoming: Mapping[str, Any], *, incoming_newer: bool
+    existing: Mapping[str, Any],
+    incoming: Mapping[str, Any],
+    *,
+    incoming_newer: bool,
+    fields: Sequence[str] = MERGE_FIELDS,
 ) -> dict[str, Any]:
-    """Field -> new value for everything that should change on the existing book."""
+    """Field -> new value for everything that should change on the existing book (or wish, with
+    ``fields=WISH_MERGE_FIELDS``)."""
     changes: dict[str, Any] = {}
-    for name in MERGE_FIELDS:
+    for name in fields:
         new, old = incoming.get(name), existing.get(name)
         if is_empty(name, new) or new == old:
             continue

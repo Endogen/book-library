@@ -28,6 +28,7 @@ ADMIN_PASSWORD = "correct horse battery"
 TABLES = (
     "book_files",
     "price_history",
+    "wishlist_items",
     "books",
     "images",
     "provider_settings",

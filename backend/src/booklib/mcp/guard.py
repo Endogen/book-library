@@ -65,8 +65,8 @@ class ToolGuard:
         if spec is not None and spec.needs_token and not caller.may_write:
             raise MCPError(
                 AUTH_REQUIRED,
-                f"The tool '{name}' changes data or spends the owner's quota, so it needs an "
-                f"API token. {TOKEN_HELP}",
+                f"The tool '{name}' changes data, spends the owner's quota or reads the owner's "
+                f"private data, so it needs an API token. {TOKEN_HELP}",
             )
 
     async def _logged(

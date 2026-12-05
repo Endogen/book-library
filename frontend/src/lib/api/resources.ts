@@ -18,6 +18,10 @@ import {
   settingsSchema,
   textLookupSchema,
   okSchema,
+  wishItemSchema,
+  wishLiveRefreshSchema,
+  wishMatchesSchema,
+  wishPageSchema,
   type AppSettingsUpdate,
   type CandidateToImport,
   type BookInput,
@@ -25,6 +29,9 @@ import {
   type CsvSource,
   type ImportStrategy,
   type ProviderUpdate,
+  type WishInput,
+  type WishPatch,
+  type WishPurchase,
 } from "./schemas"
 import { toApiQuery, toSortedFilterQuery, type BookFilters, type Paging } from "@/lib/filters/codec"
 
@@ -46,6 +53,21 @@ export const booksApi = {
   coverFromUrl: (id: string, url: string) => api.post(`/books/${encodeURIComponent(id)}/cover-from-url`, { url }, { schema: bookSchema }),
   removeFile: (fileId: string) => api.delete(`/files/${encodeURIComponent(fileId)}`),
   refreshLive: (id: string) => api.post(`/books/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: liveRefreshSchema }),
+}
+
+/** The owner's wishlist (every route is owner-only). */
+export const wishlistApi = {
+  list: (signal?: AbortSignal) => api.get("/wishlist", { schema: wishPageSchema, signal }),
+  get: (id: string, signal?: AbortSignal) => api.get(`/wishlist/${encodeURIComponent(id)}`, { schema: wishItemSchema, signal }),
+  create: (input: WishInput) => api.post("/wishlist", input, { schema: wishItemSchema }),
+  update: (id: string, patch: WishPatch) => api.patch(`/wishlist/${encodeURIComponent(id)}`, patch, { schema: wishItemSchema }),
+  remove: (id: string) => api.delete(`/wishlist/${encodeURIComponent(id)}`),
+  /** Bought it: the item becomes a book of the collection (one transaction); answers the new book. */
+  acquire: (id: string, purchase: WishPurchase) => api.post(`/wishlist/${encodeURIComponent(id)}/acquire`, purchase, { schema: bookSchema }),
+  refreshLive: (id: string) => api.post(`/wishlist/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: wishLiveRefreshSchema }),
+  /** Owned and wished books that are this one (same barcode, or same title and first author). */
+  matches: (q: { barcode?: string | null; title?: string | null; author?: string | null }, signal?: AbortSignal) =>
+    api.get("/wishlist/matches", { query: { barcode: q.barcode || undefined, title: q.title || undefined, author: q.author || undefined }, schema: wishMatchesSchema, signal }),
 }
 
 export const facetsApi = { get: (signal?: AbortSignal) => api.get("/facets", { schema: facetsSchema, signal }) }

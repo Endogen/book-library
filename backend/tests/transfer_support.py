@@ -29,9 +29,17 @@ def open_archive(content: bytes) -> zipfile.ZipFile:
     return zipfile.ZipFile(io.BytesIO(content))
 
 
-def book_lines(archive: zipfile.ZipFile) -> list[dict[str, Any]]:
-    raw = archive.read("books.jsonl").decode()
+def book_lines(archive: zipfile.ZipFile, name: str = "books.jsonl") -> list[dict[str, Any]]:
+    raw = archive.read(name).decode()
     return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+def wish_lines(archive: zipfile.ZipFile) -> list[dict[str, Any]]:
+    return book_lines(archive, "wishlist.jsonl")
+
+
+def jsonl(records: list[dict[str, Any]]) -> bytes:
+    return "".join(json.dumps(r) + "\n" for r in records).encode()
 
 
 def manifest_of(archive: zipfile.ZipFile) -> dict[str, Any]:
@@ -90,9 +98,9 @@ async def import_ok(http: httpx.AsyncClient, content: bytes, **form: Any) -> dic
 
 
 async def wipe_library(engine: AsyncEngine) -> None:
-    """Remove every book/image/file/price point (keeps the admin password and settings)."""
+    """Remove every book/wish/image/file/price point (keeps the admin password and settings)."""
     async with engine.begin() as conn:
-        for table in ("book_files", "price_history", "books", "images"):
+        for table in ("book_files", "price_history", "wishlist_items", "books", "images"):
             await conn.execute(text(f"DELETE FROM {table}"))
 
 
@@ -167,3 +175,67 @@ async def _record_prices(session: AsyncSession, book_id: uuid.UUID) -> None:
             url="https://example.org/dune",
             checked_at=days_ago(age),
         )
+
+
+# --- the wishlist -----------------------------------------------------------------------------
+
+WISH_DUNE_CODE = "9780441172719"
+
+
+async def build_wishlist(
+    http: httpx.AsyncClient, session: AsyncSession
+) -> dict[str, dict[str, Any]]:
+    """Three wishes: one with a cover of its own, a barcode, prices and a live quote; one known by
+    title and author only; one plain."""
+    cover = await http.post(
+        f"{API}/images", files={"file": ("w.png", png_bytes((20, 160, 40)), "image/png")}
+    )
+    assert cover.status_code == 201, cover.text
+    wishes = [
+        {
+            "title": "Children of Dune",
+            "authors": ["Frank Herbert"],
+            "barcode": WISH_DUNE_CODE,
+            "publisher": "Ace",
+            "page_count": 444,
+            "series_name": "Dune",
+            "series_index": 3,
+            "categories": ["Fiction"],
+            "binding": "hardcover",
+            "cover_image_id": cover.json()["id"],
+            "priority": "high",
+            "notes": "the first edition",
+            "target_price": 30,
+            "target_currency": "EUR",
+            "list_price": 45.5,
+            "list_currency": "EUR",
+        },
+        {"title": "Middlemarch", "authors": ["George Eliot"], "priority": "low"},
+        {"title": "Untitled wish"},
+    ]
+    made = {}
+    for fields in wishes:
+        response = await http.post(f"{API}/wishlist", json=fields)
+        assert response.status_code == 201, response.text
+        made[fields["title"]] = response.json()
+    await session.execute(
+        text(
+            "UPDATE wishlist_items SET live_price = 28.5, live_currency = 'EUR', "
+            "live_availability = 'in_stock', live_source = 'abebooks', "
+            "live_url = 'https://example.org/children', live_checked_at = :at WHERE barcode = :code"
+        ),
+        {"at": days_ago(1), "code": WISH_DUNE_CODE},
+    )
+    await session.commit()
+    return made
+
+
+async def snapshot_wishlist(http: httpx.AsyncClient) -> dict[str, Any]:
+    """Every wish as the API serves it, keyed by id, with the cover replaced by its hash."""
+    page = (await http.get(f"{API}/wishlist", params={"limit": 1000})).json()
+    result = {}
+    for item in page["items"]:
+        image_id = item["cover_image_id"]
+        data = (await http.get(f"{API}/images/{image_id}")).content if image_id else None
+        result[item["id"]] = {**item, "cover_image_id": sha256(data) if data else None}
+    return result

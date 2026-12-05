@@ -27,14 +27,28 @@ BookIdsArg = Annotated[
 ]
 
 
-def parse_book_id(value: str) -> uuid.UUID:
+WishIdArg = Annotated[
+    str,
+    Field(description="Wishlist item id (UUID) as returned by list_wishlist or add_to_wishlist"),
+]
+
+
+def _parse_id(value: str, what: str, finder: str) -> uuid.UUID:
     try:
         return uuid.UUID(value.strip())
     except (ValueError, AttributeError) as error:
         raise ActionableError(
-            f"'{value}' is not a valid book id (a UUID like 3f2b8c1e-...)",
-            next_step="call search_books to find the book and use the 'id' it returns",
+            f"'{value}' is not a valid {what} id (a UUID like 3f2b8c1e-...)",
+            next_step=f"call {finder} to find the {what} and use the 'id' it returns",
         ) from error
+
+
+def parse_book_id(value: str) -> uuid.UUID:
+    return _parse_id(value, "book", "search_books")
+
+
+def parse_wish_id(value: str) -> uuid.UUID:
+    return _parse_id(value, "wishlist item", "list_wishlist")
 
 
 def as_list(value: Any) -> list[Any]:

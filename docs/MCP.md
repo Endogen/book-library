@@ -1,8 +1,9 @@
 # Codex MCP server
 
 Codex exposes your library to AI agents through the [Model Context Protocol](https://modelcontextprotocol.io).
-An agent can search the collection, catalogue books from ISBNs, tag and tidy them, and answer
-questions with the analytics engine, using the same services as the web app (no second code path).
+An agent can search the collection, catalogue books from ISBNs, tag and tidy them, keep the owner's
+wishlist, and answer questions with the analytics engine, using the same services as the web app
+(no second code path).
 
 - **HTTP**: `http://<host>:8000/mcp` (streamable HTTP, stateless; also reachable as `/mcp` through the web app's proxy)
 - **stdio**: `python -m booklib.mcp_stdio` (a local process started by the client)
@@ -98,7 +99,7 @@ async with Client(streamable_http_client("http://localhost:8000/mcp", http_clien
 | No token, `BOOKLIB_MCP_REQUIRE_TOKEN=true` (default) | HTTP 401, JSON-RPC error -32001: "create an API token in Settings -> API & MCP" |
 | Unknown or revoked token | HTTP 401, -32001 "token was not accepted"; never downgraded to anonymous |
 | No token, `BOOKLIB_MCP_REQUIRE_TOKEN=false` | free read-only tools work (search, overview, analytics, facets ...) |
-| Anonymous call of a tool that writes, deletes, exports or spends provider quota | JSON-RPC error -32001 naming the tool |
+| Anonymous call of a tool that writes, deletes, exports, spends provider quota or reads the wishlist | JSON-RPC error -32001 naming the tool |
 | No token, `BOOKLIB_MCP_REQUIRE_TOKEN=false`, tool reads private data | the anonymous caller is a **visitor**: see the table below |
 | More than `BOOKLIB_MCP_RATE_LIMIT_PER_MIN` messages per token and minute (default 600, 0 = unlimited) | JSON-RPC error -32002 with `retry_after_s` |
 | 20 rejected tokens per minute from one IP | HTTP 429 with `Retry-After` |
@@ -120,6 +121,7 @@ With `BOOKLIB_MCP_REQUIRE_TOKEN=false` an anonymous caller sees the collection l
 | `collection_overview` | without `money_spent`, `value_change`, `books_with_digital_copies` |
 | `get_insights`, `get_data_quality_report`, `get_goals` | without spend / value-since-purchase / digital-copy insights, without the purchase-price check, without the buying goals |
 | `codex://collection/summary`, `codex://catalog/analytics` | always the public view (static resources cannot tell who asks) |
+| every wishlist tool (`list_wishlist` included) | JSON-RPC error -32001: the wishlist is owner-only as a whole, like `GET /api/v1/wishlist` (401) |
 
 A message that arrives without an HTTP request is treated as anonymous (it fails closed); only the stdio entry point declares its caller local.
 
@@ -141,6 +143,7 @@ Replies start with a one-line summary followed by compact JSON (also available a
 Fields that are empty are omitted (for example `next_offset` is absent on the last page).
 Errors are plain sentences saying what was wrong and which tool to call next.
 **Needs token** means the tool is refused for anonymous callers even in open mode.
+32 tools:
 
 | Tool | What it does | Access |
 | --- | --- | --- |
@@ -170,6 +173,11 @@ Errors are plain sentences saying what was wrong and which tool to call next.
 | `rate_book` | Personal rating 0-5, `null` removes | write |
 | `refresh_live_price` | Ask price providers for a book's current price | write |
 | `import_books_from_csv_text` | Goodreads/generic CSV; `dry_run=true` by default | write, destructive |
+| `list_wishlist` | Books the owner wants but does not own, most wanted first; `owned_book_id` marks items owned meanwhile | read, needs token |
+| `add_to_wishlist` | Wish for a book (only `title` required; metadata, `priority` high/medium/low, `target_price`/`target_currency`, `list_price`, `notes`, `cover_url`); an owned barcode is refused (`already_owned`, book id), a wished one too (`already_wished`, item id) | write, needs token |
+| `update_wishlist_item` | Partial update of a wish; `clear_fields` empties fields (not `title`/`priority`) | write, destructive, needs token |
+| `remove_from_wishlist` | Removes a wish only with `confirm=true`; otherwise previews | write, destructive, needs token |
+| `mark_wishlist_item_bought` | Bought it: the wish becomes a book (details, cover, live quote as first price point) plus `buy_price`/`buy_currency`/`buy_date`/`bought_at`, and leaves the wishlist; returns `book_id`. A barcode the collection got meanwhile is refused (`barcode_exists`, the wish is kept) | write, needs token |
 
 Cataloguing policy (`add_book_by_barcode`, batch): the barcode is checked against the collection before
 any provider is asked; a book is created only when exactly one provider answered or several agree on the
@@ -259,6 +267,7 @@ Deleted 'Crime and punishment' by Фёдор Достоевский
 | 401 "needs an API token" | the `Authorization` header is missing or a proxy dropped it (`/mcp` and `/mcp/` both work) |
 | 401 "token was not accepted" | typo, or the token was revoked: create a new one |
 | `-32001` on `add_book` in open mode | anonymous access is read-only: send the token |
+| `-32001` on `list_wishlist` in open mode | the wishlist is owner-only: send the token |
 | `ambiguous` result | providers returned different titles: show the candidates to the user, then `add_book_from_candidate` |
 | `error` result with every provider failing | upstream outage or missing keys: `list_providers`, retry later, or `add_book` manually |
 | Export link says expired, already used or revoked | a link lives `BOOKLIB_EXPORT_LINK_TTL_S` seconds, works once and dies with its token: call `export_collection` again |

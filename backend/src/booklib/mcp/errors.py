@@ -41,6 +41,11 @@ HINTS: dict[str, str] = {
     "owner_only": "anonymous callers cannot use the owner's private data (spend, purchase "
     "dates, shop, location, loans, digital copies): drop those fields, or send an API token",
     "invalid_csv": "check the header row; GET /api/v1/import/csv/template shows the columns",
+    "already_owned": "nothing was wished: the book is in the collection already (get_book "
+    "with the existing book id); wish for another edition by leaving out its barcode",
+    "already_wished": "nothing was added: change the existing wish with update_wishlist_item "
+    "(priority, target_price, notes ...) using the existing wishlist item id",
+    "wishlist_item_not_found": "call list_wishlist for the valid wishlist item ids",
 }
 
 
@@ -65,9 +70,11 @@ def from_app_error(error: AppError) -> ActionableError:
     lines = _issue_lines(error.details)
     if lines:
         problem += " (" + "; ".join(lines) + ")"
-    book_id = (error.details or {}).get("book_id")
-    if book_id:
-        problem += f" [existing book id: {book_id}]"
+    details = error.details or {}
+    if details.get("book_id"):
+        problem += f" [existing book id: {details['book_id']}]"
+    if details.get("item_id"):
+        problem += f" [existing wishlist item id: {details['item_id']}]"
     hint = HINTS.get(error.code)
     return ActionableError(problem, next_step=hint)
 

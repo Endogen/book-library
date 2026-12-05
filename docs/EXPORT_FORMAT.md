@@ -1,6 +1,7 @@
 # The `.codex` library archive (format version 1)
 
-One file holds a whole collection or a selection of books, including covers and digital copies. It is a
+One file holds a whole collection (with the owner's wishlist) or a selection of books, including covers and
+digital copies. It is a
 plain ZIP container, so it can be inspected with any unzip tool and diffs cleanly (`books.jsonl` is
 byte-identical for identical data). Source of truth in code: `backend/src/booklib/exporting/format.py`.
 
@@ -8,25 +9,27 @@ byte-identical for identical data). Source of truth in code: `backend/src/bookli
 - Consumed by `POST /api/v1/import`, `python -m booklib.transfer import`.
 - Download name: `codex-export-<YYYY-MM-DD>.codex`, media type `application/zip`.
 - **Whole-collection and selection exports have the identical layout.** The only differences: `scope` in the
-  manifest, and the three settings documents exist only in a whole-collection export.
+  manifest, and `wishlist.jsonl` and the three settings documents exist only in a whole-collection export
+  (a selection's `counts.wishlist` is 0).
 
 ## Layout
 
 ```
 manifest.json            always, written last (it lists the hash of everything before it)
 books.jsonl              always; one book per line, UTF-8, "\n" terminated
-images/<sha256>.<ext>    one entry per distinct cover/spine image (jpg, png, webp, gif)
+wishlist.jsonl           whole-collection export only (also when empty); one wished book per line, like books.jsonl
+images/<sha256>.<ext>    one entry per distinct cover/spine image of a book or cover of a wish (jpg, png, webp, gif)
 files/<book_id>/<name>   one entry per digital copy
 provider_settings.json   whole-collection export only; never contains secrets
 settings.json            whole-collection export only; public UI settings
 dashboards.json          whole-collection export only, and only when the dashboards table exists
 ```
 
-Entry order is deterministic: `books.jsonl`, `files/*` (book order), `images/*` (sorted by hash),
+Entry order is deterministic: `books.jsonl`, `wishlist.jsonl`, `files/*` (book order), `images/*` (sorted by hash),
 settings documents, `manifest.json`. All entries carry the fixed timestamp 1980-01-01 so the whole archive is
 reproducible apart from `exported_at`.
 
-Compression: `books.jsonl` and the JSON documents are deflated; images and `pdf`, `epub`, `cbz` copies are
+Compression: `books.jsonl`, `wishlist.jsonl` and the JSON documents are deflated; images and `pdf`, `epub`, `cbz` copies are
 stored (already compressed); every other digital copy is deflated.
 
 ## `manifest.json`
@@ -34,13 +37,13 @@ stored (already compressed); every other digital copy is deflated.
 | Field | Type | Notes |
 |---|---|---|
 | `format` | string | Always `"codex-library"`. Anything else is rejected. |
-| `version` | integer | **Major** version, currently `1`. A string `"1.3"` is read as major 1. Unknown major -> HTTP 422 `unsupported_format_version`. Additive changes never bump it. |
+| `version` | integer | **Major** version, currently `1`. A string `"1.3"` is read as major 1. Unknown major -> HTTP 422 `unsupported_format_version`. Additive changes never bump it: readers ignore unknown archive entries, unknown manifest fields and unknown record fields, so the wishlist (`wishlist.jsonl`, `counts.wishlist`) was added within version 1. An older reader imports such an archive without its wishlist; a newer reader imports an older archive with no wishlist. |
 | `exported_at` | string | ISO 8601 UTC timestamp, second precision. |
 | `generator` | string | e.g. `codex-backend/0.1.0`. Informational. |
 | `scope` | `"all"` \| `"selection"` | |
-| `counts` | object | `{books, images, files}` as written. |
+| `counts` | object | `{books, images, files, wishlist}` as written (`images` counts book and wish images together). `wishlist` is absent in archives written before the wishlist existed and reads as 0. |
 | `include_files` | bool | `false`: no `files/*` entries and every book has `files: []`. |
-| `include_images` | bool | `false`: no `images/*` entries and `cover_image`/`spine_image` are null. |
+| `include_images` | bool | `false`: no `images/*` entries and `cover_image`/`spine_image` are null (books and wishes). |
 | `entries` | object | `{ "<entry name>": {"sha256": "<hex>", "size": <bytes>} }` for every entry except `manifest.json` itself. The ZIP directory additionally carries a CRC-32 per entry. |
 
 ## `books.jsonl` record
@@ -127,6 +130,44 @@ One line of `books.jsonl` (wrapped here for reading; in the file it is a single 
 
 Ordering: books by `(created_at, id)`, price points by `(checked_at, id)`, files by `(filename, sha256, id)`.
 
+## `wishlist.jsonl` record (whole-collection export)
+
+Books the owner wants but does not own yet (a separate table, never part of the collection), one JSON object
+per line, every stored field. Same conventions as `books.jsonl`: readers ignore unknown fields, writers emit all
+fields below (null when empty), validation is the wishlist editor's (`WishCreate` without `cover_url`) and strict
+about JSON types. Ordering: `(created_at, id)`.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | uuid | Preserved on import unless it collides with a different wish. |
+| `title` | string | Required, 1-500 chars. |
+| `subtitle`, `publisher`, `series_name`, `metadata_source` | string \| null | |
+| `authors`, `categories` | string[] | Trimmed, de-duplicated, order kept. |
+| `barcode` | string \| null | EAN-13 (ISBN-10/UPC normalised on import); unique on the wishlist. |
+| `isbn10` | string \| null | |
+| `published_date` | string \| null | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. |
+| `language` | string \| null | ISO 639-1, lower case. |
+| `page_count` | int \| null | 0-100000. |
+| `summary`, `notes` | string \| null | `notes`: why it is wanted (private, like everything on the wishlist). |
+| `series_index` | number \| null | |
+| `binding` | enum \| null | `hardcover paperback ebook audiobook other` |
+| `cover_image` | string \| null | Reference `images/<sha256>`, exactly like a book's cover. |
+| `priority` | enum | `high medium low` (absent reads as `medium`). |
+| `target_price`, `list_price` | number \| null | The most the owner would pay; the publisher / shop list price. |
+| `target_currency`, `list_currency` | string \| null | ISO 4217, upper case. |
+| `live_price`, `live_currency`, `live_availability`, `live_source`, `live_url`, `live_checked_at` | | The latest live quote (a wish keeps no price history). |
+| `created_at`, `updated_at` | datetime | ISO 8601 with offset. Preserved on import. |
+
+```json
+{"title":"Children of Dune","subtitle":null,"authors":["Frank Herbert"],"barcode":"9780441172719",
+ "isbn10":"0441172717","publisher":"Ace","published_date":null,"language":null,"page_count":444,"summary":null,
+ "series_name":"Dune","series_index":3.0,"categories":["Fiction"],"binding":"hardcover","metadata_source":null,
+ "priority":"high","notes":"the first edition","target_price":30.0,"target_currency":"EUR","list_price":45.5,
+ "list_currency":"EUR","id":"0c7f...","cover_image":"images/5be1...","live_price":28.5,"live_currency":"EUR",
+ "live_availability":"in_stock","live_source":"abebooks","live_url":"https://example.org/children",
+ "live_checked_at":"2026-12-04T10:00:00Z","created_at":"2026-11-01T08:00:00Z","updated_at":"2026-12-04T10:00:00Z"}
+```
+
 ## Settings documents (whole-collection export)
 
 - `provider_settings.json`: `[{key, enabled, is_default, priority, config}]`. `config` contains only fields the
@@ -147,7 +188,8 @@ entry names (absolute, `..`, `.`, empty segments, backslashes, drive letters, NU
 `BOOKLIB_MAX_UPLOAD_MB`; total expanded size within 8x that; at most 200 000 entries; no entry above 1 MiB that
 is compressed more than 200:1 (zip bomb); `manifest.json` valid and `version` supported; `books.jsonl` hash equals the
 manifest. Failures are HTTP 422 with code `invalid_archive`, `unsupported_format_version` or
-`archive_integrity_error` (upload above the limit: 413 `payload_too_large`). Nothing is written. With
+`archive_integrity_error` (upload above the limit: 413 `payload_too_large`). `wishlist.jsonl`, when present, is
+checked against the manifest the same way. Nothing is written. With
 `include_settings`, `provider_settings.json`, `settings.json` and `dashboards.json` are parsed in this same step, before the
 first book: one that is not valid JSON or is too large fails the whole import with 422 `invalid_archive`. A valid
 document of the wrong shape (or a row the settings screen would refuse) is ignored, not an error. A `dashboards.json` row is
@@ -173,6 +215,16 @@ and files are preserved unless another row already uses them.
   `updated_at` wins; the live block is taken as a unit by `live_checked_at`; missing price points and files are
   added; `updated_at` becomes the newer of both. A barcode already owned by another book is not moved (conflict).
 
+**Wishlist.** `wishlist.jsonl` is restored after all books of the same archive, with the books' rules: matching by
+preserved `id` (unless it belongs to a wish with a different barcode: new id, conflict), else `barcode`, else
+normalised `title` + first author, among the wishes; strategies `skip` (differences listed in `conflicts`) and
+`update` (the merge rules above; `priority` has no empty value; the cover and the live block like a book's).
+A wish whose barcode is **owned** (in the library before the import, or one of the archive's books) is not restored:
+it counts as skipped and adds a warning, not an error. Bad lines are `errors`. Wish messages in `errors` and
+`warnings` start with `wishlist.jsonl: ` and their `line` is the line of `wishlist.jsonl`. Dry runs take the same
+decisions and report them (counts, warnings), but wishes are not listed in `items_preview`. CSV imports and
+archives without `wishlist.jsonl` leave the wishlist alone.
+
 **Idempotent.** Importing the same file twice changes nothing the second time (`imported: 0, updated: 0`).
 Each book (row, price points, files) is written in one savepoint; the transaction is committed per batch
 of 50 books (large files count extra). A crash loses at most the open batch and a re-run completes the job.
@@ -185,10 +237,13 @@ of 50 books (large files count extra). A crash loses at most the open batch and 
  "conflicts": [{"title": "...", "reason": "...", "existing_id": "uuid|null"}],
  "errors":    [{"line": 12, "message": "rating: Input should be less than or equal to 5"}],
  "warnings":  [{"line": 3, "message": "cover image images/ab.. not imported: it is missing from the archive"}],
- "dry_run": false, "items_preview": null, "settings_imported": null}
+ "dry_run": false, "items_preview": null, "settings_imported": null,
+ "wishlist": {"imported": 0, "updated": 0, "skipped": 0}}
 ```
 `items_preview` (dry runs): `[{line, title, authors, barcode, action: "import"|"update"|"skip"}]`.
 `settings_imported`: `{provider_settings, settings, dashboards}` counts when `include_settings` was set.
+`wishlist`: `{imported, updated, skipped}` when the archive carries `wishlist.jsonl`, else null (CSV, selections,
+older archives). The book counts above never include wishes.
 
 ## CSV import (other sources)
 

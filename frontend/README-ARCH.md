@@ -167,6 +167,33 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   own embedded Postgres each) and two Next servers; A is seeded and B is empty, so export from A and import into B is proven for real.
   The two UIs use different hostnames (`localhost` vs `127.0.0.1`) because cookies are per host, not per port.
 
+## Wishlist
+
+- **`/wishlist`** (`features/wishlist`, owner only: `RequireAuth`, the nav entry has `ownerOnly` and `navItemsFor(authenticated)`
+  hides it from visitors in the top bar, bottom nav and palette). Books the owner wants but does not own yet; the backend keeps
+  them in their own table, so nothing in the collection, its filters or analytics sees them (`docs/ARCHITECTURE.md` §3).
+- **Data**: `wishlistApi` (`lib/api/resources.ts`), `lib/api/wishlist-hooks.ts` (`useWishlist` loads the whole list once;
+  removal is optimistic; "bought" also runs `invalidateBooks`), zod in `schemas/wishlist.ts` (drift-tested). Sorting,
+  filtering, the price verdict against the owner's "I'd pay up to", the ledger totals (per currency, never converted) and the
+  form-to-API rules are pure functions in `features/wishlist/model.ts`.
+- **URL**: `?priority=high|medium|low`, `?sort=added|title|price` (priority is the default), `?add=isbn|search|manual` opens
+  the add dialog on that tab (the palette's "Add to wishlist" and the phone's "+" on this page link there). The text filter
+  is local state.
+- **Adding**: ISBN (typed with the add wizard's `IsbnInput`, or the camera via `CameraBarcode`, both exported by
+  `@/features/add`) looked up like the wizard; title search through `/lookup/text`; or by hand. A candidate becomes the
+  request through `lib/wish-input.ts` (`wishFromCandidate`, shared with the wizard's "Add to wishlist instead" on the barcode
+  result step). Before saving, `GET /wishlist/matches` warns: the same barcode owned or wished blocks (the server would answer
+  409), the same title and first author only warns (another edition).
+- **Rows**: a priority ribbon on the cover (oxblood high, brass medium), best price (today's quote, else the list price), the
+  verdict ("At your price", "€3.99 over your €9.00", sold out), "Bought it" (asks only price, date and shop; details, cover and
+  today's quote travel with the book), and a menu (check today's price, open the offer, edit, remove with undo). An item the
+  collection has meanwhile (`owned_book_id`) says so and offers to remove it.
+- **Backup**: a whole-library `.codex` carries the wishlist; the import preview says what happens to it (`wishlistNote` in
+  `data/import/import-result.ts`), and an archive whose only news is wishes can still be confirmed (`changeCount`). The
+  demo's in-browser export does not carry wishes yet.
+- **Mock**: `fixtures/wishlist.ts` (six wishes covering every state, routes with the backend's rules, `fixtures/wishlist.test.ts`);
+  the demo hands out deterministic wish ids (`src/demo/mock-host.ts`) so its replay log stays valid.
+
 ## Fixtures, mock server, tests
 
 - `fixtures/books.ts`: 12 books (3 without cover to exercise the fallback) with generated SVG covers. `fixtures/mock-api.ts`:

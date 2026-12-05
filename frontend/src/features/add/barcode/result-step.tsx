@@ -13,6 +13,7 @@ import { formatIsbn13 } from "@/lib/isbn"
 import { CandidatePreview } from "./candidate-preview"
 import { ComparePanel } from "./compare-panel"
 import type { CandidateSession } from "./use-candidate-session"
+import { WishInstead } from "./wish-instead"
 
 interface ResultStepProps {
   code: string
@@ -164,6 +165,7 @@ export function ResultStep({ code, session, allowDuplicate, onAllowDuplicate, on
           <Button variant="outline" className="min-h-11" onClick={onManual}>
             <PenLine aria-hidden="true" /> None of this, enter by hand
           </Button>
+          {!session.duplicateId && <WishInstead code={code} resolved={session.resolved} coverUrl={session.coverUrl} provider={session.defaultProvider} onDone={onScanAgain} />}
         </div>
         {blocked && <p className="text-xs text-muted-foreground">Tick &ldquo;Add another copy anyway&rdquo; to continue.</p>}
       </div>

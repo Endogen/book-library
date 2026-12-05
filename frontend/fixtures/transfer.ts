@@ -491,7 +491,7 @@ export function createTransferRoutes(ctx: TransferContext) {
 
   /** Runs one import: decisions first (all of them, also for a dry run), then the writes. */
   function runImport(items: Parsed[], dryRun: boolean, strategy: Strategy): ImportResult {
-    const result: ImportResult = { imported: 0, skipped: 0, updated: 0, conflicts: [], errors: [], warnings: [], dry_run: dryRun, items_preview: dryRun ? [] : null, settings_imported: null }
+    const result: ImportResult = { imported: 0, skipped: 0, updated: 0, conflicts: [], errors: [], warnings: [], dry_run: dryRun, items_preview: dryRun ? [] : null, settings_imported: null, wishlist: null }
     const current = ctx.books()
     const byId = new Map(current.map((b) => [b.id, b]))
     const byBarcode = new Map(current.filter((b) => b.barcode).map((b) => [b.barcode as string, b]))

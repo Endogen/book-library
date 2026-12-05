@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from booklib.models import Book
+from booklib.models import Book, WishlistItem
 
 
 def normalise_text(value: str) -> str:
@@ -29,16 +29,19 @@ def title_key(title: str, authors: list[str]) -> str:
 
 @dataclass
 class LibraryIndex:
-    """Lookup tables over every book already in the library (kept current during a run)."""
+    """Lookup tables over every book already in the library (kept current during a run), or
+    over every wish (``load(session, WishlistItem)``): the same identity rules apply to both."""
 
     barcodes: dict[str, uuid.UUID] = field(default_factory=dict)
     keys: dict[str, uuid.UUID] = field(default_factory=dict)
     known: dict[uuid.UUID, tuple[str | None, str]] = field(default_factory=dict)
 
     @classmethod
-    async def load(cls, session: AsyncSession) -> "LibraryIndex":
+    async def load(
+        cls, session: AsyncSession, model: type[Book] | type[WishlistItem] = Book
+    ) -> "LibraryIndex":
         index = cls()
-        rows = await session.execute(select(Book.id, Book.barcode, Book.title, Book.authors))
+        rows = await session.execute(select(model.id, model.barcode, model.title, model.authors))
         for book_id, barcode, title, authors in rows:
             index.add(book_id, barcode, title, authors)
         return index

@@ -34,6 +34,10 @@ TAGS: list[dict[str, str]] = [
     },
     {"name": "dashboards", "description": "Saved analytics dashboards and their widgets."},
     {"name": "transfer", "description": "Export and import (`.codex` archives, CSV)."},
+    {
+        "name": "wishlist",
+        "description": "Books the owner wants but does not own yet (owner only).",
+    },
 ]
 
 # "METHOD path (without /api/v1)": (summary, description; "" keeps the route's own docstring)
@@ -158,6 +162,21 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     "POST /import": ("Import a .codex archive", ""),
     "POST /import/csv": ("Import books from CSV", ""),
     "GET /import/csv/template": ("Download the CSV import template", ""),
+    "GET /wishlist": ("List the wishlist", ""),
+    "POST /wishlist": ("Add a book to the wishlist", ""),
+    "GET /wishlist/matches": ("Find owned or wished copies of a book", ""),
+    "GET /wishlist/{item_id}": ("Get one wishlist item", "One wished book, `404` when unknown."),
+    "PATCH /wishlist/{item_id}": (
+        "Update a wishlist item",
+        "Change any subset of fields (priority, target price, notes, metadata); `null` clears "
+        "a field, `title` and `priority` cannot be cleared.",
+    ),
+    "DELETE /wishlist/{item_id}": (
+        "Remove a book from the wishlist",
+        "Deletes the item only; its cover image stays until the orphan-image cleanup.",
+    ),
+    "POST /wishlist/{item_id}/acquire": ("Mark a wished book as bought", ""),
+    "POST /wishlist/{item_id}/live/refresh": ("Refresh the live price of a wished book", ""),
 }
 
 LOOKUP_EXAMPLE = {

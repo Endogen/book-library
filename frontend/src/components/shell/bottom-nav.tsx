@@ -7,7 +7,7 @@ import { useState } from "react"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useAuth } from "@/lib/api/hooks"
 import { cn } from "@/lib/utils"
-import { ADD_OPTIONS, NAV_ITEMS, isActive } from "./nav"
+import { ADD_OPTIONS, isActive, navItemsFor } from "./nav"
 
 const ADD_ICONS = { barcode: Barcode, camera: Camera, pen: PenLine } as const
 
@@ -56,17 +56,20 @@ export function AddSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
 export function BottomNav() {
   const pathname = usePathname()
   const { authenticated } = useAuth()
+  const router = useRouter()
   const [adding, setAdding] = useState(false)
   // The add and edit pages have their own sticky actions; the "+" would sit on top of them.
   const showFab = authenticated && !/^\/add(\/|$)|\/edit$/.test(pathname)
+  // On the wishlist the "+" adds a wanted book (its dialog lives in `?add=`), not a book of the collection.
+  const onWishlist = pathname === "/wishlist"
   return (
     <>
       {showFab && (
         <div className="pointer-events-none fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-40 md:hidden">
           <button
             type="button"
-            aria-label="Add a book"
-            onClick={() => setAdding(true)}
+            aria-label={onWishlist ? "Add a wanted book" : "Add a book"}
+            onClick={() => (onWishlist ? router.replace("/wishlist?add=isbn", { scroll: false }) : setAdding(true))}
             className="paper-drop-lifted pointer-events-auto block outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <span className="chamfer chamfer-tl flex size-14 items-center justify-center bg-[linear-gradient(180deg,#d9b966,#a98433)] text-[#1b1612] [--chamfer:14px] active:translate-y-px">
@@ -81,7 +84,7 @@ export function BottomNav() {
         className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-1px_0_rgb(var(--shadow-rgb)/0.04),0_-8px_16px_-12px_rgb(var(--shadow-rgb)/0.3)] backdrop-blur-md md:hidden"
       >
         <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
-          {NAV_ITEMS.map((item) => {
+          {navItemsFor(authenticated).map((item) => {
             const active = isActive(item, pathname)
             return (
               <li key={item.href}>

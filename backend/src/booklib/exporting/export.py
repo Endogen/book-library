@@ -19,9 +19,9 @@ from booklib import __version__
 from booklib.errors import AppError, NotFoundError
 from booklib.exporting import format as fmt
 from booklib.exporting import settings_io
-from booklib.exporting.records import RECORD_COLUMNS
+from booklib.exporting.records import RECORD_COLUMNS, WISH_COLUMNS
 from booklib.exporting.writer import ArchiveWriter
-from booklib.models import Book, BookFile, Image, PriceHistory
+from booklib.models import Book, BookFile, Image, PriceHistory, WishlistItem
 from booklib.providers.registry import ProviderRegistry
 from booklib.services import files as file_service
 
@@ -71,6 +71,7 @@ class BookPlan:
     """What the books pass found out that the binary passes must still write."""
 
     count: int = 0
+    wishes: int = 0
     images: dict[str, str] = field(default_factory=dict)  # sha256 -> mime
     files: list[FileJob] = field(default_factory=list)
 
@@ -235,6 +236,24 @@ async def _write_books(
     return plan
 
 
+async def _write_wishlist(
+    session: AsyncSession, writer: ArchiveWriter, plan: BookPlan, options: ExportOptions
+) -> None:
+    """Every wish (whole-collection exports only); covers join the books' images."""
+    statement = (
+        select(WishlistItem, Image.sha256, Image.mime)
+        .outerjoin(Image, WishlistItem.cover_image_id == Image.id)
+        .order_by(WishlistItem.created_at, WishlistItem.id)
+    )
+    with writer.stream(fmt.WISHLIST, compress=True) as out:
+        for item, sha256, mime in await session.execute(statement):
+            values: dict[str, Any] = {name: getattr(item, name) for name in WISH_COLUMNS}
+            values["cover_image"] = _image_ref(ImageSide(sha256, mime), plan, options)
+            record = fmt.WishRecord.model_validate(values)
+            out.write(record.model_dump_json().encode() + b"\n")
+            plan.wishes += 1
+
+
 # --- binary parts and metadata -------------------------------------------------------------------
 
 
@@ -282,7 +301,12 @@ def _manifest(writer: ArchiveWriter, plan: BookPlan, options: ExportOptions) -> 
         exported_at=datetime.now(UTC).replace(microsecond=0),
         generator=GENERATOR,
         scope=options.scope,
-        counts=fmt.Counts(books=plan.count, images=len(plan.images), files=len(plan.files)),
+        counts=fmt.Counts(
+            books=plan.count,
+            images=len(plan.images),
+            files=len(plan.files),
+            wishlist=plan.wishes,
+        ),
         include_files=options.include_files,
         include_images=options.include_images,
         entries=writer.entries,
@@ -303,6 +327,8 @@ async def _write_all(
     if options.ids is not None:
         await _ensure_selection_exists(session, options.ids)
     plan = await _write_books(session, writer, options)
+    if options.ids is None:
+        await _write_wishlist(session, writer, plan, options)
     for job in plan.files:
         await _write_file(session, writer, job)
     await _write_images(session, writer, plan.images)

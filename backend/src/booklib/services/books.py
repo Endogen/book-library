@@ -60,7 +60,7 @@ async def find_by_barcode(
     return await session.scalar(statement)
 
 
-async def _ensure_images_exist(session: AsyncSession, values: dict[str, Any]) -> None:
+async def ensure_images_exist(session: AsyncSession, values: dict[str, Any]) -> None:
     for field in _IMAGE_FIELDS:
         image_id = values.get(field)
         if image_id is not None and await session.get(Image, image_id) is None:
@@ -95,7 +95,7 @@ async def _flush(session: AsyncSession, book: Book) -> None:
 
 async def create_book(session: AsyncSession, data: BookCreate) -> Book:
     values = dump_for_orm(data, exclude_unset=False)
-    await _ensure_images_exist(session, values)
+    await ensure_images_exist(session, values)
     book = Book(**values)
     await covers.derive_spine_color_on_create(session, book)
     session.add(book)
@@ -107,7 +107,7 @@ async def create_book(session: AsyncSession, data: BookCreate) -> Book:
 async def update_book(session: AsyncSession, book_id: uuid.UUID, patch: BookUpdate) -> Book:
     book = await get_book(session, book_id)
     values = dump_for_orm(patch, exclude_unset=True)
-    await _ensure_images_exist(session, values)
+    await ensure_images_exist(session, values)
     previous_cover = book.cover_image_id
     for field, value in values.items():
         setattr(book, field, value)

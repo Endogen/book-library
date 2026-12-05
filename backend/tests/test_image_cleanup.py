@@ -13,7 +13,14 @@ from booklib.cleanup_images import main
 from booklib.services import image_cleanup
 from tests.conftest import make_settings
 from tests.helpers import create_book, jpeg_bytes, png_bytes
-from tests.transfer_support import API, export_all, import_ok, snapshot_library, wipe_library
+from tests.transfer_support import (
+    API,
+    export_all,
+    import_ok,
+    snapshot_library,
+    snapshot_wishlist,
+    wipe_library,
+)
 
 IMAGES = f"{API}/images"
 LONG_AGO = timedelta(days=2)
@@ -143,24 +150,37 @@ async def test_every_foreign_key_to_images_is_known_to_the_sweep(engine: AsyncEn
         )
         in_db = {(table, column) for table, column in rows}
     known = {(c.table.name, c.name) for c in image_cleanup.referencing_columns()}
-    assert in_db == known == {("books", "cover_image_id"), ("books", "spine_image_id")}
+    assert (
+        in_db
+        == known
+        == {
+            ("books", "cover_image_id"),
+            ("books", "spine_image_id"),
+            ("wishlist_items", "cover_image_id"),
+        }
+    )
 
 
 async def test_cleanup_keeps_exported_and_imported_covers(
     auth: httpx.AsyncClient, engine: AsyncEngine, session: AsyncSession
 ) -> None:
     await create_book(auth, title="Covered", cover_image_id=await upload(auth, png_bytes()))
+    wish_cover = await upload(auth, png_bytes((9, 9, 9)))
+    wished = await auth.post(
+        f"{API}/wishlist", json={"title": "Wanted", "cover_image_id": wish_cover}
+    )
+    assert wished.status_code == 201, wished.text
     await upload(auth, jpeg_bytes())  # an orphan that must not travel or survive
     await age_all(engine)
-    await sweep(session)
-    before = await snapshot_library(auth)
+    assert (await sweep(session)).images == 1  # the wish's cover is referenced too
+    before = (await snapshot_library(auth), await snapshot_wishlist(auth))
     content = await export_all(auth)
 
     await wipe_library(engine)
     await import_ok(auth, content)
-    assert await snapshot_library(auth) == before
+    assert (await snapshot_library(auth), await snapshot_wishlist(auth)) == before
     await age_all(engine)
-    assert (await sweep(session)).images == 0  # the imported cover is referenced
+    assert (await sweep(session)).images == 0  # the imported covers are referenced
 
 
 async def test_cli_reports_and_deletes(

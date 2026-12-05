@@ -41,12 +41,17 @@ const RESPONSES: [string, z.core.$ZodType, z.core.$ZodType][] = [
   ["goals", hand.goalsSchema, gen.zGoalsResponse],
   ["layout", hand.layoutSchema, gen.zLayout],
   ["dashboard", hand.dashboardSchema, gen.zDashboardOut],
+  ["wishItem", hand.wishItemSchema, gen.zWishOut],
+  ["wishPage", hand.wishPageSchema, gen.zWishPage],
+  ["wishMatches", hand.wishMatchesSchema, gen.zWishMatches],
+  ["wishLiveRefresh", hand.wishLiveRefreshSchema, gen.zWishLiveRefresh],
 ]
 
 const REQUESTS: [string, z.core.$ZodType, z.core.$ZodType][] = [
   ["bookInput", hand.bookInputSchema, gen.zBookCreate],
   ["providerUpdate", hand.providerUpdateSchema, gen.zProviderUpdate],
   ["goalsInput", hand.goalsInputSchema, gen.zGoalsInput],
+  ["wishInput", hand.wishInputSchema, gen.zWishCreate],
 ]
 
 /**

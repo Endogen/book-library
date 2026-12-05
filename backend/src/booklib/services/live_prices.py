@@ -72,6 +72,25 @@ async def price_states(session: AsyncSession, registry: ProviderRegistry) -> lis
     return usable(await load_states(session, registry), Capability.price)
 
 
+async def require_price_states(
+    session: AsyncSession, registry: ProviderRegistry
+) -> list[ProviderState]:
+    states = await price_states(session, registry)
+    if not states:
+        raise ValidationFailed(
+            "No price provider is enabled and configured (Google Books, ISBNdb or Amazon)",
+            code="no_price_provider",
+        )
+    return states
+
+
+def no_barcode() -> ValidationFailed:
+    return ValidationFailed(
+        "This book has no barcode, so providers cannot be asked for its price: add one first",
+        code="no_barcode",
+    )
+
+
 def _is_usable(quote: PriceQuote) -> bool:
     return quote.price is not None or quote.availability != Availability.unknown
 
@@ -114,7 +133,7 @@ async def record_quotes(
         )
 
 
-def _answer(quote: PriceQuote) -> ProviderAnswer:
+def provider_answer(quote: PriceQuote) -> ProviderAnswer:
     return ProviderAnswer(
         provider=quote.source,
         price=float(quote.price) if quote.price is not None else None,
@@ -129,22 +148,14 @@ async def refresh_book(
 ) -> LiveRefresh:
     book = await books.get_book(session, book_id)
     if not book.barcode:
-        raise ValidationFailed(
-            "This book has no barcode, so providers cannot be asked for its price: add one first",
-            code="no_barcode",
-        )
-    states = await price_states(session, registry)
-    if not states:
-        raise ValidationFailed(
-            "No price provider is enabled and configured (Google Books, ISBNdb or Amazon)",
-            code="no_price_provider",
-        )
+        raise no_barcode()
+    states = await require_price_states(session, registry)
     collected = await collect_quotes(states, book.barcode, timeout_s)
     await record_quotes(session, book_id, collected.quotes)
     await session.refresh(book)
     return LiveRefresh(
         live=LiveBlock.model_validate(book),
-        answered=[_answer(q) for q in collected.quotes],
+        answered=[provider_answer(q) for q in collected.quotes],
         no_data=collected.no_data,
         failed=collected.failed,
     )

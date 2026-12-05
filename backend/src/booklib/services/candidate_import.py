@@ -39,18 +39,23 @@ def candidate_values(candidate: BookCandidate) -> dict[str, Any]:
     return {key: value for key, value in values.items() if value not in (None, "", [])}
 
 
-def _book_data(candidate: BookCandidate, extra: BookUpdate | None) -> BookCreate:
-    overrides = extra.model_dump(exclude_unset=True, mode="json") if extra else {}
+def book_data(values: dict[str, Any], what: str) -> BookCreate:
+    """Validate merged field values as a new book; ``what`` names the source in the 422."""
     try:
-        return BookCreate.model_validate({**candidate_values(candidate), **overrides})
+        return BookCreate.model_validate(values)
     except ValidationError as error:
         problems = [
             {"loc": [str(p) for p in e["loc"]], "message": e["msg"], "type": e["type"]}
             for e in error.errors()
         ]
         raise ValidationFailed(
-            "The candidate is not a valid book", details={"errors": problems}
+            f"{what} is not a valid book", details={"errors": problems}
         ) from error
+
+
+def _book_data(candidate: BookCandidate, extra: BookUpdate | None) -> BookCreate:
+    overrides = extra.model_dump(exclude_unset=True, mode="json") if extra else {}
+    return book_data({**candidate_values(candidate), **overrides}, "The candidate")
 
 
 async def _reject_duplicate(session: AsyncSession, barcode: str | None) -> None:
@@ -63,7 +68,7 @@ async def _reject_duplicate(session: AsyncSession, barcode: str | None) -> None:
         )
 
 
-async def _download_cover(
+async def download_cover(
     session: AsyncSession, fetcher: RemoteFetcher, url: str, max_bytes: int
 ) -> uuid.UUID | None:
     """A cover is optional: failing to get one must not lose the book."""
@@ -85,5 +90,5 @@ async def import_candidate(
     await _reject_duplicate(session, data.barcode)
     cover_url = candidate.cover_url
     if cover_url and "cover_image_id" not in data.model_fields_set:
-        data.cover_image_id = await _download_cover(session, fetcher, cover_url, max_cover_bytes)
+        data.cover_image_id = await download_cover(session, fetcher, cover_url, max_cover_bytes)
     return await books.create_book(session, data)

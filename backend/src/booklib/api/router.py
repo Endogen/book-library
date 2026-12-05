@@ -21,6 +21,7 @@ from booklib.api import (
     settings,
     tokens,
     transfer,
+    wishlist,
 )
 
 api_router = APIRouter()
@@ -37,3 +38,4 @@ api_router.include_router(facets.router)
 api_router.include_router(providers.router)
 api_router.include_router(lookup.router)
 api_router.include_router(transfer.router)
+api_router.include_router(wishlist.router)

@@ -67,6 +67,8 @@ export const importResultSchema = z.object({
     .nullable()
     .default(null),
   settings_imported: z.record(z.string(), z.number()).nullable().default(null),
+  /** Wishes a whole-library `.codex` archive carried (null for CSV, selections and older archives). */
+  wishlist: z.object({ imported: z.number().int().default(0), updated: z.number().int().default(0), skipped: z.number().int().default(0) }).nullable().default(null),
 })
 export type ImportResult = z.infer<typeof importResultSchema>
 export type ImportStrategy = "skip" | "update"

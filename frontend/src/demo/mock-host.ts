@@ -41,7 +41,10 @@ class PoolExhausted extends Error {}
 /** Hands out the pre-rendered ids in order. */
 function idPool() {
   const pools = { book: newBookIds(), dashboard: newDashboardIds() }
-  return (kind: "book" | "dashboard"): string => {
+  let wishes = 0
+  return (kind: "book" | "dashboard" | "wish"): string => {
+    // Wishes have no page of their own, so they need no pre-rendered id: a counter keeps replays deterministic.
+    if (kind === "wish") return `wish-${++wishes}`
     const id = pools[kind].shift()
     if (!id) throw new PoolExhausted(kind)
     return id

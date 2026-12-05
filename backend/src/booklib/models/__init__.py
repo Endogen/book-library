@@ -4,6 +4,7 @@ from booklib.models.book_file import BookFile
 from booklib.models.image import Image
 from booklib.models.price_history import PriceHistory
 from booklib.models.settings import ApiToken, AppSetting, ProviderSetting
+from booklib.models.wishlist import WishlistItem
 
 __all__ = [
     "ApiToken",
@@ -14,4 +15,5 @@ __all__ = [
     "Image",
     "PriceHistory",
     "ProviderSetting",
+    "WishlistItem",
 ]

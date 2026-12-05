@@ -10,6 +10,8 @@ import { createAnalyticsRoutes } from "./analytics/routes.ts"
 import { createTransferRoutes } from "./transfer.ts"
 import { createBulkRoutes } from "./bulk-routes.ts"
 import { FIXTURE_BOOKS, toApiBook, type FixtureBook } from "./books.ts"
+import { createWishlistRoutes, FIXTURE_WISHES } from "./wishlist.ts"
+import type { WishItem } from "../src/lib/api/schemas"
 
 export interface Session {
   authed: boolean
@@ -40,9 +42,11 @@ export interface MockApiOptions {
   /** Bytes of a sample document (`sample.pdf`, ...). Node callers read `fixtures/files`; the browser demo fetches them. */
   readSample?: (name: string) => Uint8Array
   /** Ids for what a visitor creates. The static demo can only route to ids it pre-rendered, so it hands out a fixed pool. */
-  newId?: (kind: "book" | "dashboard") => string
+  newId?: (kind: "book" | "dashboard" | "wish") => string
   /** Starting currency and locale of the site settings (default EUR / en). */
   settings?: { currency?: string; locale?: string }
+  /** The owner's wishlist (default: the fixture wishes). */
+  wishes?: WishItem[]
 }
 
 const PREFIX = "/api/v1"
@@ -180,7 +184,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     ((name: string): Uint8Array => {
       throw new Error(`No sample files configured (asked for ${name})`)
     })
-  const newId = options.newId ?? ((kind) => (kind === "book" ? `b${Date.now()}` : crypto.randomUUID()))
+  const newId = options.newId ?? ((kind) => (kind === "dashboard" ? crypto.randomUUID() : `${kind === "wish" ? "w" : "b"}${Date.now()}`))
   let settings = initialSettings(options.settings)
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null }]
 
@@ -358,8 +362,11 @@ export function createMockApi(options: MockApiOptions = {}) {
 
   const bulk = createBulkRoutes({ json, fail, needAuth, matching: matchBooks, books: () => books, setBooks: (next) => (books = next) })
 
+  const wishlist = createWishlistRoutes({ json, fail, needAuth, books: () => books, createBook: (req) => createBook(req), newId: () => newId("wish") }, options.wishes ?? FIXTURE_WISHES)
+
   const routes: Route[] = [
     ...(lookup.routes as Route[]),
+    ...(wishlist.routes as Route[]),
     ...(bulk.routes as Route[]), // before `/books/:id`, which would swallow `/books/ids`
     ["GET", /^\/health$/, () => json({ status: "ok", db: "ok" })],
     ["GET", /^\/auth\/me$/, (r) => json({ authenticated: r.session.authed, setup_required: setupRequired })],
@@ -410,6 +417,7 @@ export function createMockApi(options: MockApiOptions = {}) {
     reset() {
       books = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
       analytics.reset()
+      wishlist.reset()
     },
     get books() {
       return books

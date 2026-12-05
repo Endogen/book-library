@@ -32,6 +32,11 @@ describe("import flow", () => {
     expect(canConfirm(s)).toBe(false)
   })
 
+  it("a backup whose books are all here but whose wishes are new can be confirmed", () => {
+    const s = run(initialFlow, { type: "pick", file: file() }, { type: "preview-ok", result: preview({ imported: 0, skipped: 5, wishlist: { imported: 2 } }) })
+    expect(canConfirm(s)).toBe(true)
+  })
+
   it("changing an option after the preview throws the preview away: it described a different import", () => {
     const previewed = run(initialFlow, { type: "pick", file: file() }, { type: "preview-ok", result: preview() })
     const changed = reduceFlow(previewed, { type: "option", patch: { strategy: "update" } })

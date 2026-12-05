@@ -2,8 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { checkBarcode } from "@/lib/isbn"
 import { DoneStep } from "../done-step"
+import { acceptBarcode as acceptCode, rejectionMessage } from "../scan/camera-barcode"
 import { decodeImageFile } from "../scan/image-decode"
 import { useScannerServices } from "../scan/scanner-services"
 import { useScanner } from "../scan/use-scanner"
@@ -25,7 +25,6 @@ const TITLES: Record<BarcodeRoute["step"], string> = {
   done: "Added to your library",
 }
 
-const acceptCode = (raw: string): string | null => checkBarcode(raw).code
 const prefersCamera = (): boolean => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches
 
 /** Session for one code: remounted per code so choices never leak between books. */
@@ -120,7 +119,7 @@ export function BarcodeFlow() {
   )
 
   const onRejected = useCallback((raw: string) => {
-    const message = /^\d{8}$/.test(raw) ? `${raw} is a short product code, not a book ISBN.` : `${raw} did not pass the ISBN check digit. Try again.`
+    const message = rejectionMessage(raw)
     setHint(message)
     setAnnouncement(message)
   }, [])

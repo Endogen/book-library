@@ -31,6 +31,11 @@ export const qk = {
     all: ["dashboards"] as const,
     detail: (id: string) => ["dashboards", id] as const,
   },
+  wishlist: {
+    all: ["wishlist"] as const,
+    list: ["wishlist", "list"] as const,
+    matches: (barcode: string, title: string, author: string) => ["wishlist", "matches", barcode, title, author] as const,
+  },
   lookup: {
     barcode: (code: string, provider: string) => ["lookup", "barcode", code, provider] as const,
     text: (title: string, author: string, provider: string) => ["lookup", "text", title, author, provider] as const,

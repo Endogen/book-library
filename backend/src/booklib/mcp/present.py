@@ -1,10 +1,11 @@
-"""Compact JSON views of books and candidates (what an agent needs, without UI-only fields)."""
+"""Compact JSON views of books, wishes and candidates (what an agent needs, no UI-only fields)."""
 
 from typing import Any
 
 from booklib.mcp.reply import compact, compact_json
 from booklib.schemas.book import BookOut, BookSummary
 from booklib.schemas.candidate import BookCandidate
+from booklib.schemas.wishlist import WishOut
 
 BRIEF_FIELDS = {
     "id",
@@ -39,6 +40,7 @@ HIDDEN_IN_FULL = {
     "files",
     "price_history",
 }
+WISH_HIDDEN_IN_BRIEF = {"cover_image_id", "summary", "live_url", "created_at", "updated_at"}
 
 
 def brief(book: BookSummary) -> dict[str, Any]:
@@ -49,14 +51,23 @@ def brief(book: BookSummary) -> dict[str, Any]:
     return _without_empty(view)
 
 
+def _cover(view: dict[str, Any], cover_image_id: Any) -> dict[str, Any]:
+    view["has_cover"] = cover_image_id is not None
+    if cover_image_id is not None:
+        view["cover_path"] = f"/api/v1/images/{cover_image_id}"
+    return _without_empty(view)
+
+
 def full(book: BookOut, include: set[str]) -> dict[str, Any]:
     """Every stored field; ``include`` adds ``files`` and/or ``price_history``."""
     hidden = HIDDEN_IN_FULL - include
-    view = book.model_dump(mode="json", exclude=hidden)
-    view["has_cover"] = book.cover_image_id is not None
-    if book.cover_image_id is not None:
-        view["cover_path"] = f"/api/v1/images/{book.cover_image_id}"
-    return _without_empty(view)
+    return _cover(book.model_dump(mode="json", exclude=hidden), book.cover_image_id)
+
+
+def wish(item: WishOut, *, row: bool = False) -> dict[str, Any]:
+    """A wishlist item; a list ``row`` leaves out the long text and timestamps."""
+    hidden = WISH_HIDDEN_IN_BRIEF if row else {"cover_image_id"}
+    return _cover(item.model_dump(mode="json", exclude=hidden), item.cover_image_id)
 
 
 def candidate(found: BookCandidate) -> dict[str, Any]:

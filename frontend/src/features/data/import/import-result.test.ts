@@ -51,6 +51,19 @@ describe("summariseImport", () => {
     expect(s.settingsNote).toBe("Would also restore settings (1).")
   })
 
+  it("says what happened to the wishlist an archive carried", () => {
+    expect(summariseImport(result({ imported: 1, wishlist: { imported: 3, updated: 1, skipped: 2 } })).wishlistNote).toBe("Wishlist: added 3, updated 1, skipped 2.")
+    expect(summariseImport(result({ dry_run: true, wishlist: { imported: 1, updated: 0, skipped: 0 } })).wishlistNote).toBe("Wishlist: would add 1.")
+    expect(summariseImport(result({ imported: 1, wishlist: { imported: 0, updated: 0, skipped: 0 } })).wishlistNote).toBeNull()
+    expect(summariseImport(result({ imported: 1 })).wishlistNote).toBeNull()
+  })
+
+  it("does not call a backup with only new wishes 'nothing new'", () => {
+    const s = summariseImport(result({ skipped: 4, wishlist: { imported: 2, updated: 0, skipped: 0 } }))
+    expect(s.headline).toBe("Every book is in the library already.")
+    expect(s.nothingToDo).toBe(false)
+  })
+
   it("has no settings note when none were restored", () => {
     expect(summariseImport(result({ imported: 1 })).settingsNote).toBeNull()
     expect(summariseImport(result({ imported: 1, settings_imported: { settings: 0 } })).settingsNote).toBeNull()

@@ -7,11 +7,12 @@ from typing import IO
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from booklib.errors import ValidationFailed
-from booklib.exporting import settings_io
+from booklib.exporting import importer, settings_io
 from booklib.exporting.export import ExportOptions, build_archive
 from booklib.exporting.importer import ImportOptions, NoAssets, import_records
 from booklib.exporting.reader import ArchiveLimits, ArchiveReader
 from booklib.exporting.sources.csv_source import CsvSource
+from booklib.exporting.wishlist_import import import_wishes
 from booklib.providers.registry import ProviderRegistry
 from booklib.schemas.transfer import ImportResult
 
@@ -38,7 +39,7 @@ async def export_archive(
 def _open_verified(source: IO[bytes], limits: ArchiveLimits) -> ArchiveReader:
     reader = ArchiveReader(source, limits)
     try:
-        reader.verify_books()
+        reader.verify_records()
     except BaseException:
         reader.close()
         raise
@@ -58,7 +59,12 @@ async def import_archive(
         # Parsed before the first book is written: an unreadable settings document is archive-level
         # damage (422) and must leave the library untouched.
         documents = settings_io.load_documents(reader) if options.include_settings else None
-        result = await import_records(session, reader.records(), reader, options)
+        run = await importer.begin(session, reader, options)
+        await importer.apply_records(run, reader.records())
+        wishes = reader.wishes()
+        if wishes is not None:  # after the books: a wish the archive's books own is not restored
+            await import_wishes(run, wishes)
+        result = await importer.finish(run)
         if documents is not None:
             result.settings_imported = await settings_io.import_documents(
                 session, documents, registry, options.strategy, dry_run=options.dry_run

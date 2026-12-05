@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -34,6 +34,22 @@ class Dimensions(BaseModel):
     height_mm: Millimetres | None = None
     width_mm: Millimetres | None = None
     thickness_mm: Millimetres | None = None
+
+
+class Identified(Protocol):
+    barcode: str | None
+    isbn10: str | None
+
+    @property
+    def model_fields_set(self) -> set[str]: ...
+
+
+def reconcile_identifiers(model: Identified) -> None:
+    """ISBN-10 and barcode describe the same book: derive whichever one is missing."""
+    if model.barcode and "isbn10" not in model.model_fields_set:
+        model.isbn10 = isbn13_to_isbn10(model.barcode)
+    elif model.isbn10 and not model.barcode and "barcode" not in model.model_fields_set:
+        model.barcode = isbn10_to_isbn13(model.isbn10)
 
 
 class BookCreate(BaseModel):
@@ -80,11 +96,7 @@ class BookCreate(BaseModel):
 
     @model_validator(mode="after")
     def _reconcile_identifiers(self) -> "BookCreate":
-        """ISBN-10 and barcode describe the same book: derive whichever one is missing."""
-        if self.barcode and "isbn10" not in self.model_fields_set:
-            self.isbn10 = isbn13_to_isbn10(self.barcode)
-        elif self.isbn10 and not self.barcode and "barcode" not in self.model_fields_set:
-            self.barcode = isbn10_to_isbn13(self.isbn10)
+        reconcile_identifiers(self)
         return self
 
 
