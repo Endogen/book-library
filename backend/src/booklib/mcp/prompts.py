@@ -73,6 +73,43 @@ Workflow:
    currency, are not appraisals, and cover only books with a barcode)."""
 
 
+REVIEW = """Draft the owner's review of {book}, in their own voice, from what they already recorded.
+A review is public (visitors see it next to the rating), so it is the owner's opinion, never
+yours.
+
+Workflow:
+1. Find the book: search_books(query=...) and, if several match, ask which one. Then get_book.
+2. Gather the owner's own material from the record: rating, the existing review, readings (dates,
+   outcome, the note on each read), quotes (and their notes), notes, tags.
+3. Too little to go on (no rating, no notes, no reading notes, no quotes)? Do not invent an
+   opinion: ask the owner two or three short questions (what stayed with them, what did not work,
+   who they would give it to) and draft from the answers.
+4. Draft 80-150 words, first person, plain and specific, grounded only in that material: no
+   claims the owner did not make, no plot spoilers beyond what their notes already say. Quote at
+   most one of their kept quotes. Keep private details out (prices, who borrowed it, where it
+   stands): notes are private, the review is public.
+5. Show the draft and ask before saving. If there is already a review, show both and ask whether
+   to replace it. Only after a yes: update_book(book_id=..., review="..."). Offer to adjust the
+   tone or length first."""
+
+SUMMARIES = """Fill in missing summaries for up to {count} books in the Codex library.
+
+Workflow:
+1. Find them: search_books(filter={{"op": "and", "children": [{{"field": "summary", "op":
+   "is_null"}}]}}, limit={count}).
+2. For each book, prefer the metadata providers: lookup_barcode(barcode=...) when it has a
+   barcode, else lookup_text(title=..., author=...). Use a candidate's summary only when the
+   candidate is clearly the same book (title and first author match). Lookups spend provider
+   quota: one per book, no retries in a loop.
+3. No provider summary? Write one yourself only if you are confident you know this exact book:
+   two or three neutral, spoiler-free sentences about what it is, not whether it is good. If you
+   are not sure, skip it and say so; never guess from the title alone.
+4. Show the batch as a list (title, source: provider name or "written by the assistant", the
+   summary) and ASK before saving anything. Then update_book(book_id=..., summary="...") for each
+   book the owner approved.
+5. Report how many were filled, from where, and which were skipped; offer the next batch."""
+
+
 def register(server: MCPServer) -> None:
     @server.prompt(
         name="catalogue_new_books",
@@ -106,3 +143,19 @@ def register(server: MCPServer) -> None:
     )
     def valuation_report(currency: str = "") -> str:
         return VALUATION.format(currency=f" (in {currency})" if currency else "")
+
+    @server.prompt(
+        name="draft_review",
+        title="Draft a review",
+        description="Draft the owner's review from their own rating, reads, notes and quotes",
+    )
+    def draft_review(book: str) -> str:
+        return REVIEW.format(book=book)
+
+    @server.prompt(
+        name="fill_missing_summaries",
+        title="Fill missing summaries",
+        description="Fill in missing summaries from the providers, saved with consent",
+    )
+    def fill_missing_summaries(count: int = 20) -> str:
+        return SUMMARIES.format(count=count)

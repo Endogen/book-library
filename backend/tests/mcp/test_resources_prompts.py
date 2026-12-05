@@ -11,7 +11,14 @@ from mcp.shared.exceptions import MCPError
 
 from tests.mcp.support import connect, text_block
 
-PROMPTS = {"catalogue_new_books", "reading_recommendations", "collection_audit", "valuation_report"}
+PROMPTS = {
+    "catalogue_new_books",
+    "reading_recommendations",
+    "collection_audit",
+    "valuation_report",
+    "draft_review",
+    "fill_missing_summaries",
+}
 
 
 async def read_json(client: Client, uri: str) -> Any:
@@ -75,7 +82,7 @@ async def test_resources_need_a_token_in_the_default_mode(app: FastAPI) -> None:
             await client.read_resource("codex://providers")
 
 
-async def test_the_four_prompts_are_listed_with_arguments(app: FastAPI, token: str) -> None:
+async def test_the_prompts_are_listed_with_arguments(app: FastAPI, token: str) -> None:
     async with connect(app, token) as client:
         prompts = {p.name: p for p in (await client.list_prompts()).prompts}
     assert set(prompts) == PROMPTS
@@ -84,6 +91,9 @@ async def test_the_four_prompts_are_listed_with_arguments(app: FastAPI, token: s
         "count",
         "mood",
     ]
+    assert [a.name for a in prompts["draft_review"].arguments or []] == ["book"]
+    assert [a.required for a in prompts["draft_review"].arguments or []] == [True]
+    assert [a.name for a in prompts["fill_missing_summaries"].arguments or []] == ["count"]
 
 
 @pytest.mark.parametrize(
@@ -93,6 +103,16 @@ async def test_the_four_prompts_are_listed_with_arguments(app: FastAPI, token: s
         ("reading_recommendations", {"count": "3", "mood": "cosy"}, ["3 books", "cosy"]),
         ("collection_audit", {}, ["get_data_quality_report", "confirm"]),
         ("valuation_report", {"currency": "EUR"}, ["EUR", "analytics_query", "live_value"]),
+        (
+            "draft_review",
+            {"book": "Dune"},
+            ["Dune", "get_book", "readings", "quotes", "update_book", "public", "ask"],
+        ),
+        (
+            "fill_missing_summaries",
+            {"count": "10"},
+            ["10 books", "is_null", "lookup_barcode", "update_book", "ASK"],
+        ),
     ],
 )
 async def test_prompts_render_workflows_that_name_the_real_tools(

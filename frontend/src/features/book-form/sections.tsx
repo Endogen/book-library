@@ -104,7 +104,7 @@ export function GeneralSection({ onLookupBarcode }: { onLookupBarcode?: (code: s
         <SelectField name="rarity" label="Rarity" options={RARITY_OPTIONS} empty="Not set" />
       </FieldGroup>
       <RatingField />
-      <TextAreaField name="review" label="Your review" rows={4} hint="Public, like your rating. Notes stay private." />
+      <TextAreaField name="review" label="Your review" rows={7} placeholder="What did you make of it?" hint="Public, like your rating. Notes stay private." />
       <TextAreaField name="summary" label="Summary" rows={5} />
     </div>
   )

@@ -203,6 +203,8 @@ title. Anything else returns the candidates (`ambiguous`), `not_found`, `invalid
 | `reading_recommendations` (`count`, `mood`) | recommend unread books from the collection with evidence |
 | `collection_audit` | walk through the data-quality report and fix problems with consent |
 | `valuation_report` (`currency`) | cost vs live value, drivers, caveats |
+| `draft_review` (`book`) | draft the owner's review from their own rating, reads, notes and quotes; asks when there is too little, keeps private details out, saves with `update_book` only after a yes |
+| `fill_missing_summaries` (`count`) | books with no summary, filled from the providers (or the assistant's knowledge when it is sure of the exact book), shown as a batch and saved only after a yes |
 
 ## 6. Example transcripts
 

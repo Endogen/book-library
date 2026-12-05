@@ -91,6 +91,26 @@ function ReviewText({ text }: { text: string }) {
   )
 }
 
+/**
+ * Where the review will stand, before there is one: the same rule and type as a written review, dashed and quiet, so
+ * the invitation sits in the layout's own place (a block of its own, never beside the stats).
+ */
+function EmptyReview({ onWrite }: { onWrite: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Write a review"
+      onClick={onWrite}
+      className="group mt-5 flex w-full max-w-xl items-baseline gap-3 border-l-2 border-dashed border-brass/50 py-1 pl-4 text-left outline-none transition-colors hover:border-brass focus-visible:ring-2 focus-visible:ring-ring/70 print:hidden"
+    >
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold tracking-wide text-brass-text uppercase">
+        <PenLine aria-hidden="true" className="size-3.5" /> Write a review
+      </span>
+      <span className="truncate font-display text-base text-muted-foreground italic transition-colors group-hover:text-foreground">What did you make of it?</span>
+    </button>
+  )
+}
+
 /** The owner's review in the hero, near the rating: public. The owner writes or edits it in place. */
 export function HeroReview({ book }: { book: Book }) {
   const { authenticated } = useAuth()
@@ -111,9 +131,7 @@ export function HeroReview({ book }: { book: Book }) {
           </figcaption>
         </figure>
       ) : (
-        <Button type="button" variant="link" size="xs" className="mt-2 px-0 print:hidden" onClick={() => setEditing(true)}>
-          <PenLine aria-hidden="true" /> Write a review
-        </Button>
+        <EmptyReview onWrite={() => setEditing(true)} />
       )}
       {authenticated && <ReviewDialog book={book} open={editing} onClose={() => setEditing(false)} />}
     </>
