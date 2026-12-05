@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { SHARED_PARAM } from "@/lib/shared-image"
 import { DoneStep } from "../done-step"
 import { CAPTURE_ROUTE, photoBack, photoHref, photoProgress, parsePhotoRoute, type PhotoRoute } from "../wizard"
 import { WizardShell } from "../wizard-shell"
@@ -11,6 +12,7 @@ import type { Match } from "./matches"
 import { PhotoReview, type Photo } from "./photo-review"
 import { ReadStep } from "./read-step"
 import { useOcr } from "./use-ocr"
+import { useSharedPhoto } from "./use-shared-photo"
 
 const TITLES: Record<PhotoRoute["step"], string> = {
   capture: "Photograph the cover",
@@ -45,15 +47,17 @@ interface StepBodyProps {
   match: Match | null
   ocr: ReturnType<typeof useOcr>
   go: (route: PhotoRoute, dir?: 1 | -1) => void
+  /** Why a picture shared from another app could not be used, shown on the capture step. */
+  notice: string | null
   onPhoto: (file: File) => void
   onPick: (match: Match) => void
   onManual: (fields: { title: string; author: string }) => void
 }
 
-function StepBody({ step, route, photo, match, ocr, go, onPhoto, onPick, onManual }: StepBodyProps) {
+function StepBody({ step, route, photo, match, ocr, go, notice, onPhoto, onPick, onManual }: StepBodyProps) {
   switch (step) {
     case "capture":
-      return <CaptureStep onPhoto={onPhoto} />
+      return <CaptureStep onPhoto={onPhoto} notice={notice} />
     case "read":
       return photo ? (
         <ReadStep
@@ -87,20 +91,26 @@ function StepBody({ step, route, photo, match, ocr, go, onPhoto, onPick, onManua
 /** Steps that share one animated container: review is keyed once, done by book, the rest by name. */
 const stepKeyOf = (step: PhotoRoute["step"], book: string | null): string => (step === "done" ? `done:${book}` : step)
 
-/** `/add/photo`: capture, read (OCR in a worker), match by text, review, saved. */
+/**
+ * `/add/photo`: capture, read (OCR in a worker), match by text, review, saved. A picture shared from another app
+ * (`?shared=1`, from the chooser; see `lib/shared-image.ts`) starts the flow at "read" in place of that address, so back
+ * does not return to it.
+ */
 export function PhotoFlow() {
   const router = useRouter()
-  const route = parsePhotoRoute(useSearchParams())
+  const params = useSearchParams()
+  const route = parsePhotoRoute(params)
   const { photo, replace } = usePhoto()
   const ocr = useOcr()
   const { run } = ocr
   const [match, setMatch] = useState<Match | null>(null)
   const [direction, setDirection] = useState<1 | -1>(1)
+  const [shareProblem, setShareProblem] = useState<string | null>(null)
 
   const go = useCallback(
-    (next: PhotoRoute, dir: 1 | -1 = 1) => {
+    (next: PhotoRoute, dir: 1 | -1 = 1, how: "push" | "replace" = "push") => {
       setDirection(dir)
-      router.push(photoHref(next), { scroll: false })
+      router[how](photoHref(next), { scroll: false })
     },
     [router],
   )
@@ -111,15 +121,24 @@ export function PhotoFlow() {
     if (needsPhoto) router.replace(photoHref(CAPTURE_ROUTE), { scroll: false })
   }, [needsPhoto, router])
 
-  const onPhoto = useCallback(
-    (file: File) => {
+  const start = useCallback(
+    (file: File, how: "push" | "replace") => {
       replace(file)
       setMatch(null)
+      setShareProblem(null)
       void run(file)
-      go({ ...CAPTURE_ROUTE, step: "read" })
+      go({ ...CAPTURE_ROUTE, step: "read" }, 1, how)
     },
     [replace, run, go],
   )
+  const onPhoto = useCallback((file: File) => start(file, "push"), [start])
+  useSharedPhoto(params.get(SHARED_PARAM), {
+    onPhoto: (file) => start(file, "replace"),
+    onProblem: (message) => {
+      setShareProblem(message)
+      go(CAPTURE_ROUTE, 1, "replace")
+    },
+  })
   const onManual = (fields: { title: string; author: string }) => {
     setMatch(null)
     go({ step: "review", title: fields.title || "Untitled", author: fields.author, book: null })
@@ -141,7 +160,7 @@ export function PhotoFlow() {
       wide={step === "match" || step === "read"}
       onBack={back && step !== "capture" ? () => go(back, -1) : null}
     >
-      <StepBody step={step} route={route} photo={photo} match={match} ocr={ocr} go={go} onPhoto={onPhoto} onPick={onPick} onManual={onManual} />
+      <StepBody step={step} route={route} photo={photo} match={match} ocr={ocr} go={go} notice={shareProblem} onPhoto={onPhoto} onPick={onPick} onManual={onManual} />
     </WizardShell>
   )
 }

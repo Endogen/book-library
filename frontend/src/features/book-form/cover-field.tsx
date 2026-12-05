@@ -22,6 +22,8 @@ interface CoverFieldProps {
   title: string
   authors: string[]
   choices?: CoverChoice[]
+  /** Open the crop/rotate editor on the first render with the picture `value` holds (a picture shared from another app). */
+  startEditing?: boolean
 }
 
 async function blobOf(cover: CoverState): Promise<Blob | null> {
@@ -141,12 +143,12 @@ function Choices({ choices, value, onPick }: { choices: CoverChoice[]; value: Co
 }
 
 /** Cover management: pick, take a photo, paste an address, drop or paste an image, crop/rotate, remove. */
-export function CoverField({ value, onChange, title, authors, choices = [] }: CoverFieldProps) {
+export function CoverField({ value, onChange, title, authors, choices = [], startEditing = false }: CoverFieldProps) {
   const fileId = useId()
   const cameraId = useId()
   const [dragging, setDragging] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [editing, setEditing] = useState<Blob | null>(null)
+  const [editing, setEditing] = useState<Blob | null>(() => (startEditing && value.kind === "file" ? value.blob : null))
   const [previewFailed, setPreviewFailed] = useState(false)
   const previous = useRef<CoverState>(value)
 

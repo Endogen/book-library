@@ -42,6 +42,8 @@ EPUB, PDF, TXT and Markdown copies open in a "real book" reader with chapters, s
 
 Scan or type the barcode (the camera scanner also does several books in a row), photograph the cover (the title and author are read in your browser), or enter everything by hand. Metadata comes from Open Library, Google Books, Hardcover, DNB, ISBNdb and Amazon and can be compared side by side.
 
+Codex installs as an app (Chrome: *Install app* / *Add to Home screen*). On Android, the installed app then appears in the system's *Share* menu: share a picture from a scanner app or the gallery to Codex, then either add a book from it (the cover-photo flow) or make it the cover of a book you already have (straighten and crop it, then save). Share targets are an Android feature (Chrome and other Chromium browsers); iOS does not offer them.
+
 ### Understand your collection
 
 | | |

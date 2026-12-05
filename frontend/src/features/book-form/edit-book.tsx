@@ -19,6 +19,7 @@ import { DangerZone } from "./danger-zone"
 import { valuesFromBook } from "./model"
 import { useLeaveEdit } from "./leave-edit"
 import { updateBookFromForm, type SaveProgress } from "./save"
+import { useSharedCover } from "./shared-cover"
 import { withBase } from "@/lib/base-path"
 
 function describe(step: Parameters<SaveProgress>[0], detail?: Parameters<SaveProgress>[1]): string {
@@ -26,20 +27,26 @@ function describe(step: Parameters<SaveProgress>[0], detail?: Parameters<SavePro
   return step === "cover" ? `Uploading the cover${pct}` : "Saving the changes"
 }
 
-/** The loaded book in the shared form: PATCH of only what changed, cover management, delete. */
+/**
+ * The loaded book in the shared form: PATCH of only what changed, cover management, delete. Opened from a shared
+ * picture (`?shared=1`), it waits for the picture and starts with it as the new cover, the crop/rotate editor open.
+ */
 function EditForm({ book, from }: { book: Book; from: string | null }) {
   const leave = useLeaveEdit(from, book.id)
   const qc = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
   const initialValues = useMemo(() => valuesFromBook(book), [book])
   const initialCover = useMemo(() => existingCover(book.cover_image_id), [book.cover_image_id])
+  const shared = useSharedCover()
 
+  if (shared.waiting) return <Skeleton className="h-96 w-full" />
   return (
     <BookForm
       mode="edit"
       book={book}
       initialValues={initialValues}
       initialCover={initialCover}
+      startCover={shared.cover}
       saving={saving}
       defaultOpen={["general", "cover"]}
       footer={<DangerZone book={book} />}

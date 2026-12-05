@@ -21,10 +21,10 @@ export async function lookUp(page: Page, code: string) {
   await page.getByRole("button", { name: "Look it up" }).click()
 }
 
-/** A cover-like PNG drawn in the page: dark ground, big title, smaller author, like a real jacket. */
-export async function coverPng(page: Page, title: string, author: string, tagline = "A NOVEL"): Promise<Buffer> {
+/** A cover-like PNG (or, with `type`, JPEG) drawn in the page: dark ground, big title, smaller author, like a real jacket. */
+export async function coverPng(page: Page, title: string, author: string, tagline = "A NOVEL", type: "image/png" | "image/jpeg" = "image/png"): Promise<Buffer> {
   const base64 = await page.evaluate(
-    async ({ title, author, tagline }) => {
+    async ({ title, author, tagline, type }) => {
       const canvas = document.createElement("canvas")
       canvas.width = 900
       canvas.height = 1350
@@ -41,13 +41,13 @@ export async function coverPng(page: Page, title: string, author: string, taglin
       ctx.fillText(title, 450, 640, 820)
       ctx.font = `bold 88px ${serif}`
       ctx.fillText(author, 450, 1180, 820)
-      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b as Blob), "image/png"))
+      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b as Blob), type, 0.9))
       const bytes = new Uint8Array(await blob.arrayBuffer())
       let binary = ""
       for (const b of bytes) binary += String.fromCharCode(b)
       return btoa(binary)
     },
-    { title, author, tagline },
+    { title, author, tagline, type },
   )
   return Buffer.from(base64, "base64")
 }

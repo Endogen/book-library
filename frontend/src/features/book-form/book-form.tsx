@@ -27,6 +27,11 @@ interface BookFormProps {
   mode: "create" | "edit"
   initialValues: BookFormValues
   initialCover: CoverState
+  /**
+   * A cover chosen before the form opened (a picture shared from another app, see `shared-cover.ts`): the form starts
+   * with it, counts it as a change against `initialCover`, and opens the crop/rotate editor on it.
+   */
+  startCover?: CoverState | null
   /** Other ready-made covers to switch between (a photo just taken, a provider picture). Keep the array stable. */
   coverChoices?: CoverChoice[]
   /** Existing book (edit): files, live block and the book id for immediate uploads. */
@@ -58,6 +63,7 @@ interface BodyProps {
   cover: CoverState
   onCover: (cover: CoverState) => void
   choices?: CoverChoice[]
+  editCoverFirst: boolean
   queue: QueuedFile[]
   onQueue: (queue: QueuedFile[]) => void
   onUploading: (uploading: boolean) => void
@@ -65,14 +71,14 @@ interface BodyProps {
 }
 
 /** Content of each accordion section; lives inside the form so it can watch the title for the cover fallback. */
-function SectionBody({ id, mode, book, cover, onCover, choices, queue, onQueue, onUploading, onLookupBarcode }: BodyProps) {
+function SectionBody({ id, mode, book, cover, onCover, choices, editCoverFirst, queue, onQueue, onUploading, onLookupBarcode }: BodyProps) {
   const title = useWatch<BookFormValues, "title">({ name: "title" })
   const authors = useWatch<BookFormValues, "authors">({ name: "authors" })
   const bodies: Record<SectionId, ReactNode> = {
     general: <GeneralSection onLookupBarcode={mode === "create" ? onLookupBarcode : undefined} />,
     collector: <CollectorSection />,
     live: <LiveSection book={book} />,
-    cover: <CoverField value={cover} onChange={onCover} title={title} authors={authors} choices={choices} />,
+    cover: <CoverField value={cover} onChange={onCover} title={title} authors={authors} choices={choices} startEditing={editCoverFirst} />,
     files: <FilesSection bookId={book?.id} existing={book?.files} queue={queue} onQueueChange={onQueue} onUploadingChange={onUploading} />,
     dimensions: <DimensionsSection />,
   }
@@ -94,10 +100,10 @@ const submitBlocked = (mode: "create" | "edit", pending: boolean, uploading: boo
 
 /** Shared by the add wizard and the edit page: sectioned, validated, guarded, mobile-first. */
 export function BookForm(props: BookFormProps) {
-  const { mode, initialValues, initialCover, coverChoices, book, onSubmit, onCancel, submitLabel, draftKey, provenance, onLookupBarcode, footer, defaultOpen = ["general"], saving, onDirtyChange } = props
+  const { mode, initialValues, initialCover, startCover, coverChoices, book, onSubmit, onCancel, submitLabel, draftKey, provenance, onLookupBarcode, footer, defaultOpen = ["general"], saving, onDirtyChange } = props
   const form = useForm<BookFormValues>({ resolver: zodResolver(bookFormSchema), defaultValues: initialValues, mode: "onTouched" })
   const [open, setOpen] = useState<string[]>(defaultOpen)
-  const [cover, setCover] = useState<CoverState>(initialCover)
+  const [cover, setCover] = useState<CoverState>(startCover ?? initialCover)
   const [baselineCover] = useState(initialCover)
   const [queue, setQueue] = useState<QueuedFile[]>([])
   // An upload in flight (edit page) is not a form change, but leaving would kill it: the guard covers it and Save waits.
@@ -125,7 +131,7 @@ export function BookForm(props: BookFormProps) {
         <form onSubmit={submit} noValidate aria-label={mode === "create" ? "New book" : "Edit book"} className="space-y-5">
           {draft && <DraftBanner draft={draft} onRestore={restore} onDiscard={discard} />}
           {failure && <SubmitFailure failure={failure} />}
-          <Sections ids={sectionsFor(mode)} open={open} onOpenChange={setOpen} render={(id) => <SectionBody id={id} mode={mode} book={book} cover={cover} onCover={setCover} choices={coverChoices} queue={queue} onQueue={setQueue} onUploading={setUploading} onLookupBarcode={onLookupBarcode} />} />
+          <Sections ids={sectionsFor(mode)} open={open} onOpenChange={setOpen} render={(id) => <SectionBody id={id} mode={mode} book={book} cover={cover} onCover={setCover} choices={coverChoices} editCoverFirst={!!startCover} queue={queue} onQueue={setQueue} onUploading={setUploading} onLookupBarcode={onLookupBarcode} />} />
           {footer}
           <ActionBar
             status={statusLine(mode, saving, dirty, hasContent(form.getValues()), uploading)}

@@ -163,3 +163,51 @@ test("the reader opens a book's digital copy, for the owner only", async ({ page
   await expect(page.getByRole("button", { name: /close|back/i }).first().or(page.getByText(/page|loading/i).first())).toBeVisible()
   await expect(page.getByText(/could not be loaded|not available/i)).toHaveCount(0)
 })
+
+test("installs from its base path, and a picture shared to it lands on the chooser and becomes a new book's photo", async ({ page }) => {
+  await signIn(page)
+  const base = new URL(test.info().project.use.baseURL ?? "").pathname
+  const href = await page.locator('head link[rel="manifest"]').evaluate((el) => (el as HTMLLinkElement).href)
+  const manifest = await (await page.request.get(href)).json()
+  // Its URLs are relative to the manifest, which lives below the base path, so they land there too.
+  const at = (url: string) => new URL(url, href)
+  expect(manifest.display).toBe("standalone")
+  expect(at(manifest.start_url).pathname).toBe(base)
+  for (const icon of manifest.icons) expect((await page.request.get(at(icon.src).href)).status(), icon.src).toBe(200)
+  const action = at(manifest.share_target.action)
+  expect(action.pathname).toBe(`${base}share-target`)
+
+  // What Android does on "Share": a POST navigation of the picture to the share URL, which the demo's worker answers.
+  await page.evaluate(async ({ action, field }) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 900 })
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
+    ctx.fillStyle = "#1d2a4d"
+    ctx.fillRect(0, 0, 600, 900)
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b as Blob), "image/jpeg", 0.9))
+    const input = Object.assign(document.createElement("input"), { type: "file", name: field })
+    const files = new DataTransfer()
+    files.items.add(new File([blob], "scan.jpg", { type: "image/jpeg" }))
+    input.files = files.files
+    const form = Object.assign(document.createElement("form"), { action, method: "post", enctype: "multipart/form-data" })
+    form.append(input)
+    document.body.append(form)
+    form.submit()
+  }, { action: action.href, field: manifest.share_target.params.files[0].name })
+
+  // The chooser, at the export's folder-style address (the demo's worker asks for the trailing slash).
+  await expect(page).toHaveURL((url) => url.pathname === `${base}add/shared/` && url.searchParams.get("shared") === "1")
+  const preview = page.getByTestId("shared-preview")
+  await expect(preview).toBeVisible()
+  await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600)
+  // Both uses are offered, at the export's folder-style addresses.
+  const toPhoto = page.getByRole("link", { name: "Add a book from this photo" })
+  const hrefs = { photo: await toPhoto.getAttribute("href"), cover: await page.getByRole("link", { name: /^Use as the cover of / }).first().getAttribute("href") }
+  expect(hrefs.photo).toBe(`${base}add/photo/?shared=1`)
+  expect(hrefs.cover, String(hrefs.cover)).toMatch(/\/books\/[^/]+\/edit\/\?shared=1$/)
+
+  // "Add a book from this photo": the photo flow takes the picture and reads it, through two soft navigations that keep it.
+  await toPhoto.click()
+  await expect(page).toHaveURL((url) => url.pathname === `${base}add/photo/` && url.searchParams.get("step") === "read")
+  await expect(page.getByTestId("photo-preview")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Photograph the cover" })).toHaveCount(0)
+})
