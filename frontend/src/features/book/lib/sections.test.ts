@@ -24,6 +24,10 @@ const bare = (over: Partial<Book> = {}): Book => ({
   price_history: [],
   live_price: null,
   buy_price: null,
+  readings: [],
+  loans: [],
+  quotes: [],
+  lent_to: null,
   ...over,
 })
 const visitor = { authenticated: false, hasRelated: false }
@@ -39,8 +43,19 @@ describe("planSections", () => {
     for (const key of ["height_mm", "width_mm", "thickness_mm"] as const) expect(planSections(only(key), visitor)).toEqual(["about"])
   })
 
-  it("gives the owner add-affordances for collector, market and files", () => {
-    expect(planSections(bare(), { authenticated: true, hasRelated: false })).toEqual(["collector", "market", "files"])
+  it("gives the owner add-affordances for reading, quotes, collector, lending, market and files", () => {
+    expect(planSections(bare(), { authenticated: true, hasRelated: false })).toEqual(["reading", "quotes", "collector", "lending", "market", "files"])
+  })
+
+  it("shows visitors the reading log and quotes when there are some, never lending", () => {
+    const read = bare({ readings: fixture("b01").readings, quotes: fixture("b03").quotes, lent_to: null })
+    expect(planSections(read, visitor)).toEqual(["quotes", "reading"])
+    expect(planSections(fixture("b04"), visitor)).not.toContain("lending")
+  })
+
+  it("puts a read in progress and a book out on loan right after About", () => {
+    expect(planSections(fixture("b03"), { authenticated: true, hasRelated: false }).slice(0, 2)).toEqual(["about", "reading"])
+    expect(planSections(fixture("b04"), { authenticated: true, hasRelated: false }).slice(0, 2)).toEqual(["about", "lending"])
   })
 
   it("puts a readable digital copy ahead of the facts ledger", () => {
@@ -62,9 +77,9 @@ describe("planSections", () => {
 })
 
 describe("isCollectorMeaningful", () => {
-  it("ignores an unread, otherwise empty book", () => {
+  it("ignores an otherwise empty book, whatever its reading status or borrower (they have sections of their own)", () => {
     expect(isCollectorMeaningful(bare())).toBe(false)
     expect(isCollectorMeaningful(bare({ is_signed: true }))).toBe(true)
-    expect(isCollectorMeaningful(bare({ read_status: "reading" }))).toBe(true)
+    expect(isCollectorMeaningful(bare({ read_status: "reading", lent_to: "Anna" }))).toBe(false)
   })
 })

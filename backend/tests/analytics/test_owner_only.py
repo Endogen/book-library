@@ -24,7 +24,7 @@ OWNER_ONLY_MEASURES = {
     "files",
     "books_with_files",
 }
-OWNER_ONLY_DIMENSIONS = {"location", "shop", "price", "bought_at", "has_file"}
+OWNER_ONLY_DIMENSIONS = {"location", "shop", "price", "bought_at", "has_file", "on_loan"}
 OWNER_ONLY_FIELDS = {"lent_to"}
 
 

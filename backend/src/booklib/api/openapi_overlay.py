@@ -23,6 +23,10 @@ TAGS: list[dict[str, str]] = [
         "name": "books",
         "description": "The collection: CRUD, covers, digital copies, price history.",
     },
+    {
+        "name": "book records",
+        "description": "A book's reading log, loans (owner only) and quotes.",
+    },
     {"name": "images", "description": "Covers and other images, served with long-lived caching."},
     {"name": "files", "description": "Digital copies (epub, pdf, txt ...) of books."},
     {"name": "facets", "description": "Distinct tags, categories, authors, languages, publishers."},
@@ -177,6 +181,36 @@ OPERATIONS: dict[str, tuple[str, str]] = {
     ),
     "POST /wishlist/{item_id}/acquire": ("Mark a wished book as bought", ""),
     "POST /wishlist/{item_id}/live/refresh": ("Refresh the live price of a wished book", ""),
+    "POST /books/{book_id}/readings": ("Log a read of a book", ""),
+    "PATCH /books/{book_id}/readings/{reading_id}": (
+        "Edit a read",
+        "Change any subset of dates, outcome and note; the book's reading fields follow its "
+        "latest read. Same `409` / `422` rules as logging one.",
+    ),
+    "DELETE /books/{book_id}/readings/{reading_id}": (
+        "Delete a read",
+        "Removes one read from the log; the book's reading fields then follow the new latest read.",
+    ),
+    "POST /books/{book_id}/loans": ("Lend a book", ""),
+    "PATCH /books/{book_id}/loans/{loan_id}": ("Edit a loan or mark it returned", ""),
+    "DELETE /books/{book_id}/loans/{loan_id}": (
+        "Delete a loan",
+        "Removes a loan from the book's history (a mistake); `lent_to` follows the open loan.",
+    ),
+    "POST /books/{book_id}/quotes": (
+        "Keep a quote from a book",
+        "A passage with an optional page (free text: `42`, `xii`) and a private note.",
+    ),
+    "PATCH /books/{book_id}/quotes/{quote_id}": (
+        "Edit a quote",
+        "Change the text, page or note; the text cannot be cleared.",
+    ),
+    "DELETE /books/{book_id}/quotes/{quote_id}": (
+        "Delete a quote",
+        "Removes one kept quote from the book.",
+    ),
+    "GET /loans": ("List loans across the library", ""),
+    "GET /quotes": ("Search kept quotes", ""),
 }
 
 LOOKUP_EXAMPLE = {

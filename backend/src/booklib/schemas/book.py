@@ -6,6 +6,7 @@ from typing import Annotated, Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from booklib.models.enums import Availability, Binding, Condition, FileKind, Rarity, ReadStatus
+from booklib.schemas.book_records import LoanOut, QuoteOut, ReadingOut
 from booklib.schemas.types import (
     BarcodeStr,
     CurrencyCode,
@@ -92,6 +93,9 @@ class BookCreate(BaseModel):
     location: ShortText = None
     lent_to: ShortText = None
     notes: OptText = None
+    review: OptText = None
+    # Kept only while the book is being read (the reading log clears it otherwise).
+    current_page: Annotated[int, Field(ge=0, le=100000)] | None = None
     metadata_source: ShortText = None
 
     @model_validator(mode="after")
@@ -148,6 +152,7 @@ class BookSummary(BaseModel):
     buy_currency: str | None
     live_price: OutMoney | None
     live_currency: str | None
+    current_page: int | None
 
 
 class BookFileMeta(BaseModel):
@@ -188,6 +193,7 @@ class BookOut(BookSummary):
     location: str | None
     lent_to: str | None
     notes: str | None
+    review: str | None
     live_availability: Availability | None
     live_source: str | None
     live_url: str | None
@@ -196,6 +202,9 @@ class BookOut(BookSummary):
     updated_at: datetime
     files: list[BookFileMeta] = []
     price_history: list[PricePoint] = []
+    readings: list[ReadingOut] = []
+    loans: list[LoanOut] = []
+    quotes: list[QuoteOut] = []
 
 
 class BookPage(BaseModel):

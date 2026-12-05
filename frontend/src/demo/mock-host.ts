@@ -38,14 +38,16 @@ async function loadSamples(): Promise<Map<string, Uint8Array>> {
 
 class PoolExhausted extends Error {}
 
+type IdKind = "book" | "dashboard" | "wish" | "reading" | "loan" | "quote"
+
 /** Hands out the pre-rendered ids in order. */
 function idPool() {
   const pools = { book: newBookIds(), dashboard: newDashboardIds() }
-  let wishes = 0
-  return (kind: "book" | "dashboard" | "wish"): string => {
-    // Wishes have no page of their own, so they need no pre-rendered id: a counter keeps replays deterministic.
-    if (kind === "wish") return `wish-${++wishes}`
-    const id = pools[kind].shift()
+  const counters = { wish: 0, reading: 0, loan: 0, quote: 0 }
+  return (kind: IdKind): string => {
+    // Wishes and a book's records have no page of their own, so they need no pre-rendered id: a counter keeps replays deterministic.
+    if (kind in counters) return `${kind}-${++counters[kind as keyof typeof counters]}`
+    const id = pools[kind as keyof typeof pools].shift()
     if (!id) throw new PoolExhausted(kind)
     return id
   }

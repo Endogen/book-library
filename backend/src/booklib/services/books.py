@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import ConflictError, NotFoundError, ValidationFailed
 from booklib.models import Book, Image
+from booklib.models.enums import ReadStatus
 from booklib.schemas.book import (
     BookCreate,
     BookFileMeta,
@@ -20,7 +21,8 @@ from booklib.schemas.book import (
     dump_for_orm,
 )
 from booklib.schemas.book_filters import BookListQuery, BookSortQuery
-from booklib.services import book_filters, covers, isbn, price_history
+from booklib.schemas.book_records import LoanOut, QuoteOut, ReadingOut
+from booklib.services import book_filters, covers, isbn, loans, price_history, quotes, reading_log
 from booklib.services.analytics import privacy
 from booklib.services.files import list_file_meta
 from booklib.services.viewer import Viewer, redact_book
@@ -93,27 +95,49 @@ async def _flush(session: AsyncSession, book: Book) -> None:
         raise
 
 
+def _split_records(values: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Take the fields the reading log and the loans own out of a write (they mirror those)."""
+    owned = {
+        name: values.pop(name)
+        for name in (*reading_log.READING_FIELDS, "lent_to")
+        if name in values
+    }
+    return values, owned
+
+
+async def _apply_records(
+    session: AsyncSession, book: Book, owned: dict[str, Any], previous: ReadStatus
+) -> None:
+    reading = {k: v for k, v in owned.items() if k in reading_log.READING_FIELDS}
+    if reading:
+        await reading_log.apply_status(session, book, reading, previous)
+    if "lent_to" in owned:
+        await loans.apply_lent_to(session, book, owned["lent_to"])
+
+
 async def create_book(session: AsyncSession, data: BookCreate) -> Book:
-    values = dump_for_orm(data, exclude_unset=False)
+    values, owned = _split_records(dump_for_orm(data, exclude_unset=False))
     await ensure_images_exist(session, values)
     book = Book(**values)
     await covers.derive_spine_color_on_create(session, book)
     session.add(book)
     await _flush(session, book)
+    await _apply_records(session, book, owned, ReadStatus.unread)
     await session.commit()
     return book
 
 
 async def update_book(session: AsyncSession, book_id: uuid.UUID, patch: BookUpdate) -> Book:
     book = await get_book(session, book_id)
-    values = dump_for_orm(patch, exclude_unset=True)
+    values, owned = _split_records(dump_for_orm(patch, exclude_unset=True))
     await ensure_images_exist(session, values)
-    previous_cover = book.cover_image_id
+    previous_cover, previous_status = book.cover_image_id, book.read_status
     for field, value in values.items():
         setattr(book, field, value)
     if "cover_image_id" in values and "spine_color" not in values:
         await covers.derive_spine_color_on_cover_change(session, book, previous_cover)
     await _flush(session, book)
+    await _apply_records(session, book, owned, previous_status)
     await session.commit()
     return book
 
@@ -134,6 +158,11 @@ async def book_detail(session: AsyncSession, book: Book, viewer: Viewer) -> Book
     out.price_history = await price_history.list_price_points(
         session, book.id, PRICE_HISTORY_IN_DETAIL
     )
+    out.readings = [
+        ReadingOut.model_validate(r) for r in await reading_log.readings_of(session, book.id)
+    ]
+    out.loans = [LoanOut.model_validate(loan) for loan in await loans.loans_of(session, book.id)]
+    out.quotes = [QuoteOut.model_validate(q) for q in await quotes.quotes_of(session, book.id)]
     return redact_book(out, viewer)
 
 

@@ -76,6 +76,7 @@ export const DIMENSION_DEFS: DimensionDef[] = [
   flagOf("first_edition", (b) => b.is_first_edition),
   flagOf("has_cover", (b) => b.cover_image_id !== null),
   flagOf("has_file", (b) => b.has_file),
+  flagOf("on_loan", (b) => b.lent_to !== null),
   flagOf("has_barcode", (b) => b.barcode !== null),
 ]
 

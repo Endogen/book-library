@@ -13,6 +13,11 @@ import {
   createdTokenSchema,
   facetsSchema,
   importResultSchema,
+  loanPageSchema,
+  loanSchema,
+  quotePageSchema,
+  quoteSchema,
+  readingSchema,
   liveRefreshSchema,
   providersSchema,
   settingsSchema,
@@ -28,6 +33,12 @@ import {
   type BookPatch,
   type CsvSource,
   type ImportStrategy,
+  type LoanInput,
+  type LoanPatch,
+  type QuoteInput,
+  type QuotePatch,
+  type ReadingInput,
+  type ReadingPatch,
   type ProviderUpdate,
   type WishInput,
   type WishPatch,
@@ -53,6 +64,30 @@ export const booksApi = {
   coverFromUrl: (id: string, url: string) => api.post(`/books/${encodeURIComponent(id)}/cover-from-url`, { url }, { schema: bookSchema }),
   removeFile: (fileId: string) => api.delete(`/files/${encodeURIComponent(fileId)}`),
   refreshLive: (id: string) => api.post(`/books/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: liveRefreshSchema }),
+}
+
+const child = (bookId: string, kind: "readings" | "loans" | "quotes", id?: string) =>
+  `/books/${encodeURIComponent(bookId)}/${kind}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`
+
+/**
+ * A book's reading log, loans and quotes (docs/design/book-records.md). Writes are the owner's; each answers only the
+ * child, so callers refetch the book afterwards (its mirrored status, dates and `lent_to` may have changed).
+ */
+export const recordsApi = {
+  addReading: (bookId: string, input: ReadingInput) => api.post(child(bookId, "readings"), input, { schema: readingSchema }),
+  updateReading: (bookId: string, id: string, patch: ReadingPatch) => api.patch(child(bookId, "readings", id), patch, { schema: readingSchema }),
+  removeReading: (bookId: string, id: string) => api.delete(child(bookId, "readings", id)),
+  addLoan: (bookId: string, input: LoanInput) => api.post(child(bookId, "loans"), input, { schema: loanSchema }),
+  updateLoan: (bookId: string, id: string, patch: LoanPatch) => api.patch(child(bookId, "loans", id), patch, { schema: loanSchema }),
+  removeLoan: (bookId: string, id: string) => api.delete(child(bookId, "loans", id)),
+  addQuote: (bookId: string, input: QuoteInput) => api.post(child(bookId, "quotes"), input, { schema: quoteSchema }),
+  updateQuote: (bookId: string, id: string, patch: QuotePatch) => api.patch(child(bookId, "quotes", id), patch, { schema: quoteSchema }),
+  removeQuote: (bookId: string, id: string) => api.delete(child(bookId, "quotes", id)),
+  /** Owner only. `open`: only the books still out (true) or only the returned loans (false). */
+  loans: (q: { open?: boolean; limit?: number; offset?: number } = {}, signal?: AbortSignal) => api.get("/loans", { query: { open: q.open, limit: q.limit, offset: q.offset }, schema: loanPageSchema, signal }),
+  /** Public (notes null for visitors). `q` matches the text, ignoring case and accents. */
+  quotes: (q: { q?: string; book_id?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+    api.get("/quotes", { query: { q: q.q || undefined, book_id: q.book_id, limit: q.limit, offset: q.offset }, schema: quotePageSchema, signal }),
 }
 
 /** The owner's wishlist (every route is owner-only). */

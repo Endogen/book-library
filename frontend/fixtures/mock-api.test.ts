@@ -70,7 +70,7 @@ describe("the mock analytics keep the owner's private data from visitors too", (
     const catalog = call(api, false, "/analytics/catalog").json as { measures: { key: string; owner_only: boolean }[]; dimensions: { key: string; owner_only: boolean }[]; fields: { key: string; owner_only: boolean }[] }
     const flagged = (list: { key: string; owner_only: boolean }[]) => list.filter((e) => e.owner_only).map((e) => e.key).sort()
     expect(flagged(catalog.measures)).toEqual(["avg_price", "books_with_files", "files", "spent", "value_delta", "value_delta_pct"])
-    expect(flagged(catalog.dimensions)).toEqual(["bought_at", "has_file", "location", "price", "shop"])
+    expect(flagged(catalog.dimensions)).toEqual(["bought_at", "has_file", "location", "on_loan", "price", "shop"])
     expect(flagged(catalog.fields)).toEqual(["lent_to"]) // the catalog lists only the filter-only fields here; the others are dimensions
   })
 

@@ -22,6 +22,7 @@ export interface BookFormValues {
   binding: Binding | ""
   rarity: Rarity | ""
   rating: number | null
+  review: string
   tags: string[]
   categories: string[]
   condition: Condition | ""
@@ -34,6 +35,8 @@ export interface BookFormValues {
   read_status: ReadStatus
   started_date: string
   read_date: string
+  /** The page of the open read; only sent while the status is `reading`. */
+  current_page: string
   location: string
   lent_to: string
   notes: string
@@ -58,6 +61,7 @@ export const EMPTY_VALUES: BookFormValues = {
   binding: "",
   rarity: "",
   rating: null,
+  review: "",
   tags: [],
   categories: [],
   condition: "",
@@ -70,6 +74,7 @@ export const EMPTY_VALUES: BookFormValues = {
   read_status: "unread",
   started_date: "",
   read_date: "",
+  current_page: "",
   location: "",
   lent_to: "",
   notes: "",
@@ -82,10 +87,10 @@ export const EMPTY_VALUES: BookFormValues = {
 export const SECTION_OF: Record<keyof BookFormValues, "general" | "collector" | "dimensions"> = {
   title: "general", subtitle: "general", authors: "general", barcode: "general", page_count: "general", summary: "general",
   language: "general", publisher: "general", published_date: "general", series_name: "general", series_index: "general",
-  edition: "general", binding: "general", rarity: "general", rating: "general",
+  edition: "general", binding: "general", rarity: "general", rating: "general", review: "general",
   tags: "collector", categories: "collector", condition: "collector", buy_price: "collector", buy_currency: "collector",
   buy_date: "collector", bought_at: "collector", is_signed: "collector", is_first_edition: "collector", read_status: "collector",
-  started_date: "collector", read_date: "collector", location: "collector", lent_to: "collector", notes: "collector",
+  started_date: "collector", read_date: "collector", current_page: "collector", location: "collector", lent_to: "collector", notes: "collector",
   height_mm: "dimensions", width_mm: "dimensions", thickness_mm: "dimensions",
 }
 
@@ -125,6 +130,7 @@ export const bookFormSchema = z.object({
   binding: z.union([z.literal(""), z.enum(BINDINGS)]),
   rarity: z.union([z.literal(""), z.enum(RARITIES)]),
   rating: z.number().min(0, "Rating is 0 to 5").max(5, "Rating is 0 to 5").nullable(),
+  review: z.string().max(20000, "Keep the review under 20,000 characters"),
   tags: z.array(z.string()),
   categories: z.array(z.string()),
   condition: z.union([z.literal(""), z.enum(CONDITIONS)]),
@@ -137,6 +143,7 @@ export const bookFormSchema = z.object({
   read_status: z.enum(READ_STATUSES),
   started_date: optional(isoDate),
   read_date: optional(isoDate),
+  current_page: optional(numberText(0, 100000, "Page", true)),
   location: z.string().max(500),
   lent_to: z.string().max(500),
   notes: z.string().max(20000),
@@ -175,6 +182,7 @@ export function toPayload(v: BookFormValues): BookInput {
     binding: v.binding || null,
     rarity: v.rarity || null,
     rating: v.rating,
+    review: text(v.review),
     dimensions: dimensionsOf(v),
     tags: list(v.tags),
     categories: list(v.categories),
@@ -188,6 +196,7 @@ export function toPayload(v: BookFormValues): BookInput {
     read_status: v.read_status,
     started_date: text(v.started_date),
     read_date: text(v.read_date),
+    current_page: v.read_status === "reading" ? num(v.current_page) : null,
     location: text(v.location),
     lent_to: text(v.lent_to),
     notes: text(v.notes),
@@ -231,6 +240,7 @@ export function valuesFromBook(book: Book): BookFormValues {
     binding: book.binding ?? "",
     rarity: book.rarity ?? "",
     rating: book.rating,
+    review: s(book.review),
     tags: book.tags,
     categories: book.categories,
     condition: book.condition ?? "",
@@ -243,6 +253,7 @@ export function valuesFromBook(book: Book): BookFormValues {
     read_status: book.read_status ?? "unread",
     started_date: s(book.started_date),
     read_date: s(book.read_date),
+    current_page: n(book.current_page),
     location: s(book.location),
     lent_to: s(book.lent_to),
     notes: s(book.notes),

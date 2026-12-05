@@ -11,6 +11,7 @@ import { createTransferRoutes } from "./transfer.ts"
 import { createBulkRoutes } from "./bulk-routes.ts"
 import { FIXTURE_BOOKS, toApiBook, type FixtureBook } from "./books.ts"
 import { createWishlistRoutes, FIXTURE_WISHES } from "./wishlist.ts"
+import { createBookWrites, createRecordRoutes, redactRecords, withLog, type RecordKind } from "./records.ts"
 import type { WishItem } from "../src/lib/api/schemas"
 
 export interface Session {
@@ -42,7 +43,7 @@ export interface MockApiOptions {
   /** Bytes of a sample document (`sample.pdf`, ...). Node callers read `fixtures/files`; the browser demo fetches them. */
   readSample?: (name: string) => Uint8Array
   /** Ids for what a visitor creates. The static demo can only route to ids it pre-rendered, so it hands out a fixed pool. */
-  newId?: (kind: "book" | "dashboard" | "wish") => string
+  newId?: (kind: "book" | "dashboard" | "wish" | RecordKind) => string
   /** Starting currency and locale of the site settings (default EUR / en). */
   settings?: { currency?: string; locale?: string }
   /** The owner's wishlist (default: the fixture wishes). */
@@ -71,7 +72,7 @@ const SUMMARY_KEYS = [
   "id", "title", "subtitle", "authors", "barcode", "cover_image_id", "spine_color", "spine_image_id", "dimensions",
   "page_count", "rating", "rarity", "tags", "categories", "read_status", "has_file", "published_date", "binding",
   "series_name", "series_index", "created_at", "publisher", "language", "condition", "is_signed", "is_first_edition",
-  "buy_price", "buy_currency", "live_price", "live_currency",
+  "buy_price", "buy_currency", "live_price", "live_currency", "current_page",
 ] as const
 
 function summarize(book: Book): BookSummary {
@@ -88,12 +89,13 @@ function redact<T extends object>(book: T): T {
   for (const field of OWNER_ONLY_FIELDS) if (field in out) out[field] = null
   out.has_file = false
   if ("files" in out) out.files = []
+  redactRecords(out)
   return out as T
 }
 
 /** Filtering or sorting by these would reveal what `redact` hides. */
 function asksForOwnerOnly(sp: URLSearchParams): boolean {
-  return ["has_file", "price_min", "price_max"].some((key) => sp.has(key)) || /^-?price$/.test(sp.get("sort") ?? "")
+  return ["has_file", "on_loan", "price_min", "price_max"].some((key) => sp.has(key)) || /^-?price$/.test(sp.get("sort") ?? "")
 }
 
 /* ----------------------------------------------------------------- filtering */
@@ -121,6 +123,7 @@ function predicates(sp: URLSearchParams): Pred[] {
     preds.push((b) => all(k).length === 0 || all(k).includes(String(b[k])))
   }
   if (sp.get("has_file") === "true") preds.push((b) => b.has_file)
+  if (sp.has("on_loan")) preds.push((b) => (b.lent_to !== null) === (sp.get("on_loan") === "true"))
   if (sp.get("signed") === "true") preds.push((b) => b.is_signed)
   if (sp.get("first_edition") === "true") preds.push((b) => b.is_first_edition)
   const bounds: [string, (b: Book, v: number) => boolean][] = [
@@ -177,14 +180,16 @@ function initialSettings(start: MockApiOptions["settings"]) {
 export function createMockApi(options: MockApiOptions = {}) {
   let password = options.password ?? "codex"
   let setupRequired = options.setupRequired ?? false
-  let books: FixtureBook[] = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
+  const initialBooks = () => (options.books ?? FIXTURE_BOOKS).map((b) => withLog({ ...b }))
+  let books: FixtureBook[] = initialBooks()
   const providers = lookupProviders()
   const sampleBytes =
     options.readSample ??
     ((name: string): Uint8Array => {
       throw new Error(`No sample files configured (asked for ${name})`)
     })
-  const newId = options.newId ?? ((kind) => (kind === "dashboard" ? crypto.randomUUID() : `${kind === "wish" ? "w" : "b"}${Date.now()}`))
+  let records = 0
+  const newId = options.newId ?? ((kind) => (kind === "dashboard" ? crypto.randomUUID() : kind === "book" || kind === "wish" ? `${kind === "wish" ? "w" : "b"}${Date.now()}` : `${kind}-${++records}`))
   let settings = initialSettings(options.settings)
   let tokens = [{ id: "t1", name: "Claude desktop", created_at: "2024-05-01T10:00:00Z", last_used_at: null }]
 
@@ -210,6 +215,18 @@ export function createMockApi(options: MockApiOptions = {}) {
     return json({ items: matched.slice(offset, offset + limit).map((b) => (req.session.authed ? summarize(b) : redact(summarize(b)))), total: matched.length, limit, offset })
   }
 
+  /** The log side of a book write (status, its dates, the page, the borrower); the rest is assigned as given. */
+  const bookWrites = createBookWrites({ fail, newId })
+  const LOG_FIELDS = new Set(["read_status", "started_date", "read_date", "current_page", "lent_to"])
+  const plainFields = (body: object) => Object.fromEntries(Object.entries(body).filter(([k]) => !LOG_FIELDS.has(k)))
+  const bodyObject = (body: unknown): Record<string, unknown> => (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {})
+
+  /** A new book from a create body: the log starts empty and the body's status and borrower are applied as log writes. */
+  const newBook = (input: Partial<Book>): FixtureBook => {
+    const fresh: Partial<Book> = { read_status: "unread", started_date: null, read_date: null, lent_to: null, current_page: null, readings: [], loans: [], quotes: [] }
+    return { ...FIXTURE_BOOKS[0], ...plainFields(input), ...fresh, review: input.review ?? null, id: newId("book"), title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
+  }
+
   const createBook = (req: MockRequest): MockResponse => {
     const denied = needAuth(req)
     if (denied) return denied
@@ -218,8 +235,9 @@ export function createMockApi(options: MockApiOptions = {}) {
     if (invalid) return invalid
     const taken = typeof input.barcode === "string" && input.barcode ? books.find((b) => b.barcode === input.barcode) : undefined
     if (taken) return fail(409, "barcode_exists", `A book with barcode ${input.barcode} already exists`, { book_id: taken.id })
-    const base = FIXTURE_BOOKS[0]
-    const book: FixtureBook = { ...base, ...input, id: newId("book"), title: input.title as string, authors: input.authors ?? [], cover_image_id: input.cover_image_id ?? null, coverDataUrl: null, files: [], price_history: [], has_file: false }
+    const book = newBook(input)
+    const refused = bookWrites.apply(book, input as Record<string, unknown>)
+    if (refused) return refused
     books = [book, ...books]
     return json(toApiBook(book), 201)
   }
@@ -231,7 +249,10 @@ export function createMockApi(options: MockApiOptions = {}) {
     if (!book) return notFound()
     const invalid = validateBookInput((req.body ?? {}) as Record<string, unknown>, fail, true)
     if (invalid) return invalid
-    Object.assign(book, req.body as object, { updated_at: new Date().toISOString() })
+    const body = bodyObject(req.body)
+    const refused = bookWrites.apply(book, body)
+    if (refused) return refused
+    Object.assign(book, plainFields(body), { updated_at: new Date().toISOString() })
     return json(toApiBook(book))
   }
 
@@ -324,7 +345,11 @@ export function createMockApi(options: MockApiOptions = {}) {
     fail,
     needAuth,
     books: () => books,
-    addBooks: (added) => (books = [...added, ...books]),
+    addBooks: (added) => (books = [...added.map(withLog), ...books]),
+    updateBook: (book, changes) => {
+      bookWrites.apply(book, changes as Record<string, unknown>)
+      Object.assign(book, plainFields(changes))
+    },
     newBookId: () => newId("book"),
     fileBytes: (file) => {
       const sample = SAMPLE_FILE[file.kind]
@@ -362,11 +387,14 @@ export function createMockApi(options: MockApiOptions = {}) {
 
   const bulk = createBulkRoutes({ json, fail, needAuth, matching: matchBooks, books: () => books, setBooks: (next) => (books = next) })
 
+  const recordRoutes = createRecordRoutes({ json, fail, needAuth, books: () => books, newId })
+
   const wishlist = createWishlistRoutes({ json, fail, needAuth, books: () => books, createBook: (req) => createBook(req), newId: () => newId("wish") }, options.wishes ?? FIXTURE_WISHES)
 
   const routes: Route[] = [
     ...(lookup.routes as Route[]),
     ...(wishlist.routes as Route[]),
+    ...(recordRoutes.routes as Route[]),
     ...(bulk.routes as Route[]), // before `/books/:id`, which would swallow `/books/ids`
     ["GET", /^\/health$/, () => json({ status: "ok", db: "ok" })],
     ["GET", /^\/auth\/me$/, (r) => json({ authenticated: r.session.authed, setup_required: setupRequired })],
@@ -415,7 +443,7 @@ export function createMockApi(options: MockApiOptions = {}) {
       return fail(404, "not_found", `No mock for ${req.method} ${path}`)
     },
     reset() {
-      books = (options.books ?? FIXTURE_BOOKS).map((b) => ({ ...b }))
+      books = initialBooks()
       analytics.reset()
       wishlist.reset()
     },

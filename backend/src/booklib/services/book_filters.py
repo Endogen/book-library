@@ -46,6 +46,7 @@ _PREDICATES: dict[str, Callable[[Any], ColumnElement[bool]]] = {
     "price_max": lambda value: Book.buy_price <= value,
     "q": book_search.search_condition,
     "has_file": lambda value: has_file_clause() if value else ~has_file_clause(),
+    "on_loan": lambda value: Book.lent_to.is_not(None) if value else Book.lent_to.is_(None),
 }
 
 

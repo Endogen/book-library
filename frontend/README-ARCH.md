@@ -198,6 +198,24 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
 - **Mock**: `fixtures/wishlist.ts` (six wishes covering every state, routes with the backend's rules, `fixtures/wishlist.test.ts`);
   the demo hands out deterministic wish ids (`src/demo/mock-host.ts`) so its replay log stays valid.
 
+## Reading log, loans, quotes and review
+
+- **Contract**: `docs/design/book-records.md`. A book carries `readings[]`, `loans[]` (owner only), `quotes[]`, `review` and
+  `current_page`; `read_status` / `started_date` / `read_date` / `current_page` / `lent_to` mirror the log on the server.
+- **Data**: zod in `schemas/records.ts` (drift-tested), `recordsApi` in `resources.ts`, hooks in `lib/api/records-hooks.ts`.
+  The child routes answer only the child, so every write runs `refetchAfterRecordWrite` (the book, every list and count via
+  `invalidateBooks`, the loan and quote lists). The bookmark and the review are book fields (`useSetCurrentPage`, `useSetReview`,
+  optimistic like the rating).
+- **Book page**: sections `reading`, `quotes` (visitors see them when there is something, without notes) and `lending` (owner
+  only), planned in `features/book/lib/sections.ts` (a read in progress or a book out on loan comes right after About); the review
+  sits under the rating in the hero (`detail/review.tsx`). Pure helpers (progress, date ranges, "4 months", overdue) in
+  `features/book/lib/records.ts`. Empty logs are one quiet dashed line with the way to start (`QuietEmpty`).
+- **Collection**: the owner-only flag filter `on_loan` (`lib/filters/codec.ts`, stripped for visitors by `forVisitor`); a brass
+  hairline on library posters and a small bar in the list's status cell show how far into a book the owner is
+  (`lib/reading-progress.ts`).
+- **Mock**: `fixtures/records.ts` (routes and the mirroring rules, `fixtures/records.test.ts`), seeded from `fixtures/records-seed.ts`;
+  books without a log get one built from their status and borrower (`withLog`). The demo hands out `reading-N` / `loan-N` / `quote-N` ids.
+
 ## Fixtures, mock server, tests
 
 - `fixtures/books.ts`: 12 books (3 without cover to exercise the fallback) with generated SVG covers. `fixtures/mock-api.ts`:

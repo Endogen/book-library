@@ -12,6 +12,7 @@ import {
   readStatusSchema,
   stringList,
 } from "./common"
+import { loanSchema, quoteSchema, readingSchema } from "./records"
 
 export const dimensionsSchema = z
   .object({
@@ -55,6 +56,8 @@ export const bookSummarySchema = z.object({
   buy_currency: nullableString,
   live_price: nullableDecimal,
   live_currency: nullableString,
+  /** Reading position of the open read (null when none is open). Public. */
+  current_page: nullableInt,
 })
 export type BookSummary = z.infer<typeof bookSummarySchema>
 
@@ -94,6 +97,8 @@ export const bookSchema = bookSummarySchema.extend({
   location: nullableString,
   lent_to: nullableString,
   notes: nullableString,
+  /** What the owner thought of the book. Public, like the rating (`notes` stay private). */
+  review: nullableString,
   live_availability: availabilitySchema.nullable().default(null),
   live_source: nullableString,
   live_url: nullableString,
@@ -102,6 +107,12 @@ export const bookSchema = bookSummarySchema.extend({
   updated_at: nullableString,
   files: z.array(bookFileMetaSchema).default([]),
   price_history: z.array(pricePointSchema).default([]),
+  /** Every read, oldest first; the latest one is what `read_status` / `started_date` / `read_date` mirror. */
+  readings: z.array(readingSchema).default([]),
+  /** Oldest first; always empty for visitors. The open one is what `lent_to` mirrors. */
+  loans: z.array(loanSchema).default([]),
+  /** Oldest first. */
+  quotes: z.array(quoteSchema).default([]),
 })
 export type Book = z.infer<typeof bookSchema>
 
@@ -129,6 +140,9 @@ export const bookInputSchema = bookSchema
     updated_at: true,
     files: true,
     price_history: true,
+    readings: true,
+    loans: true,
+    quotes: true,
     live_price: true,
     live_currency: true,
     live_availability: true,

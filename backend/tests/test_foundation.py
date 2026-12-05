@@ -5,8 +5,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from booklib.config import to_asyncpg_url
 from booklib.main import create_app
 from tests.conftest import client_for, make_settings, run_alembic
 
@@ -83,3 +84,56 @@ async def test_migration_is_reversible_and_repeatable(engine: AsyncEngine, pg_ur
     async with engine.connect() as conn:
         autocommit = await conn.execution_options(isolation_level="AUTOCOMMIT")
         await autocommit.execute(text(f"DROP DATABASE {scratch}"))
+
+
+async def test_the_reading_log_migration_builds_the_log_from_existing_books(
+    engine: AsyncEngine, pg_url: str
+) -> None:
+    """0004 gives every started or finished book one read and every lent book an open loan."""
+    scratch = "migration_book_records"
+    async with engine.connect() as conn:
+        autocommit = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await autocommit.execute(text(f"DROP DATABASE IF EXISTS {scratch}"))
+        await autocommit.execute(text(f"CREATE DATABASE {scratch}"))
+    url = make_url(pg_url).set(database=scratch).render_as_string(hide_password=False)
+    run_alembic(url, "upgrade", "0003_wishlist")
+    scratch_engine = create_async_engine(to_asyncpg_url(url))
+    try:
+        async with scratch_engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO books (title, read_status, started_date, read_date, lent_to) "
+                    "VALUES "
+                    "('Read', 'read', '2020-01-01', '2020-02-01', NULL), "
+                    "('Going', 'reading', '2026-11-01', NULL, 'Ben'), "
+                    "('Pile', 'unread', NULL, NULL, '  ')"
+                )
+            )
+        run_alembic(url, "upgrade", "head")
+        async with scratch_engine.connect() as conn:
+            readings = (
+                await conn.execute(
+                    text(
+                        "SELECT b.title, r.outcome::text, r.started_on::text, r.finished_on::text "
+                        "FROM readings r JOIN books b ON b.id = r.book_id ORDER BY b.title"
+                    )
+                )
+            ).all()
+            loans = (
+                await conn.execute(
+                    text(
+                        "SELECT b.title, l.borrower, l.returned_on FROM loans l "
+                        "JOIN books b ON b.id = l.book_id"
+                    )
+                )
+            ).all()
+    finally:
+        await scratch_engine.dispose()
+        async with engine.connect() as conn:
+            autocommit = await conn.execution_options(isolation_level="AUTOCOMMIT")
+            await autocommit.execute(text(f"DROP DATABASE {scratch}"))
+    assert [tuple(r) for r in readings] == [
+        ("Going", "reading", "2026-11-01", None),
+        ("Read", "read", "2020-01-01", "2020-02-01"),
+    ]
+    assert [tuple(row) for row in loans] == [("Going", "Ben", None)]

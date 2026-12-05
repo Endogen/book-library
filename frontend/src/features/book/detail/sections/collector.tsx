@@ -57,9 +57,6 @@ export function CollectorSection({ book }: { book: Book }) {
     ["Edition", book.is_first_edition ? "First edition" : null],
     ["Acquired", acquisition(book)],
     ["Shelf", book.location],
-    ["Lent to", book.lent_to],
-    ["Started", calendarDate(book.started_date)],
-    ["Finished", calendarDate(book.read_date)],
   ]
   const present = rows.filter(([, v]) => v)
   const hasChips = book.tags.length > 0 || book.categories.length > 0

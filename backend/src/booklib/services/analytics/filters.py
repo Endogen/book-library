@@ -157,7 +157,7 @@ def compile_group(group: FilterGroup | None) -> list[ColumnElement]:
 
 _ALL_OF = ("author", "tag", "category")  # repeated values must ALL match
 _ANY_OF = ("rarity", "condition", "read_status", "binding", "language")
-_FLAGS = ("has_file", "signed", "first_edition")
+_FLAGS = ("has_file", "signed", "first_edition", "on_loan")
 _BOUNDS: dict[str, tuple[str, FilterOp]] = {
     "rating_min": ("rating", "gte"),
     "pages_min": ("pages", "gte"),

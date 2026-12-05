@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from booklib.api import (
     analytics,
     auth,
+    book_records,
     books,
     dashboards,
     facets,
@@ -32,6 +33,7 @@ api_router.include_router(auth.router)
 api_router.include_router(tokens.router)
 api_router.include_router(settings.router)
 api_router.include_router(books.router)
+api_router.include_router(book_records.router)
 api_router.include_router(images.router)
 api_router.include_router(files.router)
 api_router.include_router(facets.router)

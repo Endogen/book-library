@@ -609,6 +609,13 @@ _DIMENSION_LIST: tuple[Dimension, ...] = (
         owner_only=True,
     ),
     _flag(
+        "on_loan",
+        "On loan",
+        "Lent to someone now",
+        lambda: Book.lent_to.is_not(None),
+        owner_only=True,
+    ),
+    _flag(
         "has_barcode", "Has barcode", "Has an ISBN/EAN barcode", lambda: Book.barcode.is_not(None)
     ),
 )

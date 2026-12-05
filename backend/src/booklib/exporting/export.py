@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 from booklib import __version__
 from booklib.errors import AppError, NotFoundError
 from booklib.exporting import format as fmt
-from booklib.exporting import settings_io
+from booklib.exporting import records_io, settings_io
 from booklib.exporting.records import RECORD_COLUMNS, WISH_COLUMNS
 from booklib.exporting.writer import ArchiveWriter
 from booklib.models import Book, BookFile, Image, PriceHistory, WishlistItem
@@ -192,15 +192,15 @@ def _image_ref(side: ImageSide, plan: BookPlan, options: ExportOptions) -> str |
 def _book_record(
     book: Book,
     sides: tuple[ImageSide, ImageSide],
-    related: tuple[list[fmt.PricePointRecord], list[fmt.FileRecord]],
+    related: tuple[list[fmt.PricePointRecord], list[fmt.FileRecord], dict[str, list[Any]]],
     plan: BookPlan,
     options: ExportOptions,
 ) -> fmt.BookRecord:
     values: dict[str, Any] = {name: getattr(book, name) for name in RECORD_COLUMNS}
     values["cover_image"] = _image_ref(sides[0], plan, options)
     values["spine_image"] = _image_ref(sides[1], plan, options)
-    values["price_history"], values["files"] = related
-    return fmt.BookRecord.model_validate(values)
+    values["price_history"], values["files"], records = related
+    return fmt.BookRecord.model_validate(values | records)
 
 
 async def _records_of_batch(
@@ -212,11 +212,16 @@ async def _records_of_batch(
     ids = [book.id for book, _, _ in batch]
     points = await _price_points(session, ids)
     file_rows = await _file_rows(session, ids) if options.include_files else {}
+    records = await records_io.for_export(session, ids)
     return [
         _book_record(
             book,
             (cover, spine),
-            (points.get(book.id, []), _file_records(file_rows.get(book.id, []), plan)),
+            (
+                points.get(book.id, []),
+                _file_records(file_rows.get(book.id, []), plan),
+                records[book.id],
+            ),
             plan,
             options,
         )

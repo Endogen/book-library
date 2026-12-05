@@ -31,6 +31,15 @@ export const qk = {
     all: ["dashboards"] as const,
     detail: (id: string) => ["dashboards", id] as const,
   },
+  /** Cross-book lists of the records (a book's own readings, loans and quotes come with `books.detail`). */
+  loans: {
+    all: ["loans"] as const,
+    list: (open: boolean | undefined) => ["loans", "list", open ?? "all"] as const,
+  },
+  quotes: {
+    all: ["quotes"] as const,
+    list: (q: string, bookId: string | undefined) => ["quotes", "list", q, bookId ?? ""] as const,
+  },
   wishlist: {
     all: ["wishlist"] as const,
     list: ["wishlist", "list"] as const,

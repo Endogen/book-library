@@ -169,7 +169,11 @@ Errors are plain sentences saying what was wrong and which tool to call next.
 | `delete_book` | Deletes only with `confirm=true`; otherwise previews what would go | write, destructive |
 | `add_tags` / `remove_tags` | Bulk tag edits on one or many books, per-book results; case-insensitive, one transaction, the same service as `POST /api/v1/books/bulk/tags` | write |
 | `set_categories` | Replace the category list of one or many books | write, destructive |
-| `set_reading_status` | unread/reading/read/abandoned with consistent dates | write |
+| `set_reading_status` | unread/reading/read/abandoned: opens and closes reads in the book's reading log; `unread` keeps finished reads | write |
+| `add_reading` | Log one read (a past one, one given up, or one going on now); the book's status follows its latest read | write, needs token |
+| `lend_book` / `return_book` | Lend a book (borrower, `lent_on` today by default, optional `due_on`) / mark it back; `already_lent` while it is out | write, needs token |
+| `list_loans` | Who has which book: open first, overdue first | read, needs token |
+| `add_quote` / `search_quotes` | Keep a passage (with page) / find quotes, every word of `q` in the text; notes only for the owner | write, needs token / read |
 | `rate_book` | Personal rating 0-5, `null` removes | write |
 | `refresh_live_price` | Ask price providers for a book's current price | write |
 | `import_books_from_csv_text` | Goodreads/generic CSV; `dry_run=true` by default | write, destructive |

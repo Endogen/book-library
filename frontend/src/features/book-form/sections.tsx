@@ -104,9 +104,17 @@ export function GeneralSection({ onLookupBarcode }: { onLookupBarcode?: (code: s
         <SelectField name="rarity" label="Rarity" options={RARITY_OPTIONS} empty="Not set" />
       </FieldGroup>
       <RatingField />
+      <TextAreaField name="review" label="Your review" rows={4} hint="Public, like your rating. Notes stay private." />
       <TextAreaField name="summary" label="Summary" rows={5} />
     </div>
   )
+}
+
+/** The page of the open read only means something while reading. */
+function CurrentPageField() {
+  const { watch } = useFormContext<BookFormValues>()
+  if (watch("read_status") !== "reading") return null
+  return <TextField name="current_page" label="Current page" inputMode="numeric" hint="Where your bookmark is. The book page shows the progress." />
 }
 
 export function CollectorSection() {
@@ -129,10 +137,11 @@ export function CollectorSection() {
         <TextField name="buy_date" label="Bought on" type="date" />
         <TextField name="bought_at" label="Bought where" className="sm:col-span-3" />
       </FieldGroup>
-      <FieldGroup title="Reading" columns={3}>
+      <FieldGroup title="Reading" columns={3} description="These edit the latest read. The book page keeps the whole reading log.">
         <SelectField name="read_status" label="Reading status" options={STATUS_OPTIONS} />
         <TextField name="started_date" label="Started" type="date" />
         <TextField name="read_date" label="Finished" type="date" />
+        <CurrentPageField />
       </FieldGroup>
       <FieldGroup title="Whereabouts">
         <TextField name="location" label="Shelf or location" />

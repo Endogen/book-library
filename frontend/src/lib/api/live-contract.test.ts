@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest"
 import { buildQuery, type QueryParams } from "./client"
 import { emptyFilters, forVisitor, parseFilters, toApiQuery, toSortedFilterQuery } from "@/lib/filters/codec"
-import { barcodeLookupSchema, bookCandidateSchema, bookIdsSchema, bookPageSchema, bookSchema, facetsSchema, providersSchema, settingsSchema, type BookPatch } from "./schemas"
+import { barcodeLookupSchema, bookCandidateSchema, bookIdsSchema, bookPageSchema, bookSchema, facetsSchema, loanPageSchema, loanSchema, providersSchema, quotePageSchema, quoteSchema, readingSchema, settingsSchema, type BookPatch } from "./schemas"
 import { LIVE_BASE as BASE, LIVE_PASSWORD, liveOwnerCookie as ownerCookie } from "./live-support"
 
 async function get(path: string, query: QueryParams = {}, cookie?: string) {
@@ -96,6 +96,29 @@ describe.skipIf(!BASE)("live backend contract", () => {
       expect(book).toMatchObject({ title: "Contract probe", authors: ["Test Author"], page_count: 12, metadata_source: "contract-test" })
     } finally {
       await fetch(`${BASE}/api/v1/books/${book.id}`, { method: "DELETE", headers: { cookie: owner } })
+    }
+  })
+
+  it("logs a read, a loan and a quote, mirrors them on the book and hides loans and notes from visitors", async () => {
+    const owner = await ownerCookie()
+    const send = (method: string, path: string, body?: unknown) => fetch(`${BASE}/api/v1${path}`, { method, headers: { "content-type": "application/json", cookie: owner }, body: body === undefined ? undefined : JSON.stringify(body) })
+    const created = await send("POST", "/books", { title: "Records probe", page_count: 300 })
+    expect(created.status).toBe(201)
+    const { id } = bookSchema.parse(await created.json())
+    try {
+      readingSchema.parse(await (await send("POST", `/books/${id}/readings`, { outcome: "reading", started_on: "2026-01-02", note: "private" })).json())
+      expect((await send("PATCH", `/books/${id}`, { current_page: 120 } satisfies BookPatch)).status).toBe(200)
+      loanSchema.parse(await (await send("POST", `/books/${id}/loans`, { borrower: "Contract", lent_on: "2026-01-03" })).json())
+      quoteSchema.parse(await (await send("POST", `/books/${id}/quotes`, { text: "A probing line.", page: "12", note: "private" })).json())
+      const mine = bookSchema.parse((await get(`/books/${id}`, {}, owner)).body)
+      expect(mine).toMatchObject({ read_status: "reading", started_date: "2026-01-02", current_page: 120, lent_to: "Contract" })
+      const seen = bookSchema.parse((await get(`/books/${id}`)).body)
+      expect({ loans: seen.loans, lent_to: seen.lent_to, notes: [...seen.readings, ...seen.quotes].map((r) => r.note) }).toEqual({ loans: [], lent_to: null, notes: [null, null] })
+      loanPageSchema.parse((await get("/loans", { open: true }, owner)).body)
+      quotePageSchema.parse((await get("/quotes", { q: "probing" })).body)
+      expect((await get("/books", { on_loan: true })).status).toBe(403)
+    } finally {
+      await send("DELETE", `/books/${id}`)
     }
   })
 

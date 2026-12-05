@@ -63,7 +63,8 @@ One JSON object per line. Readers ignore unknown fields (forward compatibility);
 | `published_date` | string \| null | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. |
 | `language` | string \| null | ISO 639-1, lower case. |
 | `page_count` | int \| null | 0-100000. |
-| `summary`, `notes` | string \| null | |
+| `summary`, `notes`, `review` | string \| null | |
+| `current_page` | int \| null | 0-100000; only while `read_status` is `reading`. |
 | `series_index` | number \| null | |
 | `binding` | enum \| null | `hardcover paperback ebook audiobook other` |
 | `rarity` | enum \| null | `common uncommon rare very_rare legendary` |
@@ -81,8 +82,20 @@ One JSON object per line. Readers ignore unknown fields (forward compatibility);
 | `created_at`, `updated_at` | datetime | ISO 8601 with offset. Preserved on import. |
 | `price_history` | object[] | **All** points, oldest first (see below). |
 | `files` | object[] | Digital copies (see below). |
+| `readings` | object[] | The reading log, in the book page's order (see below). `read_status`, `started_date`, `read_date` mirror the latest read. |
+| `loans` | object[] | Every loan (see below); `lent_to` names the open one. |
+| `quotes` | object[] | Kept passages, oldest first (see below). |
 
 `price_history[]`: `{id, price, currency, availability, source, checked_at}`.
+
+`readings[]`: `{id, started_on, finished_on, outcome, note, created_at, updated_at}`, `outcome` one of `reading read
+abandoned` (at most one `reading`). `loans[]`: `{id, borrower, lent_on, due_on, returned_on, note, created_at, updated_at}`
+(at most one with `returned_on` null). `quotes[]`: `{id, text, page, note, created_at, updated_at}`. Dates `YYYY-MM-DD`.
+On import a new book gets them as they are; an existing book gets the entries whose `id` it does not have yet
+(nothing local is overwritten), then its mirrored fields follow its log. A second open read or loan is left out with a
+warning. Archives written before these fields existed lack `readings` / `loans`: the log is then built from
+`read_status` / dates (one read; dates without a status count as `read` with a finish date, else `reading`) and
+`lent_to` (one open loan, since unknown), like the migration did. CSV rows are imported the same way.
 
 `files[]`: `{id, filename, kind, mime, size_bytes, sha256, path, created_at}` where `path` is the archive entry
 (`files/<book_id>/<filename>`; when one book has two files with the same name the later gets

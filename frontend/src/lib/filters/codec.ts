@@ -16,7 +16,7 @@ export const MULTI_FIELDS = {
   language: null,
 } as const satisfies Record<string, readonly string[] | null>
 
-export const FLAG_FIELDS = ["has_file", "signed", "first_edition"] as const
+export const FLAG_FIELDS = ["has_file", "signed", "first_edition", "on_loan"] as const
 export const NUMBER_FIELDS = ["rating_min", "pages_min", "pages_max", "year_min", "year_max", "price_min", "price_max"] as const
 
 export const SORT_KEYS = ["title", "author", "added", "published", "rating", "pages", "price", "rarity"] as const
@@ -175,7 +175,7 @@ const NUMBER_LABELS: Record<NumberField, string> = {
   price_min: "Price ≥",
   price_max: "Price ≤",
 }
-const FLAG_LABELS: Record<FlagField, string> = { has_file: "Has digital copy", signed: "Signed", first_edition: "First edition" }
+const FLAG_LABELS: Record<FlagField, string> = { has_file: "Has digital copy", signed: "Signed", first_edition: "First edition", on_loan: "On loan" }
 const MULTI_LABELS: Record<MultiField, string> = {
   author: "Author",
   tag: "Tag",
@@ -230,7 +230,7 @@ export function removeChip(filters: BookFilters, chip: FilterChip): BookFilters 
 }
 
 /** The backend answers a visitor who filters or sorts by these with 403 `owner_only` (the result would reveal what is hidden). */
-const OWNER_ONLY_FILTERS = ["has_file", "price_min", "price_max"] as const
+const OWNER_ONLY_FILTERS = ["has_file", "on_loan", "price_min", "price_max"] as const
 const OWNER_ONLY_SORT = /^-?price$/
 
 /** The filters as a visitor may use them. */

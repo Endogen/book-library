@@ -76,6 +76,9 @@ class Book(Base):
     location: Mapped[str | None]
     lent_to: Mapped[str | None]
     notes: Mapped[str | None]
+    review: Mapped[str | None]
+    # Reading position of the open read; the reading log (``readings``) keeps it null otherwise.
+    current_page: Mapped[int | None]
     # --- live market data
     live_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     live_currency: Mapped[str | None]

@@ -6,6 +6,7 @@ import { RatingStars } from "@/components/codex/RatingStars"
 import { useLengthUnit } from "@/hooks/use-length-unit"
 import { formatDimensions } from "@/lib/dimensions"
 import { humanize } from "@/lib/filters/codec"
+import { readingPercent } from "@/lib/reading-progress"
 import { cn } from "@/lib/utils"
 import { chipWidth, fitChips, moreWidth } from "./chip-fit"
 import { COLUMN_SPECS, formatDate, formatDelta, plainValue, price, valueDelta, type ListRow } from "./columns"
@@ -151,6 +152,24 @@ const enumText = (value: (row: ListRow) => string | null | undefined): Renderer 
     return v ? humanize(v) : DASH
   }
 
+/** The status; for a book being read, a brass rule under the word says how far in the bookmark is. */
+function ReadStatus({ row }: { row: ListRow }) {
+  if (!row.read_status) return DASH
+  const percent = row.read_status === "reading" ? readingPercent(row.current_page, row.page_count) : null
+  if (percent === null) return <span className="truncate">{humanize(row.read_status)}</span>
+  return (
+    <span className="inline-flex min-w-0 flex-col gap-1" title={`${percent}% read`}>
+      <span className="truncate">
+        {humanize(row.read_status)}
+        <span className="sr-only">, {percent}% read</span>
+      </span>
+      <span aria-hidden="true" className="block h-0.5 w-full bg-sunken shadow-[inset_0_0_0_1px_var(--border)]">
+        <span className="block h-full bg-brass" style={{ width: `${percent}%` }} />
+      </span>
+    </span>
+  )
+}
+
 const RENDERERS: Record<string, Renderer> = {
   cover: (r, e) => <Cover row={r} env={e} />,
   title: (r, e) => <Title row={r} env={e} />,
@@ -173,7 +192,7 @@ const RENDERERS: Record<string, Renderer> = {
   rarity: (r) => (r.rarity ? <RarityBadge rarity={r.rarity} /> : DASH),
   has_file: (r) => <Flag on={r.has_file} />,
   rating: (r) => (r.rating === null ? DASH : <RatingStars value={r.rating} size={13} />),
-  read_status: enumText((r) => r.read_status),
+  read_status: (r) => <ReadStatus row={r} />,
   started_date: date((r) => r.started_date),
   read_date: date((r) => r.read_date),
   condition: enumText((r) => r.condition),

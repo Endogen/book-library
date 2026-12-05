@@ -39,6 +39,12 @@ EXPECTED_TOOLS = {
     "update_wishlist_item",
     "remove_from_wishlist",
     "mark_wishlist_item_bought",
+    "add_reading",
+    "lend_book",
+    "return_book",
+    "list_loans",
+    "add_quote",
+    "search_quotes",
 }
 
 

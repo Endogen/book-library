@@ -1,7 +1,8 @@
 """Who is looking: the owner (session cookie or API token) or an anonymous visitor.
 
 Every read that can carry the owner's private data takes a ``Viewer``. A visitor gets the book
-without purchase data, notes, shelf location, loans and digital copies (``redact_book``), and
+without purchase data, notes (the book's and those on its reads and quotes), shelf location,
+loans and digital copies (``redact_book``), and
 cannot reach those through filters, sorts or analytics (``services.analytics.privacy``).
 """
 
@@ -32,5 +33,14 @@ def redact_book[Book: (BookSummary, BookOut)](book: Book, viewer: Viewer) -> Boo
             setattr(book, name, None)
     book.has_file = False
     if isinstance(book, BookOut):
-        book.files = []
+        _redact_detail(book)
     return book
+
+
+def _redact_detail(book: BookOut) -> None:
+    book.files = []
+    book.loans = []
+    for reading in book.readings:
+        reading.note = None
+    for quote in book.quotes:
+        quote.note = None

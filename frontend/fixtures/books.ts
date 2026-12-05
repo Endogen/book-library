@@ -1,5 +1,7 @@
 import type { Book } from "../src/lib/api/schemas"
 import { coverSvg, svgDataUrl } from "./covers.ts"
+import { withLog } from "./records.ts"
+import { recordsOf } from "./records-seed.ts"
 
 /** A fixture book plus the generated cover it serves at /api/v1/images/<cover_image_id>. */
 export interface FixtureBook extends Book {
@@ -41,6 +43,8 @@ const BASE: Omit<Book, "id" | "title" | "authors"> = {
   location: null,
   lent_to: null,
   notes: null,
+  review: null,
+  current_page: null,
   live_price: null,
   live_currency: "EUR",
   live_availability: null,
@@ -52,6 +56,9 @@ const BASE: Omit<Book, "id" | "title" | "authors"> = {
   updated_at: "2024-03-02T10:00:00Z",
   files: [],
   price_history: [],
+  readings: [],
+  loans: [],
+  quotes: [],
 }
 
 interface Seed {
@@ -350,11 +357,13 @@ function build(seed: Seed, index: number): FixtureBook {
     cover_image_id: hasCover ? `img-${seed.id}` : null,
     created_at: `2024-${String((index % 9) + 1).padStart(2, "0")}-${String(index + 10).padStart(2, "0")}T10:00:00Z`,
     ...seed.extra,
+    ...recordsOf(seed.id),
     coverDataUrl: dataUrl,
   }
 }
 
-export const FIXTURE_BOOKS: FixtureBook[] = SEEDS.map(build)
+/** The status, dates and borrower each book shows are derived from its log (fixtures/records-seed.ts). */
+export const FIXTURE_BOOKS: FixtureBook[] = SEEDS.map((seed, i) => withLog(build(seed, i)))
 
 /** Strip fixture-only fields to get what the API returns. */
 export function toApiBook({ coverDataUrl: _cover, ...book }: FixtureBook): Book {

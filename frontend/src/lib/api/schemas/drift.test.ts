@@ -45,6 +45,14 @@ const RESPONSES: [string, z.core.$ZodType, z.core.$ZodType][] = [
   ["wishPage", hand.wishPageSchema, gen.zWishPage],
   ["wishMatches", hand.wishMatchesSchema, gen.zWishMatches],
   ["wishLiveRefresh", hand.wishLiveRefreshSchema, gen.zWishLiveRefresh],
+  ["reading", hand.readingSchema, gen.zReadingOut],
+  ["loan", hand.loanSchema, gen.zLoanOut],
+  ["quote", hand.quoteSchema, gen.zQuoteOut],
+  ["recordBook", hand.recordBookSchema, gen.zBookRef],
+  ["loanWithBook", hand.loanWithBookSchema, gen.zLoanWithBook],
+  ["quoteWithBook", hand.quoteWithBookSchema, gen.zQuoteWithBook],
+  ["loanPage", hand.loanPageSchema, gen.zLoanPage],
+  ["quotePage", hand.quotePageSchema, gen.zQuotePage],
 ]
 
 const REQUESTS: [string, z.core.$ZodType, z.core.$ZodType][] = [

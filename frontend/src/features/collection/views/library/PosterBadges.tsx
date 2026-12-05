@@ -2,6 +2,7 @@ import { BookOpen, FileText, PenLine } from "lucide-react"
 import { Ribbon } from "@/components/codex/Ribbon"
 import { rarityLabel } from "@/components/codex/RarityBadge"
 import type { BookSummary } from "@/lib/api/schemas"
+import { readingPercent } from "@/lib/reading-progress"
 import { cn } from "@/lib/utils"
 
 const GEMS = {
@@ -37,6 +38,17 @@ export function StatusRibbon({ status, className }: { status: BookSummary["read_
   if (status === "unread") return <Ribbon tone="oxblood" length={30} title="Unread" className={className} />
   if (status === "abandoned") return <Ribbon tone="navy" length={26} title="Abandoned" className={cn("opacity-70", className)} />
   return null
+}
+
+/** A brass hairline along the foot of the cover of a book being read: how far in the bookmark is. */
+export function ReadingHairline({ book }: { book: Pick<BookSummary, "read_status" | "current_page" | "page_count"> }) {
+  const percent = book.read_status === "reading" ? readingPercent(book.current_page, book.page_count) : null
+  if (percent === null) return null
+  return (
+    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-black/45" role="img" aria-label={`${percent}% read`} title={`${percent}% read`} data-reading-progress="">
+      <span className="block h-full bg-[#d8ae48]" style={{ width: `${percent}%` }} />
+    </span>
+  )
 }
 
 const CHIP = "flex size-[22px] items-center justify-center bg-black/65 text-[#f1dfae] shadow-[0_0_0_1px_rgb(255_255_255/0.12)] backdrop-blur-[2px]"

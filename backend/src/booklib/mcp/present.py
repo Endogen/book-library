@@ -40,6 +40,7 @@ HIDDEN_IN_FULL = {
     "files",
     "price_history",
 }
+RECORD_HIDDEN = {"book_id", "created_at", "updated_at"}
 WISH_HIDDEN_IN_BRIEF = {"cover_image_id", "summary", "live_url", "created_at", "updated_at"}
 
 
@@ -60,7 +61,9 @@ def _cover(view: dict[str, Any], cover_image_id: Any) -> dict[str, Any]:
 
 def full(book: BookOut, include: set[str]) -> dict[str, Any]:
     """Every stored field; ``include`` adds ``files`` and/or ``price_history``."""
-    hidden = HIDDEN_IN_FULL - include
+    hidden: dict[str, Any] = dict.fromkeys(HIDDEN_IN_FULL - include, True)
+    records = {"__all__": dict.fromkeys(RECORD_HIDDEN, True)}
+    hidden.update(readings=records, loans=records, quotes=records)
     return _cover(book.model_dump(mode="json", exclude=hidden), book.cover_image_id)
 
 

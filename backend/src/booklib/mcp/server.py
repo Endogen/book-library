@@ -33,6 +33,7 @@ def load_tools() -> None:
         books,
         lookup,
         organise,
+        records,
         transfer,
         wishlist,
     )

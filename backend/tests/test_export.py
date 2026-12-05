@@ -32,6 +32,7 @@ BOOK_FIELDS = {
     "is_first_edition", "read_status", "started_date", "read_date", "location", "lent_to", "notes",
     "live_price", "live_currency", "live_availability", "live_source", "live_url",
     "live_checked_at", "metadata_source", "created_at", "updated_at", "price_history", "files",
+    "review", "current_page", "readings", "loans", "quotes",
 }  # fmt: skip
 WISH_FIELDS = {
     "id", "title", "subtitle", "authors", "barcode", "isbn10", "publisher", "published_date",

@@ -105,13 +105,14 @@ function FacetGroup({
   )
 }
 
-/** A visitor cannot filter by a digital copy: the backend would not tell them which books have one. */
-const OWNER_ONLY_FLAGS: ReadonlySet<FlagField> = new Set(["has_file"])
+/** A visitor cannot filter by a digital copy or a loan: the backend would not tell them which books have one. */
+const OWNER_ONLY_FLAGS: ReadonlySet<FlagField> = new Set(["has_file", "on_loan"])
 
 const FLAGS: { key: FlagField; label: string }[] = [
   { key: "signed", label: "Signed copy" },
   { key: "first_edition", label: "First edition" },
   { key: "has_file", label: "Has digital copy" },
+  { key: "on_loan", label: "On loan" },
 ]
 
 function RatingMin({ value, onChange }: { value: number | undefined; onChange: (v: number | undefined) => void }) {

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from booklib.errors import ValidationFailed
 from booklib.exporting import format as fmt
-from booklib.exporting import merge
+from booklib.exporting import merge, records_io
 from booklib.exporting.matching import LibraryIndex
 from booklib.exporting.reader import AssetUnavailable
 from booklib.exporting.records import (
@@ -90,9 +90,10 @@ class Children:
 
     points: list[fmt.PricePointRecord] = field(default_factory=list)
     files: list[fmt.FileRecord] = field(default_factory=list)
+    records: records_io.RecordChildren = field(default_factory=records_io.RecordChildren)
 
     def __bool__(self) -> bool:
-        return bool(self.points or self.files)
+        return bool(self.points or self.files or self.records)
 
 
 # --- small helpers ---------------------------------------------------------------------------
@@ -222,7 +223,8 @@ async def _children_to_add(
 ) -> Children:
     """What of the record's price history / files the (existing) book does not have yet."""
     points = _new_points(record.price_history, await _known_points(session, book_id))
-    return Children(points, _new_files(record.files, await _known_hashes(session, book_id)))
+    files = _new_files(record.files, await _known_hashes(session, book_id))
+    return Children(points, files, await records_io.to_add(session, book_id, record))
 
 
 def _point_row(book_id: uuid.UUID, point: fmt.PricePointRecord, taken: set) -> PriceHistory:
@@ -291,6 +293,8 @@ async def _add_children(run: Run, line: int, book_id: uuid.UUID, children: Child
     run.session.add_all(_point_row(book_id, p, taken_points) for p in children.points)
     taken_files = await _taken_ids(run.session, BookFile.id, [f.id for f in children.files])
     sizes = [await _store_file(run, line, book_id, ref, taken_files) for ref in children.files]
+    for warning in await records_io.insert(run.session, book_id, children.records):
+        warn(run, line, warning)
     return sum(sizes)
 
 
@@ -316,10 +320,11 @@ async def _insert_book(run: Run, line: int, book_id: uuid.UUID, record: fmt.Book
     async with run.session.begin_nested():
         run.session.add(Book(id=book_id, **insert_values(record), **columns))
         await run.session.flush()
+        records = await records_io.to_add(run.session, None, record)
         size = await _add_children(
-            run, line, book_id, Children(_unique_points(record), record.files)
+            run, line, book_id, Children(_unique_points(record), record.files, records)
         )
-        await run.session.flush()
+        await records_io.settle(run.session, book_id, record)
     return size
 
 
@@ -405,13 +410,18 @@ async def write_update(
 
 
 async def _apply_update(
-    run: Run, line: int, book: Book, changes: dict[str, Any], children: Children, newest: datetime
+    run: Run,
+    line: int,
+    book: Book,
+    update_: tuple[dict[str, Any], Children, datetime],
+    record: fmt.BookRecord,
 ) -> int:
+    changes, children, newest = update_
     values = await image_changes(run, line, changes)
     async with run.session.begin_nested():
         await write_update(run.session, Book, book.id, values, newest)
         size = await _add_children(run, line, book.id, children)
-        await run.session.flush()
+        await records_io.settle(run.session, book.id, record)
     return size
 
 
@@ -427,7 +437,7 @@ async def _merge_into(run: Run, line: int, record: fmt.BookRecord, book_id: uuid
     size = 0
     if not run.options.dry_run:
         newest = latest(book.updated_at, record.updated_at)
-        size = await _apply_update(run, line, book, dict(changes), children, newest)
+        size = await _apply_update(run, line, book, (dict(changes), children, newest), record)
     run.index.add(
         book_id,
         changes.get("barcode", book.barcode),

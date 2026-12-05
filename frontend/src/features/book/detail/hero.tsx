@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils"
 import { BookActions } from "../book-actions"
 import { TiltCover } from "../tilt-cover"
 import { CountUp } from "./count-up"
+import { HeroReview } from "./review"
 
 /** Soft light from the cover (or the spine colour when there is no picture) behind the hero, with paper grain. */
 function HeroBackdrop({ book }: { book: Book }) {
@@ -156,6 +157,7 @@ export function DetailHero({ book, heroRef, onDeleted }: HeroProps) {
             <Heading book={book} />
             <Labels book={book} />
             <Rating book={book} />
+            <HeroReview book={book} />
             <Stats book={book} />
             <BookActions book={book} context="detail" onDeleted={onDeleted} className="mt-6 print:hidden" />
           </motion.div>

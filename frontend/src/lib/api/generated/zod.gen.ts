@@ -63,6 +63,18 @@ export const zBookIds = z.object({
 });
 
 /**
+ * BookRef
+ *
+ * Enough of a book to name it next to one of its records.
+ */
+export const zBookRef = z.object({
+    authors: z.array(z.string()),
+    cover_image_id: z.uuid().nullable(),
+    id: z.uuid(),
+    title: z.string()
+});
+
+/**
  * BucketOverride
  *
  * Custom bucketing of a numeric dimension: fixed ``size`` or explicit ``edges``.
@@ -609,6 +621,68 @@ export const zLiveBlock = z.object({
 });
 
 /**
+ * LoanCreate
+ */
+export const zLoanCreate = z.object({
+    borrower: z.string().min(1).max(200),
+    due_on: z.iso.date().nullish(),
+    lent_on: z.iso.date().nullish(),
+    note: z.string().max(20000).nullish()
+});
+
+/**
+ * LoanOut
+ */
+export const zLoanOut = z.object({
+    book_id: z.uuid(),
+    borrower: z.string(),
+    created_at: z.iso.datetime(),
+    due_on: z.iso.date().nullable(),
+    id: z.uuid(),
+    lent_on: z.iso.date().nullable(),
+    note: z.string().nullable(),
+    returned_on: z.iso.date().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * LoanUpdate
+ */
+export const zLoanUpdate = z.object({
+    borrower: z.string().min(1).max(200).nullish(),
+    due_on: z.iso.date().nullish(),
+    lent_on: z.iso.date().nullish(),
+    note: z.string().max(20000).nullish(),
+    returned_on: z.iso.date().nullish()
+});
+
+/**
+ * LoanWithBook
+ */
+export const zLoanWithBook = z.object({
+    book: zBookRef,
+    book_id: z.uuid(),
+    borrower: z.string(),
+    created_at: z.iso.datetime(),
+    due_on: z.iso.date().nullable(),
+    id: z.uuid(),
+    lent_on: z.iso.date().nullable(),
+    note: z.string().nullable(),
+    returned_on: z.iso.date().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * LoanPage
+ */
+export const zLoanPage = z.object({
+    items: z.array(zLoanWithBook),
+    limit: z.int(),
+    offset: z.int(),
+    total: z.int()
+});
+
+/**
  * LoginRequest
  */
 export const zLoginRequest = z.object({
@@ -759,6 +833,61 @@ export const zProviderUpdate = z.object({
 });
 
 /**
+ * QuoteCreate
+ */
+export const zQuoteCreate = z.object({
+    note: z.string().max(20000).nullish(),
+    page: z.string().max(20).nullish(),
+    text: z.string().min(1).max(5000)
+});
+
+/**
+ * QuoteOut
+ */
+export const zQuoteOut = z.object({
+    book_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    note: z.string().nullable(),
+    page: z.string().nullable(),
+    text: z.string(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * QuoteUpdate
+ */
+export const zQuoteUpdate = z.object({
+    note: z.string().max(20000).nullish(),
+    page: z.string().max(20).nullish(),
+    text: z.string().min(1).max(5000).nullish()
+});
+
+/**
+ * QuoteWithBook
+ */
+export const zQuoteWithBook = z.object({
+    book: zBookRef,
+    book_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    note: z.string().nullable(),
+    page: z.string().nullable(),
+    text: z.string(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * QuotePage
+ */
+export const zQuotePage = z.object({
+    items: z.array(zQuoteWithBook),
+    limit: z.int(),
+    offset: z.int(),
+    total: z.int()
+});
+
+/**
  * Rarity
  */
 export const zRarity = z.enum([
@@ -798,6 +927,7 @@ export const zBookCreate = z.object({
     categories: z.array(z.string()).max(200).optional().default([]),
     condition: zCondition.nullish(),
     cover_image_id: z.uuid().nullish(),
+    current_page: z.int().gte(0).lte(100000).nullish(),
     dimensions: zDimensions.nullish(),
     edition: z.string().max(500).nullish(),
     is_first_edition: z.boolean().optional().default(false),
@@ -818,6 +948,7 @@ export const zBookCreate = z.object({
     ]).nullish(),
     read_date: z.iso.date().nullish(),
     read_status: zReadStatus.optional().default('unread'),
+    review: z.string().max(20000).nullish(),
     series_index: z.union([
         z.number().gte(0),
         z.string()
@@ -846,6 +977,7 @@ export const zBookFiltersInput = z.object({
     first_edition: z.boolean().nullish(),
     has_file: z.boolean().nullish(),
     language: z.array(z.string()).optional().default([]),
+    on_loan: z.boolean().nullish(),
     pages_max: z.int().gte(0).nullish(),
     pages_min: z.int().gte(0).nullish(),
     price_max: z.union([
@@ -880,6 +1012,7 @@ export const zBookFiltersOutput = z.object({
     first_edition: z.boolean().nullish(),
     has_file: z.boolean().nullish(),
     language: z.array(z.string()).optional().default([]),
+    on_loan: z.boolean().nullish(),
     pages_max: z.int().gte(0).nullish(),
     pages_min: z.int().gte(0).nullish(),
     price_max: z.string().nullish(),
@@ -895,62 +1028,6 @@ export const zBookFiltersOutput = z.object({
 });
 
 /**
- * BookOut
- *
- * Full book record (``Book`` in ARCHITECTURE.md §5).
- */
-export const zBookOut = z.object({
-    authors: z.array(z.string()),
-    barcode: z.string().nullable(),
-    binding: zBinding.nullable(),
-    bought_at: z.string().nullable(),
-    buy_currency: z.string().nullable(),
-    buy_date: z.iso.date().nullable(),
-    buy_price: z.number().nullable(),
-    categories: z.array(z.string()),
-    condition: zCondition.nullable(),
-    cover_image_id: z.uuid().nullable(),
-    created_at: z.iso.datetime(),
-    dimensions: zDimensions.nullable(),
-    edition: z.string().nullable(),
-    files: z.array(zBookFileMeta).optional().default([]),
-    has_file: z.boolean().optional().default(false),
-    id: z.uuid(),
-    is_first_edition: z.boolean(),
-    is_signed: z.boolean(),
-    isbn10: z.string().nullable(),
-    language: z.string().nullable(),
-    lent_to: z.string().nullable(),
-    live_availability: zAvailability.nullable(),
-    live_checked_at: z.iso.datetime().nullable(),
-    live_currency: z.string().nullable(),
-    live_price: z.number().nullable(),
-    live_source: z.string().nullable(),
-    live_url: z.string().nullable(),
-    location: z.string().nullable(),
-    metadata_source: z.string().nullable(),
-    notes: z.string().nullable(),
-    page_count: z.int().nullable(),
-    price_history: z.array(zPricePoint).optional().default([]),
-    published_date: z.string().nullable(),
-    publisher: z.string().nullable(),
-    rarity: zRarity.nullable(),
-    rating: z.number().nullable(),
-    read_date: z.iso.date().nullable(),
-    read_status: zReadStatus,
-    series_index: z.number().nullable(),
-    series_name: z.string().nullable(),
-    spine_color: z.string().nullable(),
-    spine_image_id: z.uuid().nullable(),
-    started_date: z.iso.date().nullable(),
-    subtitle: z.string().nullable(),
-    summary: z.string().nullable(),
-    tags: z.array(z.string()),
-    title: z.string(),
-    updated_at: z.iso.datetime()
-});
-
-/**
  * BookSummary
  */
 export const zBookSummary = z.object({
@@ -963,6 +1040,7 @@ export const zBookSummary = z.object({
     condition: zCondition.nullable(),
     cover_image_id: z.uuid().nullable(),
     created_at: z.iso.datetime(),
+    current_page: z.int().nullable(),
     dimensions: zDimensions.nullable(),
     has_file: z.boolean().optional().default(false),
     id: z.uuid(),
@@ -1015,6 +1093,7 @@ export const zBookUpdate = z.object({
     categories: z.array(z.string()).max(200).optional().default([]),
     condition: zCondition.nullish(),
     cover_image_id: z.uuid().nullish(),
+    current_page: z.int().gte(0).lte(100000).nullish(),
     dimensions: zDimensions.nullish(),
     edition: z.string().max(500).nullish(),
     is_first_edition: z.boolean().optional().default(false),
@@ -1035,6 +1114,7 @@ export const zBookUpdate = z.object({
     ]).nullish(),
     read_date: z.iso.date().nullish(),
     read_status: zReadStatus.optional().default('unread'),
+    review: z.string().max(20000).nullish(),
     series_index: z.union([
         z.number().gte(0),
         z.string()
@@ -1089,6 +1169,112 @@ export const zBooksQuery = z.object({
 export const zCandidateImport = z.object({
     candidate: zBookCandidateInput,
     extra: zBookUpdate.nullish()
+});
+
+/**
+ * ReadingOutcome
+ *
+ * How one read of a book went; a book's ``read_status`` mirrors its latest read.
+ */
+export const zReadingOutcome = z.enum([
+    'reading',
+    'read',
+    'abandoned'
+]);
+
+/**
+ * ReadingCreate
+ */
+export const zReadingCreate = z.object({
+    finished_on: z.iso.date().nullish(),
+    note: z.string().max(20000).nullish(),
+    outcome: zReadingOutcome.optional().default('read'),
+    started_on: z.iso.date().nullish()
+});
+
+/**
+ * ReadingOut
+ */
+export const zReadingOut = z.object({
+    book_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    finished_on: z.iso.date().nullable(),
+    id: z.uuid(),
+    note: z.string().nullable(),
+    outcome: zReadingOutcome,
+    started_on: z.iso.date().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * BookOut
+ *
+ * Full book record (``Book`` in ARCHITECTURE.md §5).
+ */
+export const zBookOut = z.object({
+    authors: z.array(z.string()),
+    barcode: z.string().nullable(),
+    binding: zBinding.nullable(),
+    bought_at: z.string().nullable(),
+    buy_currency: z.string().nullable(),
+    buy_date: z.iso.date().nullable(),
+    buy_price: z.number().nullable(),
+    categories: z.array(z.string()),
+    condition: zCondition.nullable(),
+    cover_image_id: z.uuid().nullable(),
+    created_at: z.iso.datetime(),
+    current_page: z.int().nullable(),
+    dimensions: zDimensions.nullable(),
+    edition: z.string().nullable(),
+    files: z.array(zBookFileMeta).optional().default([]),
+    has_file: z.boolean().optional().default(false),
+    id: z.uuid(),
+    is_first_edition: z.boolean(),
+    is_signed: z.boolean(),
+    isbn10: z.string().nullable(),
+    language: z.string().nullable(),
+    lent_to: z.string().nullable(),
+    live_availability: zAvailability.nullable(),
+    live_checked_at: z.iso.datetime().nullable(),
+    live_currency: z.string().nullable(),
+    live_price: z.number().nullable(),
+    live_source: z.string().nullable(),
+    live_url: z.string().nullable(),
+    loans: z.array(zLoanOut).optional().default([]),
+    location: z.string().nullable(),
+    metadata_source: z.string().nullable(),
+    notes: z.string().nullable(),
+    page_count: z.int().nullable(),
+    price_history: z.array(zPricePoint).optional().default([]),
+    published_date: z.string().nullable(),
+    publisher: z.string().nullable(),
+    quotes: z.array(zQuoteOut).optional().default([]),
+    rarity: zRarity.nullable(),
+    rating: z.number().nullable(),
+    read_date: z.iso.date().nullable(),
+    read_status: zReadStatus,
+    readings: z.array(zReadingOut).optional().default([]),
+    review: z.string().nullable(),
+    series_index: z.number().nullable(),
+    series_name: z.string().nullable(),
+    spine_color: z.string().nullable(),
+    spine_image_id: z.uuid().nullable(),
+    started_date: z.iso.date().nullable(),
+    subtitle: z.string().nullable(),
+    summary: z.string().nullable(),
+    tags: z.array(z.string()),
+    title: z.string(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * ReadingUpdate
+ */
+export const zReadingUpdate = z.object({
+    finished_on: z.iso.date().nullish(),
+    note: z.string().max(20000).nullish(),
+    outcome: zReadingOutcome.nullish(),
+    started_on: z.iso.date().nullish()
 });
 
 /**

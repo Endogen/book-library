@@ -65,6 +65,7 @@ async def test_list_is_public_and_returns_summaries(
         "buy_currency",
         "live_price",
         "live_currency",
+        "current_page",
     }
     assert item["has_file"] is False
     assert "notes" not in item

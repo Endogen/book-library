@@ -46,7 +46,7 @@ export const filterBooks = (books: Book[], group: FilterGroup): Book[] => books.
 
 const ALL_OF = ["author", "tag", "category"] as const
 const ANY_OF = ["rarity", "condition", "read_status", "binding", "language"] as const
-const FLAGS = ["has_file", "signed", "first_edition"] as const
+const FLAGS = ["has_file", "signed", "first_edition", "on_loan"] as const
 const BOUNDS: Record<string, [string, FilterCondition["op"]]> = {
   rating_min: ["rating", "gte"],
   pages_min: ["pages", "gte"],

@@ -2,13 +2,14 @@
 
 import re
 import uuid
+from datetime import date
 from typing import Annotated, Final, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
-from booklib.models.enums import Availability, FileKind
+from booklib.models.enums import Availability, FileKind, ReadingOutcome
 from booklib.schemas.book import BookCreate
-from booklib.schemas.types import CurrencyCode, Money, OutMoney
+from booklib.schemas.types import CurrencyCode, Money, OptText, OutMoney
 from booklib.schemas.wishlist import WishFields
 
 FORMAT_NAME: Final = "codex-library"
@@ -114,6 +115,48 @@ class FileRecord(BaseModel):
     created_at: AwareDatetime | None = None
 
 
+class ReadingRecord(BaseModel):
+    """One read of the book (``readings[]``); the book's reading fields mirror the latest."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: uuid.UUID | None = None
+    started_on: date | None = None
+    finished_on: date | None = None
+    outcome: ReadingOutcome
+    note: OptText = None
+    created_at: AwareDatetime | None = None
+    updated_at: AwareDatetime | None = None
+
+
+class LoanRecord(BaseModel):
+    """One loan of the book (``loans[]``); ``lent_to`` mirrors the open one."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: uuid.UUID | None = None
+    borrower: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    lent_on: date | None = None
+    due_on: date | None = None
+    returned_on: date | None = None
+    note: OptText = None
+    created_at: AwareDatetime | None = None
+    updated_at: AwareDatetime | None = None
+
+
+class QuoteRecord(BaseModel):
+    """A passage kept from the book (``quotes[]``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: uuid.UUID | None = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+    page: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
+    note: OptText = None
+    created_at: AwareDatetime | None = None
+    updated_at: AwareDatetime | None = None
+
+
 class BookRecord(BookCreate):
     """One line of ``books.jsonl``: the editable book fields plus identity, live block,
     timestamps, price history, digital copies and archive references for the images.
@@ -136,6 +179,11 @@ class BookRecord(BookCreate):
     updated_at: AwareDatetime | None = None
     price_history: list[PricePointRecord] = []
     files: list[FileRecord] = []
+    # None: an archive from before the reading log / loans; the log is then built from the
+    # book's read_status / dates and lent_to (exporting/records_io.py).
+    readings: list[ReadingRecord] | None = None
+    loans: list[LoanRecord] | None = None
+    quotes: list[QuoteRecord] = []
 
 
 class WishRecord(WishFields):

@@ -106,7 +106,7 @@ export function TextField({ name, label, hint, required, type = "text", inputMod
   )
 }
 
-export function TextAreaField({ name, label, hint, rows = 4, className, placeholder }: { name: "summary" | "notes"; label: string; hint?: ReactNode; rows?: number; className?: string; placeholder?: string }) {
+export function TextAreaField({ name, label, hint, rows = 4, className, placeholder }: { name: "summary" | "notes" | "review"; label: string; hint?: ReactNode; rows?: number; className?: string; placeholder?: string }) {
   const { register } = useFormContext<BookFormValues>()
   const id = useId()
   const error = useFieldError(name)
@@ -173,11 +173,12 @@ export function SwitchField({ name, label, hint }: { name: "is_signed" | "is_fir
 }
 
 /** A titled group inside a section. */
-export function FieldGroup({ title, children, columns = 2 }: { title?: string; children: ReactNode; columns?: 1 | 2 | 3 }) {
+export function FieldGroup({ title, description, children, columns = 2 }: { title?: string; description?: ReactNode; children: ReactNode; columns?: 1 | 2 | 3 }) {
   const cols = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3" }[columns]
   return (
     <div className="space-y-3">
       {title && <h4 className="eyebrow">{title}</h4>}
+      {description && <p className="-mt-1.5 text-xs text-muted-foreground">{description}</p>}
       <div className={cn("grid gap-4", cols)}>{children}</div>
     </div>
   )

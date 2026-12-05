@@ -35,6 +35,14 @@ class ReadStatus(StrEnum):
     abandoned = "abandoned"
 
 
+class ReadingOutcome(StrEnum):
+    """How one read of a book went; a book's ``read_status`` mirrors its latest read."""
+
+    reading = "reading"
+    read = "read"
+    abandoned = "abandoned"
+
+
 class Availability(StrEnum):
     in_stock = "in_stock"
     out_of_stock = "out_of_stock"

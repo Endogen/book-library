@@ -60,6 +60,25 @@ describe("toPayload", () => {
   })
 })
 
+describe("review and current page", () => {
+  it("loads both from the book and sends the review as text", () => {
+    const pride = valuesFromBook(FIXTURE_BOOKS.find((b) => b.id === "b03")!)
+    expect(pride.current_page).toBe("214")
+    expect(valuesFromBook(FIXTURE_BOOKS[0]).review).toMatch(/^A slow, enormous build/)
+    expect(toPayload(valid({ review: "  Loved it. " })).review).toBe("Loved it.")
+    expect(toPayload(valid({ review: " " })).review).toBeNull()
+  })
+  it("sends the page only while reading (the server keeps it only for an open read)", () => {
+    expect(toPayload(valid({ read_status: "reading", current_page: "120" })).current_page).toBe(120)
+    expect(toPayload(valid({ read_status: "read", current_page: "120" })).current_page).toBeNull()
+  })
+  it("checks the page like the server (a whole number, 0 to 100000)", () => {
+    expect(issues(valid({ read_status: "reading", current_page: "12.5" })).current_page).toBeDefined()
+    expect(issues(valid({ read_status: "reading", current_page: "100001" })).current_page).toBeDefined()
+    expect(issues(valid({ read_status: "reading", current_page: "" })).current_page).toBeUndefined()
+  })
+})
+
 describe("diffPayload", () => {
   const book = valuesFromBook(FIXTURE_BOOKS[0])
   it("is empty for an untouched form", () => {

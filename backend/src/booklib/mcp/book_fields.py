@@ -61,6 +61,10 @@ BOOK_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("location", str, "Physical place, e.g. 'Living room, shelf 3'"),
     FieldSpec("lent_to", str, "Person the book is currently lent to"),
     FieldSpec("notes", str, "Private notes"),
+    FieldSpec(
+        "review", str, "The owner's review: what they thought of the book (public, like rating)"
+    ),
+    FieldSpec("current_page", int, "Page the owner is on; kept only while the book is being read"),
     FieldSpec("cover_url", str, "Public http(s) URL of a cover image; it is downloaded and stored"),
 )
 FIELD_NAMES = tuple(spec.name for spec in BOOK_FIELDS)

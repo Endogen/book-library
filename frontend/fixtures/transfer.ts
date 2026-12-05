@@ -152,6 +152,8 @@ export interface TransferContext {
   books: () => FixtureBook[]
   /** Puts imported books at the top of the collection. */
   addBooks: (added: FixtureBook[]) => void
+  /** Applies an import's changes to a book through the collection's rules (the reading status and borrower become log entries). */
+  updateBook: (book: FixtureBook, changes: Partial<Book>) => void
   newBookId: () => string
   /** The bytes a digital copy serves (its sample document), null when there are none. */
   fileBytes: (file: BookFileMeta) => Uint8Array | null
@@ -575,7 +577,10 @@ export function createTransferRoutes(ctx: TransferContext) {
       return id
     })
     const now = new Date().toISOString()
-    for (const [book, changes, prices] of updates) Object.assign(book, changes, { updated_at: now, price_history: [...book.price_history, ...prices] })
+    for (const [book, changes, prices] of updates) {
+      ctx.updateBook(book, changes)
+      Object.assign(book, { updated_at: now, price_history: [...book.price_history, ...prices] })
+    }
     ctx.addBooks(creates.map((item, i) => newBook(ids[i], item, now)))
   }
 

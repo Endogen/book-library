@@ -8,7 +8,7 @@ import { clothFor } from "@/lib/book-visuals"
 import { humanize } from "@/lib/filters/codec"
 import { SelectMark, authorLine } from "../shared"
 import { edgeThickness } from "./grid-layout"
-import { FlagChips, RarityGem, StatusRibbon } from "./PosterBadges"
+import { FlagChips, RarityGem, ReadingHairline, StatusRibbon } from "./PosterBadges"
 import { usePosterPointer } from "./use-poster-pointer"
 import "./library.css"
 
@@ -110,6 +110,7 @@ function PosterCardView({ book, width, active, selected, selecting, tabbable, ro
               <span className="cx-sheen" />
               <span className="cx-glare" />
               <FlagChips book={book} />
+              <ReadingHairline book={book} />
               <InfoStrip book={book} />
             </span>
             <span className="cx-edge cx-edge-r" />

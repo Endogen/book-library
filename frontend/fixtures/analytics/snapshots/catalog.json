@@ -982,6 +982,22 @@
    "owner_only": true
   },
   {
+   "key": "on_loan",
+   "label": "On loan",
+   "description": "Lent to someone now",
+   "type": "categorical",
+   "value_kind": "bool",
+   "filter_ops": [
+    "eq",
+    "neq"
+   ],
+   "values": null,
+   "buckets": null,
+   "time_grains": null,
+   "natural_order": false,
+   "owner_only": true
+  },
+  {
    "key": "has_barcode",
    "label": "Has barcode",
    "description": "Has an ISBN/EAN barcode",

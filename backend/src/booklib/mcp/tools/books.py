@@ -345,16 +345,19 @@ async def set_reading_status(
 ) -> CallToolResult:
     """Mark a book unread, reading, read or abandoned and keep its dates consistent.
 
-    'reading' sets started_date (today unless given); 'read' sets read_date (today unless given)
-    and keeps an existing started_date; 'abandoned' keeps the start; 'unread' clears both dates.
-    Use this instead of update_book so the reading statistics stay correct."""
+    'reading' starts a read (started today unless given); 'read' / 'abandoned' close the read
+    going on (finished today unless given) or log a new one; 'unread' puts the book back on the
+    to-read pile, its finished reads stay in its reading log (see add_reading for past reads).
+    Use this instead of update_book so the reading log and statistics stay correct."""
     book_uuid = parse_book_id(book_id)
     async with runtime_of(ctx).session() as session:
         current = await books.get_book(session, book_uuid)
+        # only an open read has a start to keep: a finished one's belongs to that read
+        open_start = current.started_date if current.read_status == ReadStatus.reading else None
         dates = reading_dates(
             status,
             today=date.today(),
-            current_started=current.started_date,
+            current_started=open_start,
             started=started_date,
             finished=read_date,
         )

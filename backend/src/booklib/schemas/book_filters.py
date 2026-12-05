@@ -34,6 +34,7 @@ class BookFilters(BaseModel):
     binding: list[Binding] = []
     language: list[str] = []
     has_file: bool | None = None
+    on_loan: bool | None = Field(default=None, description="Lent to someone now (owner only)")
     signed: bool | None = None
     first_edition: bool | None = None
     rating_min: Annotated[float, Field(ge=0, le=5)] | None = None

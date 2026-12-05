@@ -27,6 +27,9 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 ADMIN_PASSWORD = "correct horse battery"
 TABLES = (
     "book_files",
+    "readings",
+    "loans",
+    "quotes",
     "price_history",
     "wishlist_items",
     "books",

@@ -5,7 +5,7 @@
 import { isReadableKind } from "@/lib/readable-kinds"
 import type { Book } from "@/lib/api/schemas"
 
-export type SectionId = "about" | "facts" | "collector" | "market" | "files" | "related"
+export type SectionId = "about" | "facts" | "reading" | "quotes" | "collector" | "lending" | "market" | "files" | "related"
 
 export interface SectionContext {
   authenticated: boolean
@@ -16,7 +16,10 @@ export interface SectionContext {
 export const SECTION_LABEL: Record<SectionId, string> = {
   about: "About",
   facts: "Facts",
+  reading: "Reading",
+  quotes: "Quotes",
   collector: "Collector’s notes",
+  lending: "Lending",
   market: "Live market",
   files: "Digital copies",
   related: "Related",
@@ -34,9 +37,9 @@ export function hasFacts(b: Book): boolean {
 
 export function isCollectorMeaningful(b: Book): boolean {
   const flags = b.is_signed || b.is_first_edition
-  const fields = [b.condition, b.tags, b.categories, b.buy_price, b.buy_date, b.bought_at, b.location, b.lent_to, b.started_date, b.read_date, b.notes]
-  const reading = b.read_status !== null && b.read_status !== "unread"
-  return flags || reading || fields.some(present)
+  // Reading and lending have sections of their own.
+  const fields = [b.condition, b.tags, b.categories, b.buy_price, b.buy_date, b.bought_at, b.location, b.notes]
+  return flags || fields.some(present)
 }
 
 export function hasMarketData(b: Book): boolean {
@@ -48,32 +51,38 @@ export const isReadable = (b: Book) => b.files.some((f) => isReadableKind(f.kind
 const RARE = new Set(["rare", "very_rare", "legendary"])
 export const isCollectible = (b: Book) => (b.rarity !== null && RARE.has(b.rarity)) || b.is_signed || b.is_first_edition
 
-const BASE: Record<SectionId, number> = { about: 100, facts: 80, collector: 70, market: 60, files: 50, related: 10 }
+const BASE: Record<SectionId, number> = { about: 100, facts: 80, reading: 75, quotes: 72, collector: 70, lending: 65, market: 60, files: 50, related: 10 }
 
-function score(id: SectionId, b: Book): number {
-  const base = BASE[id]
-  if (id === "files" && isReadable(b)) return base + (b.binding === "ebook" ? 60 : 35)
-  if (id === "collector" && isCollectible(b)) return base + 20
-  if (id === "market" && isCollectible(b) && hasMarketData(b)) return base + 25
-  return base
+/**
+ * What lifts a section for this book. A book being read, or lent out right now, puts that first after About: it is what
+ * the owner comes to update.
+ */
+const BOOST: Partial<Record<SectionId, (b: Book) => number>> = {
+  files: (b) => (isReadable(b) ? (b.binding === "ebook" ? 60 : 35) : 0),
+  collector: (b) => (isCollectible(b) ? 20 : 0),
+  market: (b) => (isCollectible(b) && hasMarketData(b) ? 25 : 0),
+  reading: (b) => (b.read_status === "reading" ? 25 : 0),
+  lending: (b) => (b.lent_to ? 30 : 0),
+  quotes: (b) => (b.quotes.length ? 10 : 0),
 }
 
-function included(id: SectionId, b: Book, ctx: SectionContext): boolean {
-  switch (id) {
-    case "about":
-      return hasAbout(b)
-    case "facts":
-      return hasFacts(b)
-    case "collector":
-      return isCollectorMeaningful(b) || ctx.authenticated
-    case "market":
-      return hasMarketData(b) || ctx.authenticated
-    case "files":
-      return b.files.length > 0 || ctx.authenticated
-    case "related":
-      return ctx.hasRelated
-  }
+const score = (id: SectionId, b: Book): number => BASE[id] + (BOOST[id]?.(b) ?? 0)
+
+/** Whether a section has something to show; owners also get the ones where they can add something. */
+const HAS_CONTENT: Record<SectionId, (b: Book, ctx: SectionContext) => boolean> = {
+  about: hasAbout,
+  facts: hasFacts,
+  reading: (b) => b.readings.length > 0,
+  quotes: (b) => b.quotes.length > 0,
+  lending: () => false,
+  collector: isCollectorMeaningful,
+  market: hasMarketData,
+  files: (b) => b.files.length > 0,
+  related: (_b, ctx) => ctx.hasRelated,
 }
+const OWNER_ADDS = new Set<SectionId>(["reading", "quotes", "lending", "collector", "market", "files"])
+
+const included = (id: SectionId, b: Book, ctx: SectionContext): boolean => HAS_CONTENT[id](b, ctx) || (ctx.authenticated && OWNER_ADDS.has(id))
 
 export function planSections(book: Book, ctx: SectionContext): SectionId[] {
   const ids = Object.keys(BASE) as SectionId[]
