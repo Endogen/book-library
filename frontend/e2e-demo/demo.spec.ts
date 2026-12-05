@@ -113,6 +113,39 @@ test("a book added by hand gets a page that exists", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "A book made in the demo" }).first()).toBeVisible()
 })
 
+/** A small PNG drawn in the page: the step change is under test here, not the reading of it. */
+async function photoPng(page: Page): Promise<Buffer> {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 300
+    canvas.height = 450
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
+    ctx.fillStyle = "#1d2a4d"
+    ctx.fillRect(0, 0, 300, 450)
+    return canvas.toDataURL("image/png").split(",")[1]
+  })
+  return Buffer.from(base64, "base64")
+}
+
+test("a picked cover photo survives the step change to reading it", async ({ page }) => {
+  // The photo lives only in memory, so the step change must be a soft navigation. With the trailing slash missing from the
+  // router's URL, Next asked for `add/photo.txt`, which a static host does not have, and fell back to a full load.
+  const payloads: string[] = []
+  page.on("response", (res) => {
+    if (res.url().includes("_rsc=") && res.status() === 404) payloads.push(res.url())
+  })
+  await signIn(page)
+  await page.goto("add/photo/")
+  await hydrated(page)
+  await expect(page.getByRole("heading", { name: "Photograph the cover" })).toBeVisible()
+  const png = await photoPng(page)
+  await page.getByTestId("photo-upload-input").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png })
+  await expect(page).toHaveURL(/\/add\/photo\/\?step=read$/)
+  await expect(page.getByTestId("photo-preview")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Photograph the cover" })).toHaveCount(0)
+  expect(payloads).toEqual([])
+})
+
 test("the analytics dashboards render", async ({ page }) => {
   const problems = watchProblems(page)
   await page.goto("analytics/")

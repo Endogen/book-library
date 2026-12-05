@@ -23,7 +23,7 @@ its password.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Static export | `next.config.ts` (`NEXT_PUBLIC_DEMO=1`) | `output: "export"` below a base path; no rewrites, redirects or headers; Cache Components off (PPR cannot be exported); the intercepting preview route is left out (`page.modal.tsx` is only registered by server builds), so a soft link to a book opens its full page; the collection's own `?book=` popup still works |
+| Static export | `next.config.ts` (`NEXT_PUBLIC_DEMO=1`) | `output: "export"` below a base path; no rewrites, redirects or headers; `trailingSlash: true` without the server's `skipTrailingSlashRedirect`, so the router adds the slash to every soft navigation (`/add/photo/?step=read`; without it the page payload is requested as `add/photo.txt`, which 404s and forces a full load); Cache Components off (PPR cannot be exported); the intercepting preview route is left out (`page.modal.tsx` is only registered by server builds), so a soft link to a book opens its full page; the collection's own `?book=` popup still works |
 | Service worker | `frontend/demo/sw.js` | Catches `<base>/api/v1/*` (fetch, XHR and `<img>` alike) and asks the page that made the request for the answer |
 | In-browser API | `src/demo/mock-host.ts`, `fixtures/mock-api.ts` | The same framework-free mock the dev server and the Playwright suite use, hosted by the page |
 | Gate | `src/demo/demo-gate.tsx`, `start.ts` | Holds the app back until the mock is up and the worker controls the page, so no request goes to a host without an API |

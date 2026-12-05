@@ -29,6 +29,15 @@ describe("next.config (the server build)", () => {
     expect(config.output).toBe("export")
   })
 
+  it("keeps /mcp/'s trailing slash on the server, but lets the export's router add the slash its pages need", async () => {
+    // `skipTrailingSlashRedirect` also stops Next's client from normalising hrefs (`__NEXT_MANUAL_TRAILING_SLASH`), so in the
+    // export `router.push("/add/photo?step=read")` fetched `add/photo.txt`, a 404 on a static host, and lost the picked photo.
+    expect((await loadConfig({})).skipTrailingSlashRedirect).toBe(true)
+    const demo = await loadConfig({ NEXT_PUBLIC_DEMO: "1" })
+    expect(demo.trailingSlash).toBe(true)
+    expect(demo.skipTrailingSlashRedirect).toBeFalsy()
+  })
+
   it("pins the site to https with HSTS", async () => {
     const headers = await (await loadConfig({})).headers?.()
     expect(headers?.[0].headers).toContainEqual({ key: "Strict-Transport-Security", value: expect.stringContaining("max-age=") })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { CAPTURE_ROUTE, SCAN_ROUTE, barcodeBack, barcodeHref, barcodeProgress, parseBarcodeRoute, parsePhotoRoute, photoBack, photoHref } from "./wizard"
 
 const q = (s: string) => new URLSearchParams(s)
@@ -54,5 +54,47 @@ describe("photo route", () => {
   it("done needs a book", () => {
     expect(parsePhotoRoute(q("step=done"))).toEqual(CAPTURE_ROUTE)
     expect(parsePhotoRoute(q("step=done&book=x")).book).toBe("x")
+  })
+})
+
+describe("wizard hrefs in the server build and the static export", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  /** What Next's router does to an href before it navigates (and fetches the step's payload). */
+  async function routed(href: string, env: Record<string, string>): Promise<string> {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value)
+    const { normalizePathTrailingSlash } = await import("next/dist/client/normalize-trailing-slash")
+    return normalizePathTrailingSlash(href)
+  }
+  const steps = [
+    photoHref({ ...CAPTURE_ROUTE, step: "read" }),
+    photoHref({ step: "review", title: "Piranesi", author: "Susanna Clarke", book: null }),
+    barcodeHref({ ...SCAN_ROUTE, step: "result", code: "9780441478125" }),
+    barcodeHref({ ...SCAN_ROUTE, mode: "batch" }),
+  ]
+
+  it("are written once, without a trailing slash", () => {
+    expect(steps).toEqual([
+      "/add/photo?step=read",
+      "/add/photo?step=review&title=Piranesi&author=Susanna+Clarke",
+      "/add/barcode?step=result&code=9780441478125",
+      "/add/barcode?mode=batch",
+    ])
+  })
+
+  it("stay as they are in the server build (trailingSlash off)", async () => {
+    for (const href of steps) expect(await routed(href, {})).toBe(href)
+  })
+
+  it("get the slash the export's pages need from the router (trailingSlash on, as next.config sets it for the demo)", async () => {
+    // Under `skipTrailingSlashRedirect` (__NEXT_MANUAL_TRAILING_SLASH) the router would leave them alone and ask a static
+    // host for `add/photo.txt`; next.config.test.ts checks the demo build does not set it.
+    const exported = await Promise.all(steps.map((href) => routed(href, { __NEXT_TRAILING_SLASH: "true" })))
+    expect(exported).toEqual([
+      "/add/photo/?step=read",
+      "/add/photo/?step=review&title=Piranesi&author=Susanna+Clarke",
+      "/add/barcode/?step=result&code=9780441478125",
+      "/add/barcode/?mode=batch",
+    ])
   })
 })

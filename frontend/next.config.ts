@@ -24,6 +24,10 @@ const securityHeaders = [
 
 /** What only a running server can do: proxy the backend, redirect legacy URLs, set response headers. */
 const serverOnly: NextConfig = {
+  // The backend serves /mcp/ with a trailing slash; do not let Next strip it. Server builds only: the flag also stops Next's
+  // client from normalising hrefs, and the export needs its router to add the slash (`/add/photo/?step=read`), or a soft
+  // navigation asks the static host for `add/photo.txt`, 404s and falls back to a full load (losing a picked photo).
+  skipTrailingSlashRedirect: true,
   // The container image (frontend/Dockerfile) runs the self-contained server; `npm start` keeps using the normal build.
   ...(process.env.NEXT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   async rewrites() {
@@ -81,8 +85,6 @@ const nextConfig: NextConfig = {
   // PPR cannot be enabled in a static export; the export is fully static anyway.
   cacheComponents: !DEMO,
   partialPrefetching: !DEMO,
-  // The backend serves /mcp/ with a trailing slash; do not let Next strip it.
-  skipTrailingSlashRedirect: true,
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   turbopack: {
     rules: {
