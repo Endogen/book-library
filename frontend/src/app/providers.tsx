@@ -8,6 +8,7 @@ import { QueryProvider } from "@/components/providers/query-provider"
 import { CommandPaletteProvider } from "@/components/shell/command-palette"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { ShareTargetWorker } from "@/features/add"
 import { AuthUiProvider } from "@/features/auth"
 import { AppearanceRoot } from "@/features/settings"
 import { useRefetchWhenViewerChanges } from "@/lib/api/hooks"
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <AppearanceRoot>
         <HydrationMark />
+        <ShareTargetWorker />
         {DemoGate ? <DemoGate>{app}</DemoGate> : app}
       </AppearanceRoot>
     </ThemeProvider>

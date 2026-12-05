@@ -2,7 +2,12 @@
  * Codex demo service worker. The demo has no server: this worker catches every `<base>/api/v1/*` request and asks
  * the page that made it (which hosts the mock API, see src/demo/mock-host.ts) for the answer. Nothing else is cached
  * or touched, and nothing leaves the browser. Plain JavaScript on purpose: it is copied next to the export as is.
+ * It also answers the installed app's share target (public/share-target.js, beside it in the export): a picture shared
+ * from another app opens the chooser, as in the server build. The export's pages are folders, so it lands on `add/shared/`.
  */
+self.codexPagesEndInSlash = true
+importScripts("share-target.js")
+
 const API = `${new URL(self.registration.scope).pathname}api/v1/`
 const TIMEOUT_MS = 15000
 

@@ -11,6 +11,8 @@ const MAX_BYTES = 25 * 1024 * 1024
 
 interface CaptureStepProps {
   onPhoto: (photo: File) => void
+  /** A problem found before this step showed (a shared picture that could not be used); the step's own replaces it. */
+  notice?: string | null
 }
 
 /** Why a file cannot be used, or null. */
@@ -36,7 +38,7 @@ function Tips() {
 }
 
 /** Step one: take, pick or drop a cover photo. */
-export function CaptureStep({ onPhoto }: CaptureStepProps) {
+export function CaptureStep({ onPhoto, notice = null }: CaptureStepProps) {
   const takeId = useId()
   const pickId = useId()
   const [problem, setProblem] = useState<string | null>(null)
@@ -88,9 +90,9 @@ export function CaptureStep({ onPhoto }: CaptureStepProps) {
         )}
         <p className="text-center text-xs text-muted-foreground sm:col-span-2">or drop a picture here</p>
       </div>
-      {problem && (
+      {(problem ?? notice) && (
         <p role="alert" className="border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          {problem}
+          {problem ?? notice}
         </p>
       )}
       <Tips />

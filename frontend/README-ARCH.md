@@ -198,6 +198,43 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
 - **Mock**: `fixtures/wishlist.ts` (six wishes covering every state, routes with the backend's rules, `fixtures/wishlist.test.ts`);
   the demo hands out deterministic wish ids (`src/demo/mock-host.ts`) so its replay log stays valid.
 
+## Installable app and share target
+
+- **Manifest**: `app/manifest.webmanifest`, a static file Next serves and links from every page. Name, `display: standalone`,
+  start page, the paper colours and three PNG icons in `public/icons/` (192 and 512 px "any", 512 px "maskable"), drawn from
+  `app/icon.svg` by `node scripts/make-app-icons.mjs`. Static on purpose: a generated `manifest.ts` is a route handler, which
+  the static export only builds with `dynamic = "force-static"`, and Cache Components rejects that in the server build. Its URLs
+  are relative (`./`, `icons/...`, `share-target`), so the browser resolves them against the manifest's own address and the
+  GitHub Pages export below `/book-library/` installs too. That is all Chrome asks for to install; there is no offline mode.
+- **Share target** (Android only: Chrome and other Chromium browsers list an *installed* web app in the system share sheet; iOS
+  and desktop have no share targets). The manifest's `share_target` POSTs a shared picture (`multipart/form-data`, field `image`,
+  `image/*`) to `share-target`. No page lives there: the service worker answers the POST in the browser
+  (`public/share-target.js`), keeps the first picture in Cache Storage and redirects (303) to the chooser `/add/shared?shared=1`
+  (`?shared=none` when the share carried no picture). This is the bridge to scanner apps such as MakeACopy: scan there, "Share"
+  to Codex.
+- **Chooser** (`/add/shared`, `features/add/shared/shared-choice.tsx`, owner only like every add page: a visitor signs in first
+  and finds the picture waiting): shows the picture (`peekSharedImage`, which leaves it stashed) and offers two uses. *Add a book
+  from this photo* opens `/add/photo?shared=1`: the photo flow takes the picture (`use-shared-photo.ts`) and starts at "read",
+  replacing that address. *Use as the cover of a book I own* searches the collection (the newest books before typing) and opens
+  `/books/<id>/edit?shared=1`: the edit page takes the picture (`book-form/shared-cover.ts`), drops `?shared` from the address,
+  and opens the form with it as the new cover (`BookForm`'s `startCover`, a change against the saved cover) and the crop/rotate
+  editor open on it (`CoverField`'s `startEditing`; the editor itself is unchanged). Nothing is saved until Save. The hand-off
+  (`lib/shared-image.ts`: `peekSharedImage`, `takeSharedImage`, the names the worker uses) and `hooks/use-take-shared-image.ts`
+  (take once per landing) sit below both features, because `add` already depends on `book-form`.
+- **Service worker**: `public/sw.js` (imports `share-target.js`) is registered from every page by `ShareTargetWorker`
+  (`features/add`, mounted in `app/providers.tsx`) with scope `/share-target`, the share URL alone: it controls no page, so it
+  never stands between a page and its requests (Playwright's WebKit stops seeing a controlled page's requests in `page.route`).
+  The demo registers its own worker for the whole site and imports the same `share-target.js` (`demo/sw.js`, which sets
+  `codexPagesEndInSlash` so the redirect goes to the export's folder-style `add/shared/`; without the slash the exported page
+  loses its query), so nothing is registered there. Without a worker (cleared site data, a browser without them) a share reaches
+  the server, which has no page at `/share-target`.
+- **Tests**: `lib/shared-image.test.ts` runs the worker script against Node's Request/FormData and an in-memory Cache Storage,
+  peeks and takes the picture with the app's own functions, and checks the manifest sends shares to that worker in that field;
+  `app/manifest.test.ts` (install fields, icon sizes read from the PNGs, relative URLs); `e2e/share-target.spec.ts` submits a real
+  multipart form to the manifest's share URL (a navigation POST, which meets the worker the way a share does), then follows both
+  uses (the photo flow reads the shared JPEG; the edit page saves it as Piranesi's cover after a rotation), the visitor path and a
+  share without a picture. `e2e-demo/demo.spec.ts` shares a picture to the exported demo, whose own worker answers.
+
 ## Fixtures, mock server, tests
 
 - `fixtures/books.ts`: 12 books (3 without cover to exercise the fallback) with generated SVG covers. `fixtures/mock-api.ts`:

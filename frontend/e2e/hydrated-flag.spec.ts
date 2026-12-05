@@ -6,7 +6,7 @@ import { expect, test } from "./support/test"
  * inert (`aria-hidden`, `inert`); if a Suspense section of the page is still server HTML at that moment, React later
  * hydrates it against attributes it did not render and logs a mismatch.
  */
-const ROUTES = ["/", "/books/b01", "/analytics", "/settings", "/add/manual", "/wishlist", "/login"]
+const ROUTES = ["/", "/books/b01", "/analytics", "/settings", "/add/manual", "/add/shared?shared=1", "/wishlist", "/login"]
 
 test.describe("the hydrated flag", () => {
   for (const route of ROUTES) {
