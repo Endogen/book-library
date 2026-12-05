@@ -699,3 +699,9 @@ Six parallel reviews (architecture, dead code and workarounds, backend core, bac
 - **Why**: a design experiment the owner kept: the double frame looked busy, and the full-screen widget stacked three lines. The widget's existing `shadow-none` never applied: unconfigured, `cn` kept both `shadow-paper` and `shadow-none` and the paper shadow won.
 - **Proof**: before/after screenshots of the book preview, full-screen widget, Manage dashboards and Goals (dark, desktop); a probe of the full-screen card's computed style (`box-shadow` was the paper shadow before, none after); `cn` merge checked by hand (`shadow-paper` + `shadow-none` gives `shadow-none`). tsc, ESLint, full vitest (1421 passed).
 - **Follow-up**: the view switcher's sliding highlight drops its own border too (`view-switcher.tsx`); the chosen view keeps its card fill, paper shadow and brass underline inside the group's single frame.
+- **Follow-up 2**: the highlight also drops its card fill and shadow: the chosen view is marked only by its brighter label and the sliding brass underline. Checked in dark and light (screenshots); the highlight e2e passes on all three viewports.
+
+### CI: a test run that crosses midnight no longer fails the reading-status test
+- **What**: `test_set_reading_status_stamps_today_by_default` reads the date just before and after the MCP call and accepts either, instead of a `TODAY` taken when the module was imported.
+- **Why**: CI on 9635008 ran across midnight UTC: the module was imported on 2026-12-04, the tool stamped 2026-12-05, so two cases failed although the tool was right. No other test or module snapshots the date at import.
+- **Proof**: the failed run's log (`assert '2026-12-05' == '2026-12-04'`); `tests/mcp/test_books.py` 23 passed, ruff, mypy clean.

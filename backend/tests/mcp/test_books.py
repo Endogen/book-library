@@ -13,8 +13,6 @@ from tests.helpers import LIBRARY, ean13, epub_bytes, png_bytes
 from tests.mcp.support import call, connect, payload, text_of
 from tests.providers.support import FakeWeb
 
-TODAY = date.today().isoformat()
-
 
 async def add(client: Client, **fields: Any) -> dict[str, Any]:
     return payload(await call(client, "add_book", **fields))["book"]
@@ -245,11 +243,14 @@ async def test_set_reading_status_stamps_today_by_default(
 ) -> None:
     async with connect(app, token) as client:
         book = await add(client, title="Status")
+        # Read around the call, not once at import: a run that crosses midnight stamps tomorrow.
+        before = date.today().isoformat()
         result = payload(
             await call(client, "set_reading_status", book_id=book["id"], status=status)
         )
+        after = date.today().isoformat()
     assert result["read_status"] == status
-    assert result[date_key] == TODAY
+    assert before <= result[date_key] <= after
 
 
 async def test_marking_read_keeps_the_start_date_and_unread_clears_both(
