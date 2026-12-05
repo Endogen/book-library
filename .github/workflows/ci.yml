@@ -16,6 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docker-build:
+    name: Docker build (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        component: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      # Exercise the actual Docker contexts: local builds cannot catch .dockerignore omissions.
+      - run: docker build --tag codex-ci:${{ matrix.component }} ${{ matrix.component }}
+
   backend:
     name: Backend (ruff, mypy, pytest)
     runs-on: ubuntu-latest

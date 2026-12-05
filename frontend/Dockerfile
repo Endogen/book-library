@@ -8,13 +8,12 @@ COPY scripts ./scripts
 # postinstall copies the pdf.js worker out of node_modules
 RUN npm ci
 
-FROM node:24-slim AS build
-WORKDIR /app
+# Reuse the dependency layer instead of copying node_modules into a second layer.
+FROM deps AS build
 ARG BOOKLIB_BACKEND_URL=http://backend:8000
 ENV BOOKLIB_BACKEND_URL=$BOOKLIB_BACKEND_URL NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+RUN npm run build && rm -rf .next/cache
 
 FROM node:24-slim
 WORKDIR /app

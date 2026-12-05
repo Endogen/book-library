@@ -4,6 +4,6 @@ node_modules
 .git
 test-results*
 playwright-report
-e2e*
+# Keep e2e helpers: included Playwright configs import them during type checking.
 .env*
 tsconfig.tsbuildinfo
