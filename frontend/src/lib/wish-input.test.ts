@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { wishItemSchema } from "@/lib/api/schemas"
-import { wishFromCandidate, wishInputOf } from "./wish-input"
+import { wishFromCandidate } from "./wish-input"
 
 describe("wishFromCandidate", () => {
   it("keeps what the provider knows, as the backend wants it, and leaves the rest out", () => {
@@ -43,18 +42,5 @@ describe("wishFromCandidate", () => {
 
   it("reads the wizard's per-field choice (page count as text)", () => {
     expect(wishFromCandidate({ title: "x", page_count: "304" }).page_count).toBe(304)
-  })
-})
-
-describe("wishInputOf", () => {
-  it("is every writable field of an item and nothing the server computes", () => {
-    const item = wishItemSchema.parse({ id: "w1", title: "Solaris", priority: "high", live_price: 9, owned_book_id: "b1", target_price: 10 })
-    const input = wishInputOf(item)
-    expect(input.title).toBe("Solaris")
-    expect(input.priority).toBe("high")
-    expect(input.target_price).toBe(10)
-    expect(Object.keys(input)).not.toContain("live_price")
-    expect(Object.keys(input)).not.toContain("owned_book_id")
-    expect(Object.keys(input)).not.toContain("id")
   })
 })

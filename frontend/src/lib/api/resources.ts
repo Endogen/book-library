@@ -61,7 +61,8 @@ export const wishlistApi = {
   get: (id: string, signal?: AbortSignal) => api.get(`/wishlist/${encodeURIComponent(id)}`, { schema: wishItemSchema, signal }),
   create: (input: WishInput) => api.post("/wishlist", input, { schema: wishItemSchema }),
   update: (id: string, patch: WishPatch) => api.patch(`/wishlist/${encodeURIComponent(id)}`, patch, { schema: wishItemSchema }),
-  remove: (id: string) => api.delete(`/wishlist/${encodeURIComponent(id)}`),
+  /** `keepalive`: the page sends a removal it was still offering to undo as the tab closes, so it must outlive the page. */
+  remove: (id: string) => api.delete(`/wishlist/${encodeURIComponent(id)}`, { init: { keepalive: true } }),
   /** Bought it: the item becomes a book of the collection (one transaction); answers the new book. */
   acquire: (id: string, purchase: WishPurchase) => api.post(`/wishlist/${encodeURIComponent(id)}/acquire`, purchase, { schema: bookSchema }),
   refreshLive: (id: string) => api.post(`/wishlist/${encodeURIComponent(id)}/live/refresh`, undefined, { schema: wishLiveRefreshSchema }),

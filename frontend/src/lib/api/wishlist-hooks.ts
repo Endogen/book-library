@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { useCallback } from "react"
 import { invalidateBooks, useAuth } from "./hooks"
 import { qk } from "./keys"
 import { wishlistApi } from "./resources"
@@ -39,22 +40,20 @@ export function useUpdateWish() {
   })
 }
 
-/** Removes at once from the cached list (the row leaves without waiting) and puts it back if the server refuses. */
-export function useRemoveWish() {
+/**
+ * Sends a removal and drops the item from the cached list once the server agrees. The page calls it only when the
+ * removal can no longer be undone (features/wishlist/use-undoable-removal.ts); until then it just hides the row.
+ */
+export function useRemoveWishNow() {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (item: WishItem) => wishlistApi.remove(item.id),
-    onMutate: async (item) => {
-      await qc.cancelQueries({ queryKey: qk.wishlist.list })
-      const previous = qc.getQueryData<WishPage>(qk.wishlist.list)
-      patchCached(qc, item.id, null)
-      return { previous }
+  return useCallback(
+    async (id: string) => {
+      await wishlistApi.remove(id)
+      patchCached(qc, id, null)
+      void refetchWishlist(qc)
     },
-    onError: (_error, _item, context) => {
-      if (context?.previous) qc.setQueryData(qk.wishlist.list, context.previous)
-    },
-    onSettled: () => refetchWishlist(qc),
-  })
+    [qc],
+  )
 }
 
 /** Bought it: the item becomes a book. The collection, facets and analytics change too. */

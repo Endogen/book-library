@@ -188,6 +188,10 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
   verdict ("At your price", "€3.99 over your €9.00", sold out), "Bought it" (asks only price, date and shop; details, cover and
   today's quote travel with the book), and a menu (check today's price, open the offer, edit, remove with undo). An item the
   collection has meanwhile (`owned_book_id`) says so and offers to remove it.
+- **Remove and undo** (`use-undoable-removal.ts`): the row is hidden at once, but the `DELETE` waits while "Undo" is offered
+  and goes out when the toast times out or is dismissed, when the page is left (unmount), or when the tab closes (`pagehide`,
+  sent with `keepalive`). Undo only shows the row again: re-creating the wish would lose its id, place and price check, and
+  the server refuses to add a wish for a book owned meanwhile (409), the very item the row offers to remove.
 - **Backup**: a whole-library `.codex` carries the wishlist; the import preview says what happens to it (`wishlistNote` in
   `data/import/import-result.ts`), and an archive whose only news is wishes can still be confirmed (`changeCount`). The
   demo's in-browser export does not carry wishes yet.

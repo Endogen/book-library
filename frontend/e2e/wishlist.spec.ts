@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { MOCK_CODES } from "../fixtures/lookup"
-import { hydrated, typeBarcode } from "./support/add"
+import { hydrated, requestsTo, typeBarcode } from "./support/add"
 import { expect, expectNoHorizontalScroll, test } from "./support/test"
 
 /** Below 768px the header's button gives way to the floating "+", which opens the same dialog on this page. */
@@ -13,6 +13,11 @@ async function openWishlist(page: Page) {
   await page.goto("/wishlist")
   await hydrated(page)
   await expect(rows(page).first()).toBeVisible()
+}
+
+async function removeWish(page: Page, title: string) {
+  await row(page, title).getByRole("button", { name: `More for ${title}` }).click()
+  await page.getByRole("menuitem", { name: "Remove from wishlist" }).click()
 }
 
 async function openAddDialog(page: Page) {
@@ -128,14 +133,66 @@ test.describe("wishlist", () => {
     expect(problems).toEqual([])
   })
 
-  test("removing a wish can be undone", async ({ page, mock }) => {
+  // "The Left Hand of Darkness" is owned meanwhile: a wish for it could not be added again, but Undo must bring it back.
+  for (const title of ["Wolf Hall", "The Left Hand of Darkness"]) {
+    test(`removing "${title}" can be undone, and it comes back as it was`, async ({ page, mock }) => {
+      mock.session.authed = true
+      await openWishlist(page)
+      const before = await rows(page).allInnerTexts()
+      await removeWish(page, title)
+      await expect(row(page, title)).toHaveCount(0)
+      await page.getByRole("button", { name: "Undo" }).click()
+      await expect(row(page, title)).toBeVisible()
+      expect(await rows(page).allInnerTexts(), "same place, same details").toEqual(before)
+      expect(requestsTo(mock.requests, "DELETE /api/v1/wishlist"), "nothing was deleted").toEqual([])
+      await page.reload()
+      await hydrated(page)
+      await expect(row(page, title)).toBeVisible()
+    })
+  }
+
+  test("a removal reaches the server once its Undo is gone, and stays removed", async ({ page, mock }) => {
     mock.session.authed = true
     await openWishlist(page)
-    await row(page, "Wolf Hall").getByRole("button", { name: "More for Wolf Hall" }).click()
-    await page.getByRole("menuitem", { name: "Remove from wishlist" }).click()
+    await removeWish(page, "Wolf Hall")
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+    expect(requestsTo(mock.requests, "DELETE /api/v1/wishlist"), "not while it can be undone").toEqual([])
+    await page.mouse.move(0, 0) // a toast under the pointer stays open
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 15_000 })
+    await expect.poll(() => requestsTo(mock.requests, "DELETE /api/v1/wishlist")).toEqual(["DELETE /api/v1/wishlist/w-wolf-hall"])
+    await page.reload()
+    await hydrated(page)
+    await expect(rows(page).first()).toBeVisible()
     await expect(row(page, "Wolf Hall")).toHaveCount(0)
-    await page.getByRole("button", { name: "Undo" }).click()
-    await expect(row(page, "Wolf Hall")).toBeVisible()
+  })
+
+  test("going elsewhere in the app while Undo is still offered removes the wish", async ({ page, mock }) => {
+    mock.session.authed = true
+    await openWishlist(page)
+    await removeWish(page, "Wolf Hall")
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+    await page.getByRole("link", { name: "Collection" }).locator("visible=true").first().click()
+    await page.waitForURL("/")
+    await expect.poll(() => requestsTo(mock.requests, "DELETE /api/v1/wishlist")).toEqual(["DELETE /api/v1/wishlist/w-wolf-hall"])
+  })
+
+  test("closing the page while Undo is still offered still sends the removal", async ({ page, mock }) => {
+    mock.session.authed = true
+    // Chromium does not let Playwright intercept a request made while the page unloads, so record what the page asks for.
+    await page.addInitScript(() => {
+      const fetch = window.fetch
+      window.fetch = (input, init) => {
+        if (init?.method === "DELETE") localStorage.setItem("unload-delete", JSON.stringify({ url: String(input), keepalive: init.keepalive }))
+        return fetch(input, init)
+      }
+    })
+    await openWishlist(page)
+    await removeWish(page, "Wolf Hall")
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+    await page.goto("/")
+    await hydrated(page)
+    const sent = await page.evaluate(() => JSON.parse(localStorage.getItem("unload-delete") ?? "null"))
+    expect(sent, "sent as the page left, with keepalive so it outlives the page").toEqual({ url: expect.stringMatching(/\/wishlist\/w-wolf-hall$/), keepalive: true })
   })
 
   test("the add wizard can put a scanned book on the wishlist instead", async ({ page, mock }) => {

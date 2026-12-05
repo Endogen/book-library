@@ -12,14 +12,14 @@ import { RequireAuth } from "@/features/auth"
 import { isApiError } from "@/lib/api/errors"
 import { useSettings } from "@/lib/api/hooks"
 import type { WishItem } from "@/lib/api/schemas"
-import { useAddWish, useRefreshWishPrice, useRemoveWish, useWishlist } from "@/lib/api/wishlist-hooks"
+import { useRefreshWishPrice, useWishlist } from "@/lib/api/wishlist-hooks"
 import { formatCurrency } from "@/lib/format"
-import { wishInputOf } from "@/lib/wish-input"
 import { AddWishDialog } from "./add-wish-dialog"
 import { BoughtDialog } from "./bought-dialog"
 import { EditWishDialog } from "./edit-wish-dialog"
 import { filterWishes, sortWishes, summarize } from "./model"
 import { useProviderName } from "./use-provider-name"
+import { useUndoableRemoval } from "./use-undoable-removal"
 import { useWishlistUrl } from "./use-wishlist-url"
 import { WishLedger } from "./wish-ledger"
 import { WishRow, type WishActions } from "./wish-row"
@@ -46,19 +46,13 @@ function EmptyWishlist({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-function useRowActions(setBought: (i: WishItem) => void, setEditing: (i: WishItem) => void, locale: string) {
-  const remove = useRemoveWish()
-  const restore = useAddWish()
+function useRowActions(setBought: (i: WishItem) => void, setEditing: (i: WishItem) => void, remove: (i: WishItem) => void, locale: string) {
   const refresh = useRefreshWishPrice()
   const providerName = useProviderName()
   const actions: WishActions = {
     bought: setBought,
     edit: setEditing,
-    remove: (item) =>
-      remove.mutate(item, {
-        onSuccess: () => toast(`Removed “${item.title}”`, { action: { label: "Undo", onClick: () => restore.mutate(wishInputOf(item)) } }),
-        onError: (error) => toast.error(isApiError(error) ? error.message : "Could not remove it."),
-      }),
+    remove,
     refresh: (item) =>
       refresh.mutate(item.id, {
         onSuccess: ({ item: next, answered, failed }) => {
@@ -152,8 +146,11 @@ function WishlistBody() {
   const { siteCurrency, locale } = useSiteFormat()
   const [bought, setBought] = useState<WishItem | null>(null)
   const [editing, setEditing] = useState<WishItem | null>(null)
-  const { actions, refreshing } = useRowActions(setBought, setEditing, locale)
-  const items = query.data?.items ?? NO_ITEMS
+  const removal = useUndoableRemoval()
+  const { actions, refreshing } = useRowActions(setBought, setEditing, removal.remove, locale)
+  const loaded = query.data?.items ?? NO_ITEMS
+  // a removal that can still be undone hides its row; the server keeps the wish until it can't
+  const items = useMemo(() => (removal.hidden.size > 0 ? loaded.filter((item) => !removal.hidden.has(item.id)) : loaded), [loaded, removal.hidden])
   const openAdd = () => url.openAdd("isbn")
 
   return (
