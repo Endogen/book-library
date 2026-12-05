@@ -79,7 +79,9 @@ def upgrade() -> None:
     op.execute(LOANS)
     op.execute(QUOTES)
     op.execute("CREATE INDEX ix_readings_book ON readings (book_id)")
-    op.execute("CREATE UNIQUE INDEX ux_readings_open ON readings (book_id) WHERE outcome = 'reading'")
+    op.execute(
+        "CREATE UNIQUE INDEX ux_readings_open ON readings (book_id) WHERE outcome = 'reading'"
+    )
     op.execute("CREATE INDEX ix_loans_book ON loans (book_id)")
     op.execute("CREATE UNIQUE INDEX ux_loans_open ON loans (book_id) WHERE returned_on IS NULL")
     op.execute("CREATE INDEX ix_quotes_book ON quotes (book_id)")
