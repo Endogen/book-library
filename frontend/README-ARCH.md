@@ -198,6 +198,20 @@ renders `app/books/[id]/page.tsx` (`BookDetail`). The preview's Open/Read/Edit a
 - **Mock**: `fixtures/wishlist.ts` (six wishes covering every state, routes with the backend's rules, `fixtures/wishlist.test.ts`);
   the demo hands out deterministic wish ids (`src/demo/mock-host.ts`) so its replay log stays valid.
 
+## Cover editor (straighten, crop, rotate)
+
+- **`features/book-form/cover-editor.tsx`** opens from "Crop or rotate" on any picked cover. Order of the edit (`Edit` in
+  `image-ops.ts`): straighten (optional four corners), then rotate, then crop to a ratio; `applyEdit` renders it on a canvas.
+- **Straighten corners** (`corner-picker.tsx`): four handles on the photo (drag, or focus one and use the arrow keys, Shift for
+  bigger steps), outside of the cover dimmed, a 3x loupe above the finger while dragging. Crossed corners are refused
+  (`isConvex`). The corners are stored as fractions of the upright photo.
+- **The math** (`perspective.ts`, pure and unit-tested without a canvas): the homography from the output rectangle to the
+  quad (8x8 solve), inverse mapping with bilinear sampling. The photo is scaled to at most twice the output first (a 12 MP
+  phone photo never needs more), and the output is as wide as the cover's longer top/bottom edge and as tall as its longer
+  side; the ratio buttons correct the proportions one photo cannot tell. Automatic corner detection is a later step.
+- **Tests**: `perspective.test.ts`, `corner-picker.test.tsx`, `image-ops.test.ts`; `e2e/cover-straighten.spec.ts` paints a
+  skewed red cover on a grey photo in the page, drags the four handles onto it and checks the preview is all cover, upright.
+
 ## Reading log, loans, quotes and review
 
 - **Contract**: `docs/design/book-records.md`. A book carries `readings[]`, `loans[]` (owner only), `quotes[]`, `review` and
