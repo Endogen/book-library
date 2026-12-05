@@ -1,7 +1,7 @@
 import { Suspense } from "@/components/suspense"
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
-import { bookMetadata } from "@/features/book/server"
+import { RequestTimeMetadata, bookMetadata } from "@/features/book/server"
 import { BookDetail } from "@/features/book"
 import { PageShell } from "@/components/codex/PageShell"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,14 +19,17 @@ async function Detail({ params }: { params: PageProps<"/books/[id]">["params"] }
 /** Full-page book detail (direct visit, refresh, or the preview's "Open"). */
 export default function Page({ params }: PageProps<"/books/[id]">) {
   return (
-    <Suspense
-      fallback={
-        <PageShell width="prose">
-          <Skeleton className="h-72 w-full" />
-        </PageShell>
-      }
-    >
-      <Detail params={params} />
-    </Suspense>
+    <>
+      <Suspense
+        fallback={
+          <PageShell width="prose">
+            <Skeleton className="h-72 w-full" />
+          </PageShell>
+        }
+      >
+        <Detail params={params} />
+      </Suspense>
+      <RequestTimeMetadata />
+    </>
   )
 }

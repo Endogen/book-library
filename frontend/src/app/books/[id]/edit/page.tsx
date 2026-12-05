@@ -1,7 +1,7 @@
 import { DEMO } from "@/demo/config"
 import { bookParams } from "@/demo/dataset"
 import { AddRoute } from "@/features/add"
-import { bookMetadata } from "@/features/book/server"
+import { RequestTimeMetadata, bookMetadata } from "@/features/book/server"
 import { EditBook } from "@/features/book-form"
 
 /** The static export (GitHub Pages demo) must name every id it renders; a server build renders them on demand. */
@@ -16,8 +16,11 @@ async function Editor({ params }: { params: PageProps<"/books/[id]/edit">["param
 
 export default function Page({ params }: PageProps<"/books/[id]/edit">) {
   return (
-    <AddRoute width="prose">
-      <Editor params={params} />
-    </AddRoute>
+    <>
+      <AddRoute width="prose">
+        <Editor params={params} />
+      </AddRoute>
+      <RequestTimeMetadata />
+    </>
   )
 }

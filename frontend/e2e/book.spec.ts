@@ -46,6 +46,19 @@ test.describe("preview", () => {
     expect(problems).toEqual([])
   })
 
+  test("on a phone the drawer opens straight onto the cover, its swipe handle laid over it", async ({ page, mock }) => {
+    void mock
+    await page.setViewportSize({ width: 577, height: 1218 })
+    await page.goto("/?view=list&book=b04")
+    await hydrated(page)
+    const popup = page.locator("[data-slot=drawer-popup]")
+    await expect(popup).toBeVisible()
+    // The handle used to take a 12 px band of its own above the cover, which read as empty space at the top of the sheet.
+    const [sheet, content, handle] = await Promise.all(["[data-slot=drawer-popup]", "[data-slot=drawer-content]", "[data-slot=drawer-swipe-handle]"].map((s) => page.locator(s).boundingBox()))
+    expect(content!.y - sheet!.y).toBeLessThanOrEqual(1) // the top border
+    expect(handle!.y).toBeLessThan(content!.y + 2)
+  })
+
   test("offers Read online to the owner for books with a readable copy, and nothing owner-only to visitors", async ({ page, mock }) => {
     await page.goto("/?book=b01")
     const dialog = page.getByRole("dialog")

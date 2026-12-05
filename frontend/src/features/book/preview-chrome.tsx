@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { cn } from "@/lib/utils"
 import { PreviewCloseContext } from "./use-preview-nav"
+
+/** The drawer's swipe handle laid over the content (positioned against the fixed popup), with a bar that shows on the cover band. */
+const FLOATING_HANDLE =
+  "*:data-[slot=drawer-swipe-handle]:absolute *:data-[slot=drawer-swipe-handle]:inset-x-0 *:data-[slot=drawer-swipe-handle]:top-0 *:data-[slot=drawer-swipe-handle]:after:bg-foreground/30"
 
 interface ChromeProps {
   onClose: () => void
@@ -48,7 +53,9 @@ export function PreviewModal({ onClose, children, label }: ChromeProps) {
         </Dialog>
       ) : (
         <Drawer open={open} onOpenChange={change} onOpenChangeComplete={complete} showSwipeHandle>
-          <DrawerContent className="max-h-[92dvh]">
+          {/* The swipe handle floats over the top of the cover band instead of taking a band of its own, which read as empty
+              space above the cover (in the dark theme `bg-muted` is all but the popover's colour, so the bar was invisible). */}
+          <DrawerContent className={cn("max-h-[92dvh]", FLOATING_HANDLE)}>
             <DrawerTitle className="sr-only">{label}</DrawerTitle>
             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>
           </DrawerContent>
