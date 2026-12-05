@@ -1,7 +1,8 @@
 "use client"
 
+import { useRoutePath } from "@/hooks/use-route-path"
 import { ArrowDown, ArrowUp, Copy, LayoutTemplate, Plus, RotateCcw, Settings2, Trash2 } from "lucide-react"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -116,7 +117,7 @@ const CLOSE_MS = 350
 
 function useManage(close: () => void) {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = useRoutePath()
   const list = useDashboards()
   const create = useCreateDashboard()
   const remove = useDeleteDashboard()

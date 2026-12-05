@@ -1,8 +1,8 @@
 "use client"
 
+import { useRoutePath } from "@/hooks/use-route-path"
 import { LayoutGrid } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { useState, type ReactNode } from "react"
 import { Suspense } from "@/components/suspense"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { AnalyticsNav, TOOLS } from "./analytics-nav"
 
 /** Phones and tablets: a tab strip (dashboards sheet + tools) instead of the rail. */
 function MobileTabs() {
-  const pathname = usePathname()
+  const pathname = useRoutePath()
   const [open, setOpen] = useState(false)
   const onTool = TOOLS.some((t) => t.href === pathname)
   return (

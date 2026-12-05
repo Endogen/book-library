@@ -66,6 +66,19 @@ test("a wrong password is refused, the demo password signs in", async ({ page })
   await expect(page.getByRole("button", { name: "Owner menu" })).toBeVisible()
 })
 
+test("the main navigation marks the section it is in, though every address here ends in a slash", async ({ page }) => {
+  await signIn(page)
+  await page.goto("")
+  await hydrated(page)
+  // The top bar from md up, the bottom bar on phones: both are "Primary", one is shown.
+  const nav = page.getByRole("navigation", { name: "Primary" }).locator("visible=true")
+  for (const [name, path] of [["Wishlist", "wishlist/"], ["Analytics", "analytics/"], ["Collection", ""]] as const) {
+    await nav.getByRole("link", { name, exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname.endsWith(`/${path}`))
+    await expect(nav.locator("[aria-current=page]")).toHaveText(name)
+  }
+})
+
 test("an edit survives the navigation it causes, and Start over takes it back", async ({ page }) => {
   const problems = watchProblems(page)
   await signIn(page)

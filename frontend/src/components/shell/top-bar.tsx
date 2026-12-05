@@ -1,8 +1,8 @@
 "use client"
 
+import { useRoutePath } from "@/hooks/use-route-path"
 import { Command as CommandIcon, Plus } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -61,7 +61,7 @@ interface TopBarProps {
 
 /** Sticky header. Desktop: brand · nav · search · view switcher · actions. Mobile: brand · search · actions (+ view switcher row). */
 export function TopBar({ authMenu, viewSwitcher, compactViewSwitcher }: TopBarProps) {
-  const pathname = usePathname()
+  const pathname = useRoutePath()
   const { authenticated } = useAuth()
   const onCollection = pathname === "/"
   return (

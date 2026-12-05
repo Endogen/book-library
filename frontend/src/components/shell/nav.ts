@@ -1,3 +1,4 @@
+import { routePath } from "@/lib/route-path"
 import { Bookmark, ChartNoAxesCombined, Library, Settings, type LucideIcon } from "lucide-react"
 
 export interface NavItem {
@@ -23,7 +24,8 @@ export function navItemsFor(authenticated: boolean): readonly NavItem[] {
   return authenticated ? NAV_ITEMS : NAV_ITEMS.filter((item) => !item.ownerOnly)
 }
 
-export function isActive(item: NavItem, pathname: string): boolean {
+export function isActive(item: NavItem, current: string): boolean {
+  const pathname = routePath(current)
   if (item.href === "/") return pathname === "/" || pathname.startsWith("/books")
   return item.prefix ? pathname === item.href || pathname.startsWith(`${item.href}/`) : pathname === item.href
 }

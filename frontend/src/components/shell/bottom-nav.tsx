@@ -1,8 +1,9 @@
 "use client"
 
+import { useRoutePath } from "@/hooks/use-route-path"
 import { Barcode, Camera, PenLine, Plus } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useAuth } from "@/lib/api/hooks"
@@ -54,7 +55,7 @@ export function AddSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
 /** Mobile (<768px) bottom navigation + floating "+" (owner only). */
 export function BottomNav() {
-  const pathname = usePathname()
+  const pathname = useRoutePath()
   const { authenticated } = useAuth()
   const router = useRouter()
   const [adding, setAdding] = useState(false)

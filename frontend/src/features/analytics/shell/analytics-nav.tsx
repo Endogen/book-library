@@ -1,8 +1,8 @@
 "use client"
 
+import { useRoutePath } from "@/hooks/use-route-path"
 import { BookOpen, Gem, HeartPulse, LayoutDashboard, LayoutGrid, Microscope, Sparkles, Target, Users, type LucideIcon } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { useHydrated } from "@/hooks/use-hydrated"
 import { useDashboards } from "@/lib/api/analytics"
 import type { Dashboard } from "@/lib/api/schemas/analytics"
@@ -35,7 +35,7 @@ function useActiveDashboard(list: Dashboard[] | undefined, pathname: string): st
 
 /** Dashboards (from the API, in the owner's order) and the analytics tools: the left rail, also the content of the mobile sheet. */
 export function AnalyticsNav({ onNavigate, footer }: { onNavigate?: () => void; footer?: React.ReactNode }) {
-  const pathname = usePathname()
+  const pathname = useRoutePath()
   // Other parts of the app may already have the list cached; render it only after hydration so server and client HTML agree.
   const data = useDashboards().data
   const hydrated = useHydrated()
