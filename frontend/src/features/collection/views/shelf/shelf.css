@@ -166,28 +166,44 @@
 .cx-box {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
   pointer-events: none;
   will-change: transform;
 }
+/*
+ * The book's faces (geometry: box.ts). At rest they are flat quads in the box's own layer; while the book moves
+ * (data-solid) they are real 3D planes, the box drawn --k of its full depth.
+ */
+.cx-box[data-solid="true"],
+.cx-faces[data-solid="true"] {
+  transform-style: preserve-3d;
+}
+.cx-faces {
+  position: absolute;
+  inset: 0;
+}
+.cx-faces[data-solid="true"] {
+  transform: scaleZ(var(--k, 1));
+}
 .cx-face {
   position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.cx-faces[data-solid="true"] > .cx-face {
   backface-visibility: hidden;
+}
+/* the resting box's outline in its cloth: where two faces meet, their anti-aliased edges show the book, not the shelf */
+.cx-core {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--cloth) 70%, #000);
 }
 .cx-top {
   /* the head of the text block: cover boards in cloth, paper between */
   background: linear-gradient(90deg, var(--cloth) 0 9%, #efe3c4 9% 91%, var(--cloth) 91% 100%);
   box-shadow: inset 0 0 8px rgb(80 50 10 / 0.35);
-  /* the pulled-out book's top face grows from its resting depth to its full depth */
-  transition:
-    height 0.2s ease,
-    top 0.2s ease,
-    transform 0.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cx-top {
-    transition: none;
-  }
 }
 .cx-top::after {
   content: "";
@@ -200,11 +216,6 @@
  * The two boards of a book seen from the side. Spine-out, the cover board is the book's right-hand face and the
  * back board its left-hand face; --shade (0..1, from faces.ts) darkens a board the more edge-on it is seen.
  */
-.cx-strip {
-  /* a resting book's board: a flat strip in the spine's layer, cut to a trapezoid by clip-path (own class: .cx-board is the shelf plank) */
-  position: absolute;
-  pointer-events: none;
-}
 .cx-cover-face,
 .cx-back-face {
   background: var(--cloth);

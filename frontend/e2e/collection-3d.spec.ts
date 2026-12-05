@@ -271,8 +271,10 @@ test.describe("selection outline follows the book", () => {
 })
 
 /**
- * Geometry of every resting book on the shelf, measured in the page: the strips (boards) beside the spines, the top faces
- * and the bookends. Returns the problems it found plus the ids of the books it looked at. (One function because Playwright
+ * Geometry of every resting book on the shelf, measured in the page: the boards beside the spines, the top faces and the
+ * bookends. A resting board or top face is a flat element laid over its quad and clipped to it (`data-quad` holds the quad's
+ * corners in the element's own coordinates), so its corners are probed where the browser draws them rather than read off
+ * its bounding box. Returns the problems it found plus the ids of the books it looked at. (One function because Playwright
  * serialises it into the page; the checks are small inner functions.)
  */
 function inspectShelf() {
@@ -280,41 +282,66 @@ function inspectShelf() {
   const seen: string[] = []
   const shelf = document.querySelector(".cx-shelf")!.getBoundingClientRect()
   const centre = shelf.x + shelf.width / 2
+  /** How much of its depth a resting book shows sideways per px from the middle: depth / (perspective + depth) for the deepest resting box (120 px at 2000). */
+  const REACH = 120 / 2120
 
-  const checkStripBox = (name: string, r: DOMRect, side: string | undefined, spine: DOMRect) => {
-    if (r.width > 30) problems.push(`${name}: strip ${r.width.toFixed(0)}px wide`)
-    if (side === "cover" && r.left < spine.right - 1.5) problems.push(`${name}: cover strip starts inside the spine (${(spine.right - r.left).toFixed(1)}px)`)
-    if (side === "back" && r.right > spine.left + 1.5) problems.push(`${name}: back strip overlaps the spine (${(r.right - spine.left).toFixed(1)}px)`)
-    if (r.top < spine.top - 0.06 * spine.height - 2) problems.push(`${name}: strip rises ${(spine.top - r.top).toFixed(0)}px above the spine`)
+  /** Bounding box of a face's drawn corners. */
+  const extent = (face: HTMLElement) => {
+    const local = face.dataset.quad ? face.dataset.quad.split(" ").map((p) => p.split(",").map(Number)) : [[0, 0], [face.offsetWidth, face.offsetHeight]]
+    const pts = local.map(([x, y]) => {
+      const probe = document.createElement("i")
+      probe.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0`
+      face.appendChild(probe)
+      const r = probe.getBoundingClientRect()
+      probe.remove()
+      return r
+    })
+    const xs = pts.map((r) => r.x)
+    const ys = pts.map((r) => r.y)
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+  }
+  type Extent = ReturnType<typeof extent>
+
+  const checkBoardBox = (name: string, r: Extent, side: string | undefined, spine: DOMRect, distance: number) => {
+    if (r.width > REACH * distance + 1.5) problems.push(`${name}: board ${r.width.toFixed(1)}px wide ${distance.toFixed(0)}px from the middle (a slab, deeper than a resting book)`)
+    if (side === "cover" && r.left < spine.right - 0.75) problems.push(`${name}: cover board starts inside the spine (${(spine.right - r.left).toFixed(1)}px)`)
+    if (side === "back" && r.right > spine.left + 0.75) problems.push(`${name}: back board overlaps the spine (${(r.right - spine.left).toFixed(1)}px)`)
+    if (r.top < spine.top - 0.06 * spine.height - 2) problems.push(`${name}: board rises ${(spine.top - r.top).toFixed(0)}px above the spine`)
   }
 
-  const checkStrip = (name: string, strip: HTMLElement, spine: DOMRect, left: boolean, lean: boolean) => {
-    const r = strip.getBoundingClientRect()
-    const side = strip.dataset.face
+  const checkBoard = (name: string, board: HTMLElement, spine: DOMRect, left: boolean, lean: boolean, distance: number) => {
+    const r = extent(board)
+    const side = board.dataset.face
     if (side !== (left ? "cover" : "back")) problems.push(`${name}: ${side} board on the ${left ? "left" : "right"} half`)
-    if (r.height > spine.height * 1.06 + 2) problems.push(`${name}: strip ${r.height.toFixed(0)}px tall next to a ${spine.height.toFixed(0)}px spine`)
-    // a leaning book's boxes are rotated: their bounding boxes say nothing about the strip's place
-    if (!lean) checkStripBox(name, r, side, spine)
+    if (r.height > spine.height * 1.06 + 2) problems.push(`${name}: board ${r.height.toFixed(0)}px tall next to a ${spine.height.toFixed(0)}px spine`)
+    // a leaning book is rotated: its boxes say nothing about the board's place
+    if (!lean) checkBoardBox(name, r, side, spine, distance)
   }
 
-  const checkTop = (name: string, top: Element, spine: DOMRect, distance: number) => {
-    const t = top.getBoundingClientRect()
+  const checkTop = (name: string, top: HTMLElement, spine: DOMRect, distance: number) => {
+    const t = extent(top)
     if (t.height > spine.height * 0.07 + 4) problems.push(`${name}: top face ${t.height.toFixed(0)}px tall`)
-    if (t.width > spine.width + 0.07 * distance + 8) problems.push(`${name}: top face reaches ${(t.width - spine.width).toFixed(0)}px sideways`)
+    if (t.width > spine.width + REACH * distance + 1.5) problems.push(`${name}: top face reaches ${(t.width - spine.width).toFixed(0)}px sideways`)
   }
 
   const checkBook = (btn: HTMLElement) => {
     const name = (btn.getAttribute("aria-label") ?? btn.dataset.id!).slice(0, 28)
     const spine = btn.querySelector('[data-face="spine"]')!.getBoundingClientRect()
-    const strip = btn.querySelector<HTMLElement>(".cx-strip")
+    const board = btn.querySelector<HTMLElement>('[data-face="cover"], [data-face="back"]')
     const lean = btn.hasAttribute("data-lean")
     const left = spine.right <= centre
+    const straddles = spine.left < centre && spine.right > centre
     const distance = left ? centre - spine.right : spine.left - centre
-    if (strip) checkStrip(name, strip, spine, left, lean)
-    else if (distance > 75) problems.push(`${name}: no ${left ? "cover" : "back"} board ${distance.toFixed(0)}px from the middle`)
-    if (strip && distance <= 20) problems.push(`${name}: board next to the middle of the shelf`)
-    const top = btn.querySelector(".cx-top")
-    if (top && !lean) checkTop(name, top, spine, distance)
+    if (board && straddles) problems.push(`${name}: a board on a book the middle of the shelf passes through`)
+    else if (board) checkBoard(name, board, spine, left, lean, distance)
+    else if (!straddles) problems.push(`${name}: no ${left ? "cover" : "back"} board ${distance.toFixed(0)}px from the middle`)
+    checkTopOf(name, btn, spine, lean, distance)
+  }
+
+  const checkTopOf = (name: string, btn: HTMLElement, spine: DOMRect, lean: boolean, distance: number) => {
+    const top = btn.querySelector<HTMLElement>('[data-face="top"]')
+    if (!top) problems.push(`${name}: no top face`)
+    else if (!lean) checkTop(name, top, spine, distance)
   }
 
   // a leaning last book rests against its bookend's top corner

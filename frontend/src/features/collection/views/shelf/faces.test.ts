@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BASE_GAP, EYE_Y, PERSPECTIVE, REST_DEPTH_MAX, boardShape, faceShade, gapBetween, projectedWidth, restDepth, viewAngle, viewFace } from "./faces"
+import { BASE_GAP, PERSPECTIVE, REST_DEPTH_MAX, faceShade, gapBetween, projectedWidth, restDepth, viewAngle, viewFace } from "./faces"
 
 const VP = 600
 
@@ -88,51 +88,9 @@ describe("faceShade", () => {
   })
 })
 
-describe("boardShape", () => {
-  it("has no board in the middle of the shelf", () => {
-    expect(boardShape(0, 300, 6)).toBeNull()
-    expect(boardShape(3, 300, 6)).toBeNull()
-  })
-
-  it("is as wide as the gap it shows in (plus a pixel under the neighbour)", () => {
-    expect(boardShape(600, 300, 12)!.width).toBe(13)
-  })
-
-  it("is never wider than the board really projects, so near the middle it is thin or absent instead of spiking", () => {
-    expect(boardShape(20, 300, 12)).toBeNull()
-    expect(boardShape(100, 300, 12)!.width).toBe(Math.floor(projectedWidth(100, REST_DEPTH_MAX)))
-    for (const d of [30, 45, 60, 90, 150, 300, 600, 1200]) {
-      const shape = boardShape(d, 400, 14)
-      if (!shape) continue
-      expect(shape.width).toBeLessThanOrEqual(projectedWidth(d, REST_DEPTH_MAX))
-      // the strip never climbs far above the book: the edges run to a vanishing point at most half a book height up
-      expect(-shape.top).toBeLessThanOrEqual(0.5 * 400 * (REST_DEPTH_MAX / (PERSPECTIVE + REST_DEPTH_MAX)) + 0.01)
-      expect(shape.height).toBeLessThan(400 * 1.03)
-    }
-  })
-
-  it("uses a shallower box for a thin-gap book than for a deep one only up to the resting depth", () => {
+describe("restDepth", () => {
+  it("cuts a resting book's box at REST_DEPTH_MAX and leaves shallower books alone", () => {
     expect(restDepth(80)).toBe(80)
     expect(restDepth(400)).toBe(REST_DEPTH_MAX)
-    // a deep atlas gets no wider a board than a book of the resting depth
-    expect(boardShape(500, 300, 20, "cover", 440)!.width).toBe(boardShape(500, 300, 20, "cover", REST_DEPTH_MAX)!.width)
-  })
-
-  it("draws the edges along the lines to the vanishing point, so the far edge rises toward the eye", () => {
-    const shape = boardShape(600, 300, 12)!
-    const rise = (EYE_Y * 300 * shape.width) / 600
-    expect(shape.top).toBeCloseTo(rise, 6)
-    expect(shape.top).toBeLessThan(0)
-    expect(shape.height).toBeCloseTo(300 - rise, 6)
-    // near edge is the full spine height; the far edge is shorter (perspective) and higher
-    const [nearTop, farTop, farBottom, nearBottom] = shape.polygon.match(/-?\d+(\.\d+)?px -?\d+(\.\d+)?px/g)!.map((p) => p.split(" ").map(parseFloat))
-    expect(nearBottom[1] - nearTop[1]).toBeCloseTo(300, 0)
-    expect(farBottom[1] - farTop[1]).toBeLessThan(300)
-    expect(farTop[1]).toBe(0)
-    expect(farBottom[1]).toBeLessThan(nearBottom[1])
-  })
-
-  it("is seen at a flatter angle the farther out the book stands", () => {
-    expect(Math.abs(boardShape(200, 300, 12)!.skew)).toBeGreaterThan(Math.abs(boardShape(800, 300, 12)!.skew))
   })
 })
