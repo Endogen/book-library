@@ -118,9 +118,10 @@ function Stats({ book }: { book: Book }) {
   const stats = statsOf(book)
   if (stats.length === 0) return null
   return (
-    <dl className="mt-6 inline-grid grid-cols-2 pr-px pb-px sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">
+    // Phones: a row that wraps only when the next tile no longer fits (not a fixed two columns); from sm up, one row of equal tiles.
+    <dl className="mt-6 flex flex-wrap pr-px pb-px sm:inline-grid sm:grid-flow-col sm:auto-cols-fr">
       {stats.map((s) => (
-        <div key={s.label} className="-mr-px -mb-px min-w-28 border border-border bg-card/90 px-4 py-3 backdrop-blur-sm">
+        <div key={s.label} className="-mr-px -mb-px min-w-32 border border-border bg-card/90 px-4 py-3 backdrop-blur-sm sm:min-w-28">
           <dt className="eyebrow mb-1">{s.label}</dt>
           <dd className="numeric font-display text-2xl leading-none font-medium">{s.node}</dd>
         </div>

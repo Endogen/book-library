@@ -97,6 +97,23 @@ test.describe("detail page", () => {
     expect(problems).toEqual([])
   })
 
+  test("on a phone the hero's figures share a row while they fit, and wrap only when they run out of width", async ({ page, mock }) => {
+    mock.session.authed = true
+    const figures = page.locator("dl", { has: page.getByRole("term").filter({ hasText: /^Rating$/ }) }).first().getByRole("term")
+    const rows = async () => {
+      const tops = await figures.evaluateAll((terms) => terms.map((t) => Math.round(t.closest("div")!.getBoundingClientRect().top)))
+      return new Set(tops).size
+    }
+    await page.setViewportSize({ width: 577, height: 1000 })
+    await page.goto("/books/b04")
+    await hydrated(page)
+    await expect(figures).toHaveText(["Pages", "Rating", "Digital copy"])
+    expect(await rows()).toBe(1) // was a fixed two columns below 640 px: "Digital copy" sat alone on a second row
+    await page.setViewportSize({ width: 320, height: 1000 })
+    await expect.poll(rows).toBe(2)
+    await expectNoHorizontalScroll(page)
+  })
+
   test("keeps what the owner paid and their digital copies from visitors, and shows both to the owner", async ({ page, mock }) => {
     await page.goto("/books/b01")
     await expect(page.getByRole("heading", { level: 1, name: "Dune" })).toBeVisible()
