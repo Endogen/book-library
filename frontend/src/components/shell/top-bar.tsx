@@ -16,7 +16,7 @@ import { ThemeToggle } from "./theme-toggle"
 
 function DesktopNav({ pathname, authenticated }: { pathname: string; authenticated: boolean }) {
   return (
-    <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+    <nav aria-label="Primary" className="hidden shrink-0 items-center gap-1 md:flex">
       {navItemsFor(authenticated).map((item) => {
         const active = isActive(item, pathname)
         return (
@@ -69,8 +69,10 @@ export function TopBar({ authMenu, viewSwitcher, compactViewSwitcher }: TopBarPr
       <div className="mx-auto flex h-14 max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Brand />
         <DesktopNav pathname={pathname} authenticated={authenticated} />
-        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
-          <GlobalSearch className="min-w-0 flex-1 md:w-44 md:flex-none lg:w-60 xl:w-72" />
+        {/* The search is the one item that gives: it takes the row's spare width up to its size, and shrinks first when
+            the row is full, so a longer nav or wider fonts never push the header past the page. */}
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+          <GlobalSearch className="min-w-0 flex-1 md:min-w-32 md:max-w-44 lg:max-w-60 xl:max-w-72" />
           {onCollection && viewSwitcher}
           {authenticated && (
             <Button size="sm" variant="brass" className="hidden md:inline-flex" render={<Link href="/add" />} nativeButton={false}>
